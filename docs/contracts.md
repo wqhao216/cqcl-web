@@ -1,4 +1,4 @@
-# Contracts · Có Qua Có Lại MVP · bản 1.2
+# Contracts · Có Qua Có Lại MVP · bản 1.3
 
 File này là nguồn chuẩn cho tên bảng, trạng thái, tên hàm, tham số, kiểu trả về, mã lỗi và quy tắc khóa.
 Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi mới sửa code. Quy trình nghiệp vụ ở docs/flows.
@@ -18,7 +18,7 @@ Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi m�
 
 ### 0.1 Khóa dòng
 - Thứ tự khóa cố định: profiles (chỉ khi cần) → surveys (theo id) → turns (theo id) → wallets (theo user_id) → point_batches (theo id) → payments, disputes.
-- Hàm đổi điểm của người nào thì khóa dòng wallets của người đó trước khi đụng point_batches. Nhiều ví thì khóa theo user_id tăng dần.
+- Hàm nào đổi point_batches phải khóa dòng wallets của chủ lô đó trước. Khóa nhiều ví thì order by user_id tăng dần. Áp dụng cho mọi hàm hiện có và sau này: hold_to_fund, release_from_fund, credit_purchase, fn_accept_turns, fn_admin_adjust, tác vụ hết hạn điểm.
 - Hàm bắt đầu từ một dòng ở cuối chuỗi (một tranh chấp, một giao dịch, một lượt): đọc id liên quan mà không khóa, rồi khóa lại theo đúng thứ tự trên, rồi kiểm tra lại trạng thái trước khi làm.
 - Quỹ bài là số tính ra (`fund_free_points`), không có ràng buộc chặn âm. Hàm nào dựa vào quỹ để quyết định (bắt đầu lượt, mở lại lượt, đối soát, chấp nhận, giữ trước, hoàn) phải đang khóa dòng surveys.
 
@@ -298,3 +298,4 @@ order by 1;
 - 27/11/2026 · 1.0: bản đầu, theo bản chốt 1.2 và góp ý của Uyên.
 - 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020; quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.
 - 28/11/2026 · 1.2: chữ ký ledger_post và quy tắc chống trùng; release_from_fund trả thêm release_seq và hoàn phần lô hết hạn muộn nhất trước. Thân 4 hàm điểm ở migration 5, kiểm thử ở supabase/manual-tests/wallet_core_test.sql.
+- 29/11/2026 · 1.3: quy tắc khóa ví của chủ lô trước khi đổi point_batches (góp ý Uyên ở PR #2); file kiểm thử M6 tự bọc begin/rollback.

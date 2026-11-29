@@ -699,10 +699,21 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_accept_turns: { Args: { p_turn_ids: string[] }; Returns: Json }
       fn_complete_onboarding: { Args: never; Returns: Json }
+      fn_gen_turn_code: { Args: never; Returns: string }
+      fn_reconcile: {
+        Args: { p_codes: string[]; p_survey_id: string }
+        Returns: Json
+      }
       fn_refresh_survey_status: {
         Args: { p_survey_id: string }
         Returns: undefined
+      }
+      fn_report_submitted: { Args: { p_turn_id: string }; Returns: Json }
+      fn_start_turn: {
+        Args: { p_answers: Json; p_survey_id: string }
+        Returns: Json
       }
       fund_free_points: { Args: { p_survey_id: string }; Returns: number }
       has_active_boost: { Args: { p_user_id: string }; Returns: boolean }

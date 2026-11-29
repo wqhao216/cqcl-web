@@ -1,4 +1,4 @@
-# Contracts · Có Qua Có Lại MVP · bản 1.1
+# Contracts · Có Qua Có Lại MVP · bản 1.2
 
 File này là nguồn chuẩn cho tên bảng, trạng thái, tên hàm, tham số, kiểu trả về, mã lỗi và quy tắc khóa.
 Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi mới sửa code. Quy trình nghiệp vụ ở docs/flows.
@@ -104,7 +104,7 @@ code_not_found (1, bài nào cũng có) · criteria_mismatch (2) · attention_ch
 - Việc làm: nếu fund_free_points > 0 thì tăng surveys.release_seq lên 1 và trả phần trống về đúng lô gốc của từng người góp; lô gốc đã quá hạn thì tạo lô refund_extension hạn 30 ngày. Mỗi người góp nhận 1 dòng sổ loại release với mã `survey:<id>:release:<release_seq>`.
 - Điểm đang khóa theo mục 0.3 vẫn ở lại quỹ.
 - Không còn gì để hoàn: trả `{"released": 0}`, không tăng release_seq.
-- Trả về: `{"released": 10}`.
+- Trả về: `{"released": 10, "release_seq": 3}`. Hoàn phần có lô gốc hết hạn muộn nhất trước.
 - Ai gọi: fn_close_survey, fn_refresh_survey_status (Uyên).
 
 ### credit_purchase(p_user_id uuid, p_payment_ref text) → jsonb
@@ -118,8 +118,8 @@ code_not_found (1, bài nào cũng có) · criteria_mismatch (2) · attention_ch
 - has_active_boost(p_user_id uuid) → boolean: còn Gói Tăng tốc trong hạn, quyết định giới hạn 1 hay 3 bài.
 - fund_free_points(p_survey_id uuid) → int: điểm trong quỹ trừ điểm đang khóa theo mục 0.3.
 
-### ledger_post
-Hàm ghi sổ cấp thấp, chỉ dùng bên trong các hàm điểm. Uyên không gọi trực tiếp.
+### ledger_post(p_user_id uuid, p_type ledger_type, p_amount int, p_reference text, p_breakdown jsonb default '[]', p_survey_id uuid default null, p_turn_id uuid default null, p_reason text default null) → bigint
+Hàm ghi sổ cấp thấp, nội bộ, chỉ dùng bên trong các hàm điểm; Uyên không gọi trực tiếp. Không tự chống trùng: hàm gọi phải kiểm tra (reference_code, type, user_id) trong lúc đang khóa ví rồi mới đổi lô và gọi ledger_post. Unique của sổ là lớp chặn cuối, trùng thì cả giao dịch lỗi.
 
 ## 4. Hồ sơ và onboarding · Hạo · đã có trong migration 4
 ### Trigger on_auth_user_created → handle_new_user()
@@ -297,3 +297,4 @@ order by 1;
 ## 11. Lịch sử
 - 27/11/2026 · 1.0: bản đầu, theo bản chốt 1.2 và góp ý của Uyên.
 - 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020; quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.
+- 28/11/2026 · 1.2: chữ ký ledger_post và quy tắc chống trùng; release_from_fund trả thêm release_seq và hoàn phần lô hết hạn muộn nhất trước. Thân 4 hàm điểm ở migration 5, kiểm thử ở supabase/manual-tests/wallet_core_test.sql.

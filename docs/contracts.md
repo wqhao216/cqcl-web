@@ -1,4 +1,4 @@
-# Contracts · Có Qua Có Lại MVP · bản 1.3
+# Contracts · Có Qua Có Lại MVP · bản 1.4
 
 File này là nguồn chuẩn cho tên bảng, trạng thái, tên hàm, tham số, kiểu trả về, mã lỗi và quy tắc khóa.
 Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi mới sửa code. Quy trình nghiệp vụ ở docs/flows.
@@ -187,6 +187,7 @@ is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc 
 - Đạt sàng lọc: `{"result": "started", "turn_id": "<uuid>", "code": "K7M2QX", "form_url": "<link điền sẵn đã thay CQCLCODE>", "hold_until": "<thời điểm>", "points": 2}`.
 - Người gọi đã có lượt hold_expired ở bài này và quỹ còn trống đủ: mở lại đúng dòng, đúng mã, hold_until = now() + 60 phút, giữ nguyên started_at, không hỏi lại câu sàng lọc; trả như trên với `"result": "resumed"`.
 - Không đạt sàng lọc: `{"result": "screened_out"}`, ghi screening_results, không tạo lượt.
+- Gọi lại khi lượt đang điền còn giờ giữ chỗ: trả lại đúng lượt đó với `"result": "resumed"`, không báo PT010. Trước khi có M9, lượt filling quá hold_until được coi là hết giờ ngay lúc đọc (fn_start_turn, fn_report_submitted, fn_reconcile).
 - Lỗi: PT006, PT007, PT008, PT009, PT010, PT011, PT012, PT018, PT004 (thiếu câu trả lời).
 
 ### fn_report_submitted(p_turn_id uuid) → jsonb · M5-02
@@ -201,12 +202,14 @@ is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc 
   "late_unrecorded": [{"code": "G8H9J2"}],
   "not_found":       [{"turn_id": "<uuid>", "code": "K3M4N5", "submitted_at": "<thời điểm>"}],
   "duplicates":      [{"code": "K7M2QX", "rows": 2}],
+  "already_decided": [{"turn_id": "<uuid>", "code": "P2Q3R4", "status": "accepted"}],
   "ignored": 3
 }
 ```
 - Mã được chuẩn hóa: bỏ khoảng trắng, viết hoa.
 - Mã lặp vẫn tính 1 lượt trong matched; duplicates chỉ để nhắc người đăng xóa dòng thừa.
 - Ô trống và mã không thuộc bài cộng vào ignored.
+- already_decided: mã của lượt đã xử lý (accepted, rejected, ops_review, disputed); chỉ báo lại, không đổi gì.
 - Nút "Chấp nhận tất cả mã khớp" = fn_accept_turns(matched + late_recorded), không gồm matched_flagged.
 
 ### fn_accept_turns(p_turn_ids uuid[]) → jsonb · M5-04
@@ -214,7 +217,7 @@ is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc 
 - Sau mốc 72 giờ, người đăng vẫn chấp nhận được lượt ops_review.
 - `{"accepted": ["<uuid>"], "skipped": [{"turn_id": "<uuid>", "reason": "ALREADY_DECIDED"}]}`. Gọi lại cùng danh sách không cộng điểm thêm.
 
-### fn_reject_turn(p_turn_id uuid, p_reason reject_reason, p_note text default null) → void · M5-04
+### fn_reject_turn(p_turn_id uuid, p_reason reject_reason, p_note text default null) → void · M5-04 · làm sau Final Demo, chưa có ở migration 6
 - Ghi rejected_at và dispute_until = rejected_at + 48 giờ.
 - Bài đã xử lý từ 10 lượt (accepted + rejected, tính cả lượt đã sang disputed) và tỷ lệ từ chối vượt 30%: lượt sang disputed thay vì rejected, tạo dòng disputes nguồn auto.
 - Người đăng không từ chối được lượt ops_review; nhóm vận hành (is_admin) từ chối thì p_note bắt buộc.
@@ -299,3 +302,4 @@ order by 1;
 - 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020; quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.
 - 28/11/2026 · 1.2: chữ ký ledger_post và quy tắc chống trùng; release_from_fund trả thêm release_seq và hoàn phần lô hết hạn muộn nhất trước. Thân 4 hàm điểm ở migration 5, kiểm thử ở supabase/manual-tests/wallet_core_test.sql.
 - 29/11/2026 · 1.3: quy tắc khóa ví của chủ lô trước khi đổi point_batches (góp ý Uyên ở PR #2); file kiểm thử M6 tự bọc begin/rollback.
+- 29/11/2026 · 1.4: thân fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns ở migration 6, kiểm thử ở supabase/manual-tests/participant_core_test.sql; fn_start_turn trả resumed khi lượt còn giờ giữ chỗ; fn_reconcile thêm already_decided; skipped của fn_accept_turns có NOT_FOUND, NOT_OWNER, INVALID_STATE, SELF_REVIEW, ALREADY_DECIDED; fn_reject_turn để sau Final Demo.

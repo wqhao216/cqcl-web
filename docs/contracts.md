@@ -1,0 +1,299 @@
+# Contracts · Có Qua Có Lại MVP · bản 1.1
+
+File này là nguồn chuẩn cho tên bảng, trạng thái, tên hàm, tham số, kiểu trả về, mã lỗi và quy tắc khóa.
+Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi mới sửa code. Quy trình nghiệp vụ ở docs/flows.
+
+## 0. Quy ước chung
+- Client gọi hàm: `supabase.rpc('fn_ten_ham', { p_tham_so: giá_trị })`. Tham số luôn có tiền tố `p_`.
+- Lỗi nghiệp vụ: `raise exception 'MA_LOI: mô tả' using errcode = 'PTxxx'` theo bảng mục 9. Client đọc `error.code` (SQLSTATE) để chọn câu tiếng Việt. Hàm SQL bắt lỗi của hàm khác bằng `exception when sqlstate 'PTxxx'`, lỗi khác thì raise lại.
+- "Nội bộ" = không grant cho anon và authenticated; chỉ hàm khác trong database gọi được.
+- Quyền: migration 4 đã chặn quyền mặc định cho hàm, bảng, sequence tạo sau. Mỗi migration tạo hàm vẫn phải `revoke all on function public.<tên>(<kiểu tham số>) from public, anon, authenticated;` rồi `grant execute ... to authenticated` chỉ cho RPC công bố trong file này. Không đụng quyền của service_role.
+- Hàm `security definer` luôn có `set search_path = ''` và gọi mọi đối tượng kèm tên schema.
+- View mặc định `security_invoker = on`. Ngoại lệ duy nhất: `v_poster_turns` chạy bằng quyền chủ sở hữu, bắt buộc lọc `poster_id = auth.uid()`.
+- Client không bao giờ insert hoặc update: point_*, wallets, fund_allocations, turns, screening_results, audit_log, disputes, payments và cột status của surveys.
+- Giờ máy chủ; "trong ngày" (ngưỡng 20 lượt) tính theo Asia/Ho_Chi_Minh.
+- Duyệt bài trước 02/12: chạy `select public.fn_review_survey('<id bài>', 'approve', <số phút>, null);` trong SQL Editor. Không sửa status trong Table Editor (trigger chặn với PT019).
+- Migration đã push lên database thì không sửa; muốn đổi thì viết migration mới.
+- Sau mỗi lần push chạy 2 câu kiểm tra ở mục 10.
+
+### 0.1 Khóa dòng
+- Thứ tự khóa cố định: profiles (chỉ khi cần) → surveys (theo id) → turns (theo id) → wallets (theo user_id) → point_batches (theo id) → payments, disputes.
+- Hàm đổi điểm của người nào thì khóa dòng wallets của người đó trước khi đụng point_batches. Nhiều ví thì khóa theo user_id tăng dần.
+- Hàm bắt đầu từ một dòng ở cuối chuỗi (một tranh chấp, một giao dịch, một lượt): đọc id liên quan mà không khóa, rồi khóa lại theo đúng thứ tự trên, rồi kiểm tra lại trạng thái trước khi làm.
+- Quỹ bài là số tính ra (`fund_free_points`), không có ràng buộc chặn âm. Hàm nào dựa vào quỹ để quyết định (bắt đầu lượt, mở lại lượt, đối soát, chấp nhận, giữ trước, hoàn) phải đang khóa dòng surveys.
+
+### 0.2 Chống trùng trong sổ điểm
+Khóa chống trùng là unique `(reference_code, type, user_id)` của point_transactions.
+
+| Sự kiện | type | reference_code |
+|---|---|---|
+| Nhận 10 điểm khởi đầu | starter_grant | `starter:<user_id>` |
+| Mở khóa điểm khởi đầu | starter_unlock | `starter:<user_id>` |
+| Giữ trước khi mở bài | hold | `survey:<id>:open` |
+| Giữ thêm khi tăng số lượt | hold | `survey:<id>:topup:<n>` |
+| Hoàn điểm trống từ quỹ | release | `survey:<id>:release:<release_seq>` |
+| Lượt được chấp nhận | earn | `turn:<turn_id>` |
+| Mua gói | purchase | `payment:<mã chuyển khoản>` |
+| Điều chỉnh tay | admin_adjust | `admin:<audit_log id>` |
+| Hoàn tiền cam kết 7 ngày | refund_out | `refund:<mã chuyển khoản>` |
+| Hết hạn lô (sau pilot) | expire | `expire:<batch_id>` |
+
+### 0.3 Khóa điểm của lượt
+- Trạng thái dòng turns là nguồn sự thật cho việc khóa điểm. Bảng disputes chỉ lưu hồ sơ.
+- Điểm của lượt khóa trong quỹ khi: `filling` còn `hold_until`, `pending_review`, `ops_review`, `disputed`, hoặc `rejected` mà `dispute_until > now()`.
+- Mở tranh chấp phải đổi lượt sang `disputed` trong cùng giao dịch. Tranh chấp có kết quả: thắng thì `accepted`; giữ từ chối thì về `rejected` và đặt `dispute_until = now()`.
+
+## 1. Bảng và quyền của client
+| Bảng / view | Một dòng là | Client được |
+|---|---|---|
+| schools, major_groups | 1 mã danh mục | anon và authenticated đọc |
+| profiles | 1 người dùng | đọc của mình; sửa 9 trường hồ sơ (không sửa is_admin, restricted, school_verified, mốc đồng ý, onboarded_at) |
+| surveys | 1 bài | đọc bài của mình; tạo Nháp; sửa nội dung khi Nháp hoặc Trả về |
+| turns | 1 lượt | người điền đọc lượt của mình |
+| v_poster_turns | 1 lượt của bài mình đăng | người đăng đọc; không có filler_id |
+| fund_allocations | phần quỹ bài lấy từ 1 lô | đọc phần mình góp |
+| wallets, point_batches, point_transactions | ví, lô điểm, sổ cái | đọc của mình |
+| v_my_wallet | 1 dòng tổng hợp ví | available, starter_locked, starter_expires_at, held_in_funds |
+| screening_results | 1 lần trả lời câu sàng lọc | đọc của mình |
+| audit_log | 1 thao tác quản trị | không |
+
+Cột mới ở bản 1.1: `turns.dispute_until` (hạn khiếu nại), `turns.ops_reasons` (lý do lượt vào Chờ nhóm vận hành), `surveys.release_seq` (số lần hoàn điểm của bài).
+
+### Trạng thái bài (survey_status)
+| Giá trị | Nhãn hiển thị | Hàm được đổi sang trạng thái này |
+|---|---|---|
+| draft | Nháp | client khi tạo; fn_submit_survey khi thiếu điểm |
+| pending_review | Chờ duyệt | fn_submit_survey; fn_edit_open_survey khi đổi link, thời lượng, tiêu chí |
+| returned | Trả về | fn_review_survey |
+| rejected | Từ chối duyệt | fn_review_survey |
+| open | Đang mở | fn_review_survey (sau hold_to_fund), fn_refresh_survey_status |
+| paused | Tạm dừng (insufficient_fund hoặc unreconciled_48h) | fn_refresh_survey_status |
+| closed | Đã đóng (quota_met, deadline, owner_closed, refund_7day) | fn_close_survey |
+
+### Trạng thái lượt (turn_status)
+filling Đang điền · hold_expired Hết giờ giữ chỗ · pending_review Chờ đối soát · accepted Được chấp nhận ·
+rejected Bị từ chối · ops_review Chờ nhóm vận hành · disputed Tranh chấp.
+
+`ops_reasons` chỉ nhận: unmatched (chưa khớp mã), flagged (cờ tốc độ), over_daily (lượt thứ 21 trở đi trong ngày), restricted (tài khoản bị hạn chế), dispute_open (bài có tranh chấp đang mở). Lượt ở ops_review phải có ít nhất 1 lý do.
+
+### Lý do từ chối (reject_reason)
+code_not_found (1, bài nào cũng có) · criteria_mismatch (2) · attention_check_failed (3, chỉ khi has_attention_check).
+
+## 2. Danh mục và cấu trúc JSON
+- Trường học (bảng schools): UEH, UFM, UEL, HUB, FTU2, OTHER. Chọn OTHER thì bắt buộc ghi school_other khi hoàn tất hồ sơ.
+- Nhóm ngành (bảng major_groups): KT, QTKD, TCNH, KTKT, KDQT, LUAT, CNTT, NNTT, KTCN, XHNV, YD, KHAC. Nhãn hiển thị đọc từ cột label.
+- Trường không bắt buộc lưu bằng mã, nhãn do giao diện lo:
+  - gender: female, male, other, na
+  - age_range: 18_19, 20_21, 22_23, 24_plus
+  - employment_status: none, part_time, full_time
+- target_criteria: `{"schools": ["UEH","UFM"], "years": [3,4], "major_groups": ["CNTT","KT"]}`. Khóa thiếu hoặc mảng rỗng = không giới hạn. Mã phải có trong danh mục; fn_submit_survey kiểm tra. Trong MVP chỉ nhắm theo 3 trường bắt buộc này.
+- screening_questions: `[{"id": "q1", "text": "Bạn đang đi làm thêm?", "pass_answer": true}]`. Trong pilot tối đa 2 câu cho mọi người (câu thứ 3 cho người mua gói là Should S3, làm sau 06/12). pass_answer không bao giờ trả xuống trình duyệt người điền.
+- p_answers của fn_start_turn: `{"q1": true, "q2": false}`.
+
+## 3. Hàm điểm · Hạo viết · nội bộ
+### hold_to_fund(p_survey_id uuid, p_amount int, p_reference text) → jsonb
+- Khóa: surveys của bài, rồi wallets người đăng, rồi point_batches theo id.
+- Việc làm: trừ p_amount điểm từ lô đã mở khóa, còn hạn, hết hạn sớm nhất trước; ghi fund_allocations theo từng lô; ghi 1 dòng sổ loại hold, amount âm.
+- Không đổi status bài.
+- Trả về: `{"duplicate": false, "held": 80, "fund_remaining": 80}`. Cùng p_reference gọi lại: `{"duplicate": true, "held": 0, "fund_remaining": 80}`.
+- Lỗi: PT001 INSUFFICIENT_POINTS (mô tả có số còn thiếu), PT002 INVALID_STATE (bài không ở pending_review, open hoặc paused).
+- Ai gọi: fn_review_survey, fn_edit_open_survey (Uyên).
+
+### release_from_fund(p_survey_id uuid) → jsonb
+- Khóa: surveys của bài, rồi wallets của những người đã góp theo user_id, rồi point_batches.
+- Việc làm: nếu fund_free_points > 0 thì tăng surveys.release_seq lên 1 và trả phần trống về đúng lô gốc của từng người góp; lô gốc đã quá hạn thì tạo lô refund_extension hạn 30 ngày. Mỗi người góp nhận 1 dòng sổ loại release với mã `survey:<id>:release:<release_seq>`.
+- Điểm đang khóa theo mục 0.3 vẫn ở lại quỹ.
+- Không còn gì để hoàn: trả `{"released": 0}`, không tăng release_seq.
+- Trả về: `{"released": 10}`.
+- Ai gọi: fn_close_survey, fn_refresh_survey_status (Uyên).
+
+### credit_purchase(p_user_id uuid, p_payment_ref text) → jsonb
+- Khóa: wallets của người mua.
+- Việc làm: tạo lô purchased 100 điểm, hạn 12 tháng; ghi 1 dòng sổ loại purchase, mã `payment:<p_payment_ref>`.
+- Trả về: `{"duplicate": false, "batch_id": "<uuid>", "points": 100}`. Cùng p_payment_ref gọi lại thì không cộng thêm.
+- Ai gọi: chỉ fn_confirm_payment (Uyên, M8-04).
+
+### Hàm đọc
+- wallet_available(p_user_id uuid) → int: điểm dùng được, đã trừ điểm khóa và lô quá hạn.
+- has_active_boost(p_user_id uuid) → boolean: còn Gói Tăng tốc trong hạn, quyết định giới hạn 1 hay 3 bài.
+- fund_free_points(p_survey_id uuid) → int: điểm trong quỹ trừ điểm đang khóa theo mục 0.3.
+
+### ledger_post
+Hàm ghi sổ cấp thấp, chỉ dùng bên trong các hàm điểm. Uyên không gọi trực tiếp.
+
+## 4. Hồ sơ và onboarding · Hạo · đã có trong migration 4
+### Trigger on_auth_user_created → handle_new_user()
+Tạo 1 dòng profiles (id, email) khi có tài khoản mới. Lỗi thì chỉ ghi cảnh báo, không chặn đăng ký.
+
+### fn_accept_terms(p_is_18 boolean, p_agree_terms boolean, p_agree_data boolean) → jsonb · RPC
+- p_is_18 = false: xóa tài khoản (hồ sơ tự xóa theo on delete cascade), trả `{"result": "deleted"}`. Client phải sign out ngay vì JWT còn hạn. Nếu database không đủ quyền xóa thì trả `{"result": "delete_failed"}` và app xóa bằng server action dùng secret key.
+- Thiếu 1 trong 2 ô đồng ý: lỗi PT014 CONSENT_REQUIRED.
+- Hợp lệ: tạo hồ sơ nếu còn thiếu, ghi 3 mốc đồng ý theo giờ máy chủ (gọi lại không đổi mốc cũ), trả `{"result": "accepted"}`.
+
+### fn_complete_onboarding() → jsonb · RPC
+- Gọi sau khi client đã lưu school, year_of_study, major_group (và school_other nếu OTHER).
+- Kiểm tra đủ 3 mốc đồng ý (PT014) và đủ 3 trường bắt buộc (PT006).
+- Ghi onboarded_at, tạo ví, tạo lô starter 10 điểm khóa, ghi sổ starter_grant. Gọi lại nhiều lần không sinh trùng.
+- Trả `{"result": "onboarded"}`.
+
+### Trigger profiles_lock_verified_school
+Hồ sơ đã có school_verified = true thì giữ nguyên school và school_other khi sửa.
+
+## 5. Hàm Uyên viết
+### fn_refresh_survey_status(p_survey_id uuid) → void · nội bộ · M7-01
+Khóa dòng surveys. Gọi lại nhiều lần không sai lệch. Thứ tự:
+1. Bài closed và fund_free_points > 0 → release_from_fund.
+2. Bài open hoặc paused: số lượt accepted ≥ turns_needed → fn_close_survey(quota_met); quá deadline → fn_close_survey(deadline).
+3. Bài open và fund_free_points < points_per_turn → paused, insufficient_fund.
+4. Bài open và có lượt pending_review với submitted_at quá 48 giờ mà last_paste_at rỗng hoặc trước submitted_at → paused, unreconciled_48h.
+5. Bài paused: chỉ mở lại khi cả 2 lý do tạm dừng đều đã hết (quỹ đủ 1 lượt và không còn lượt như bước 4).
+Hạo gọi ở cuối fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns, fn_reject_turn. Tác vụ mỗi giờ gọi cho mọi bài open, paused và bài closed còn quỹ trống.
+
+### fn_submit_survey(p_survey_id uuid) → jsonb · RPC · M3-02
+- Kiểm tra: đúng chủ bài; bài ở draft hoặc returned; đủ trường bắt buộc; deadline sau hiện tại; ack_72h_rule = true; 1 đến 2 câu sàng lọc; mã trong target_criteria có trong danh mục; số bài pending_review, open, paused hiện có < 1 (3 nếu has_active_boost).
+- Số điểm cần = turns_needed × coalesce(points_per_turn, expected_points).
+- Đủ điểm: chuyển pending_review, trả `{"result": "pending_review"}`.
+- Thiếu điểm: bài về hoặc giữ draft, trả `{"result": "insufficient_points", "needed": 80, "available": 32, "shortfall": 48}`.
+- Lỗi: PT003, PT002, PT004, PT005, PT006.
+
+### Trigger surveys_reset_approved_minutes · M3
+Before update trên surveys: form_url, prefill_url hoặc declared_minutes đổi (so bằng is distinct from) thì approved_minutes về null. Duyệt lại bắt buộc chạy thử.
+
+### fn_review_survey(p_survey_id uuid, p_decision text, p_approved_minutes int, p_reason text) → jsonb · M3-03
+- Trước 02/12 chỉ chạy trong SQL Editor (auth.uid() rỗng, ghi tên người làm trong p_reason). Từ M12, người có is_admin gọi; không duyệt bài của chính mình (PT016).
+- (0) Khóa dòng surveys, kiểm tra status = pending_review; sai thì PT002.
+- p_decision approve: p_approved_minutes bắt buộc (3 đến 8). (1) ghi approved_minutes; (2) kiểm tra wallet_available của người đăng; không đủ thì chuyển returned, review_note ghi số điểm cần bổ sung, kết thúc; (3) gọi hold_to_fund(id, turns_needed × points_per_turn, 'survey:<id>:open') trong khối `begin … exception when sqlstate 'PT001'`; bắt được thì xử lý như bước 2, lỗi khác raise lại; (4) chuyển open, tạo share_slug 8 ký tự, ghi opened_at, reviewed_by, reviewed_at; (5) ghi audit_log.
+- return hoặc reject: bắt buộc p_reason, ghi vào review_note, ghi audit_log.
+
+### fn_close_survey(p_survey_id uuid, p_reason close_reason) → jsonb · RPC cho owner_closed, nội bộ cho lý do khác · M7-01
+Khóa surveys; chuyển closed, ghi closed_at và close_reason, gọi release_from_fund. Trả `{"released": n}`. Phần đang khóa theo mục 0.3 ở lại quỹ, được hoàn sau qua fn_refresh_survey_status.
+
+### fn_list_surveys_for_me() và fn_get_survey_by_slug(p_slug text) · M4-01, M4-02
+Không trả pass_answer, form_url, prefill_url, poster_id. fn_get_survey_by_slug cấp quyền cho cả anon; bài không tồn tại hoặc đã đóng trả null.
+
+### fn_edit_open_survey · M3-04 · fn_confirm_payment · M8-04
+Tham số do Uyên chốt và bổ sung vào file này trước khi code.
+
+### fn_file_dispute(p_turn_id uuid, p_reason text, p_note text) → jsonb · RPC · M10-01
+Đọc survey_id của lượt không khóa → khóa surveys → khóa turns → kiểm tra lượt của người gọi, status = rejected, dispute_until > now(), chưa từng khiếu nại → đổi lượt sang disputed và tạo dòng disputes trong cùng giao dịch. Lỗi: PT003, PT002, PT017, PT004.
+
+### fn_resolve_dispute(p_dispute_id uuid, p_decision text, p_reason text) → jsonb · M10-03
+is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc id không khóa → khóa surveys → turns → wallets → disputes → kiểm tra lại. accept: lượt accepted, ghi điểm như fn_accept_turns. uphold: lượt về rejected, dispute_until = now(). Ghi audit_log.
+
+## 6. RPC vòng lõi · Hạo viết · Uyên gọi trên trang
+### fn_start_turn(p_survey_id uuid, p_answers jsonb) → jsonb · M5-01
+- Khóa dòng surveys trước khi kiểm tra quỹ.
+- Kiểm tra thêm hồ sơ khớp target_criteria; không khớp thì PT018 CRITERIA_MISMATCH.
+- Đạt sàng lọc: `{"result": "started", "turn_id": "<uuid>", "code": "K7M2QX", "form_url": "<link điền sẵn đã thay CQCLCODE>", "hold_until": "<thời điểm>", "points": 2}`.
+- Người gọi đã có lượt hold_expired ở bài này và quỹ còn trống đủ: mở lại đúng dòng, đúng mã, hold_until = now() + 60 phút, giữ nguyên started_at, không hỏi lại câu sàng lọc; trả như trên với `"result": "resumed"`.
+- Không đạt sàng lọc: `{"result": "screened_out"}`, ghi screening_results, không tạo lượt.
+- Lỗi: PT006, PT007, PT008, PT009, PT010, PT011, PT012, PT018, PT004 (thiếu câu trả lời).
+
+### fn_report_submitted(p_turn_id uuid) → jsonb · M5-02
+`{"result": "pending_review", "flags": ["speed", "over_daily"]}` hoặc `{"result": "late_unrecorded"}` khi báo muộn mà quỹ đã hết. Gọi lần hai trả lại trạng thái hiện tại.
+
+### fn_reconcile(p_survey_id uuid, p_codes text[]) → jsonb · M5-03
+```
+{
+  "matched":         [{"turn_id": "<uuid>", "code": "K7M2QX", "points": 2, "submitted_at": "<thời điểm>"}],
+  "matched_flagged": [{"turn_id": "<uuid>", "code": "A2B3C4", "points": 2, "submitted_at": "<thời điểm>", "flags": ["speed"]}],
+  "late_recorded":   [{"turn_id": "<uuid>", "code": "D5E6F7", "points": 2}],
+  "late_unrecorded": [{"code": "G8H9J2"}],
+  "not_found":       [{"turn_id": "<uuid>", "code": "K3M4N5", "submitted_at": "<thời điểm>"}],
+  "duplicates":      [{"code": "K7M2QX", "rows": 2}],
+  "ignored": 3
+}
+```
+- Mã được chuẩn hóa: bỏ khoảng trắng, viết hoa.
+- Mã lặp vẫn tính 1 lượt trong matched; duplicates chỉ để nhắc người đăng xóa dòng thừa.
+- Ô trống và mã không thuộc bài cộng vào ignored.
+- Nút "Chấp nhận tất cả mã khớp" = fn_accept_turns(matched + late_recorded), không gồm matched_flagged.
+
+### fn_accept_turns(p_turn_ids uuid[]) → jsonb · M5-04
+- Chủ bài gọi; hoặc người có is_admin gọi cho lượt ops_review hay disputed (decided_by = ops, có audit_log).
+- Sau mốc 72 giờ, người đăng vẫn chấp nhận được lượt ops_review.
+- `{"accepted": ["<uuid>"], "skipped": [{"turn_id": "<uuid>", "reason": "ALREADY_DECIDED"}]}`. Gọi lại cùng danh sách không cộng điểm thêm.
+
+### fn_reject_turn(p_turn_id uuid, p_reason reject_reason, p_note text default null) → void · M5-04
+- Ghi rejected_at và dispute_until = rejected_at + 48 giờ.
+- Bài đã xử lý từ 10 lượt (accepted + rejected, tính cả lượt đã sang disputed) và tỷ lệ từ chối vượt 30%: lượt sang disputed thay vì rejected, tạo dòng disputes nguồn auto.
+- Người đăng không từ chối được lượt ops_review; nhóm vận hành (is_admin) từ chối thì p_note bắt buộc.
+- Lỗi: PT013, PT002, PT003.
+
+## 7. Tác vụ mỗi giờ · Hạo · M9
+fn_run_deadlines() chạy bằng pg_cron, mỗi lần ghi 1 dòng job_runs:
+1. Lượt filling quá hold_until → hold_expired.
+2. Lượt pending_review đến T0 + 48 giờ → email nhắc; gọi fn_refresh_survey_status.
+3. Lượt pending_review đến T0 + 72 giờ: đủ 6 điều kiện → accepted (auto_72h); còn lại → ops_review kèm ops_reasons.
+4. Lượt ops_review đến T0 + 120 giờ, chỉ có lý do unmatched và người đăng chưa dán mã lần nào kể từ T0 → accepted (auto_120h).
+5. Gọi fn_refresh_survey_status cho mọi bài open, paused, và bài closed còn quỹ trống.
+
+## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
+File: components/participant/start-turn-panel.tsx
+```
+type StartTurnPanelProps = {
+  surveyId: string;
+  points: 1 | 2;
+  minutes: number;
+  screeningQuestions: { id: string; text: string }[];
+  isLoggedIn: boolean;
+  isOwner: boolean;
+};
+```
+Hiện câu sàng lọc → gọi fn_start_turn → mở form_url ở tab mới → hiện nút "Tôi đã gửi form" (fn_report_submitted).
+Chưa đăng nhập thì nút Tham gia dẫn tới /login?next=/s/<slug>.
+
+## 9. Mã lỗi
+| Mã | SQLSTATE | Câu hiện cho người dùng |
+|---|---|---|
+| INSUFFICIENT_POINTS | PT001 | Không đủ điểm để giữ trước cho bài |
+| INVALID_STATE | PT002 | Bài hoặc lượt không ở trạng thái cho phép thao tác này |
+| NOT_OWNER | PT003 | Bạn không có quyền với mục này |
+| MISSING_FIELDS | PT004 | Còn thiếu thông tin bắt buộc |
+| OPEN_LIMIT_REACHED | PT005 | Bạn đã có bài đang mở hoặc đang chờ duyệt |
+| PROFILE_INCOMPLETE | PT006 | Bạn cần hoàn tất hồ sơ trước |
+| SURVEY_NOT_OPEN | PT007 | Bài đang tạm dừng hoặc đã đóng |
+| OWN_SURVEY | PT008 | Bạn không thể điền bài của chính mình |
+| EXCLUDED_MEMBER | PT009 | Thành viên nhóm không điền bài của nhóm mình |
+| ALREADY_TAKEN | PT010 | Bạn đã tham gia bài này |
+| SCREENED_OUT | PT011 | Bạn chưa phù hợp với tiêu chí của bài này |
+| FUND_EXHAUSTED | PT012 | Bài vừa hết lượt, mời bạn chọn bài khác |
+| REASON_NOT_ALLOWED | PT013 | Lý do từ chối này không áp dụng cho bài |
+| CONSENT_REQUIRED | PT014 | Bạn cần đồng ý Điều khoản và Thông báo xử lý dữ liệu để tiếp tục |
+| NOT_ADMIN | PT015 | Bạn không có quyền quản trị |
+| SELF_REVIEW | PT016 | Bạn không thể xử lý việc liên quan đến chính mình |
+| DISPUTE_WINDOW_CLOSED | PT017 | Đã hết hạn khiếu nại |
+| CRITERIA_MISMATCH | PT018 | Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài |
+| SURVEY_OPEN_NEEDS_FUND | PT019 | Lỗi kỹ thuật: mở bài phải qua hàm duyệt |
+| APPEND_ONLY | PT020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
+
+Bản ghi không tìm thấy: với người dùng trả PT003 để không lộ bản ghi có tồn tại hay không; với quản trị trả PT002.
+
+## 10. Kiểm tra quyền sau mỗi lần push
+Hàm mà anon hoặc authenticated gọi được, phải khớp đúng danh sách RPC đã công bố:
+```sql
+select p.proname, pg_get_function_identity_arguments(p.oid) as args,
+       has_function_privilege('anon', p.oid, 'execute') as anon,
+       has_function_privilege('authenticated', p.oid, 'execute') as auth
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and (has_function_privilege('anon', p.oid, 'execute')
+       or has_function_privilege('authenticated', p.oid, 'execute'))
+order by 1;
+```
+Bảng và view (quyền theo cột chỉ thấy qua has_any_column_privilege):
+```sql
+select c.relname, c.relkind,
+       has_table_privilege('anon', c.oid, 'select') as anon_select,
+       has_table_privilege('authenticated', c.oid, 'select') as auth_select,
+       has_any_column_privilege('authenticated', c.oid, 'insert') as auth_insert_cols,
+       has_any_column_privilege('authenticated', c.oid, 'update') as auth_update_cols,
+       has_table_privilege('authenticated', c.oid, 'delete') as auth_delete
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'v')
+order by 1;
+```
+
+## 11. Lịch sử
+- 27/11/2026 · 1.0: bản đầu, theo bản chốt 1.2 và góp ý của Uyên.
+- 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020; quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.

@@ -687,6 +687,10 @@ export type Database = {
       }
     }
     Functions: {
+      credit_purchase: {
+        Args: { p_payment_ref: string; p_user_id: string }
+        Returns: Json
+      }
       fn_accept_terms: {
         Args: {
           p_agree_data: boolean
@@ -702,6 +706,24 @@ export type Database = {
       }
       fund_free_points: { Args: { p_survey_id: string }; Returns: number }
       has_active_boost: { Args: { p_user_id: string }; Returns: boolean }
+      hold_to_fund: {
+        Args: { p_amount: number; p_reference: string; p_survey_id: string }
+        Returns: Json
+      }
+      ledger_post: {
+        Args: {
+          p_amount: number
+          p_breakdown?: Json
+          p_reason?: string
+          p_reference: string
+          p_survey_id?: string
+          p_turn_id?: string
+          p_type: Database["public"]["Enums"]["ledger_type"]
+          p_user_id: string
+        }
+        Returns: number
+      }
+      release_from_fund: { Args: { p_survey_id: string }; Returns: Json }
       wallet_available: { Args: { p_user_id: string }; Returns: number }
     }
     Enums: {

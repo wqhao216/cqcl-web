@@ -1,4 +1,6 @@
--- Kiểm thử hàm điểm lõi (M6). Chạy trong begin/rollback, không để lại dữ liệu.
+begin;
+
+-- Kiểm thử hàm điểm lõi (M6). File tự bọc begin/rollback: chạy thẳng trên SQL Editor của database đã có migration 5, không để lại dữ liệu.
 -- Đạt: không có lỗi. Không đạt: SQL Editor báo lỗi kèm mã tình huống T1 đến T8.
 do $$
 declare
@@ -125,3 +127,5 @@ begin
   end;
 end;
 $$;
+
+rollback;

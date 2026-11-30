@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <BrandLogo />
           <span className="t-hl">Có Qua Có Lại</span>
         </Link>
-        <AppNav variant="side" />
+        <Suspense fallback={null}><AppNav variant="side" /></Suspense>
         <div className="mt-auto border-t border-border p-4">
           <Suspense fallback={null}><UserMenu /></Suspense>
         </div>
@@ -26,7 +26,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <main className="px-4 pb-28 pt-4 lg:ml-[248px] lg:px-8 lg:pb-10 lg:pt-8">
         <div className="mx-auto w-full max-w-[1000px]">{children}</div>
       </main>
-      <AppNav variant="bottom" />
+      <Suspense fallback={null}><AppNav variant="bottom" /></Suspense>
     </div>
   );
 }

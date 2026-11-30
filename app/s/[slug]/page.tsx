@@ -1,6 +1,7 @@
 // M4-02: trang chia sẻ /s/[slug], xem được khi chưa đăng nhập.
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StartTurnPanel } from "@/components/participant/start-turn-panel";
 import { Suspense } from "react";
 import { REJECT_REASON, criteriaText, formatDate, rpc, type Criteria } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
@@ -89,19 +90,21 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
           <div className="space-y-3">
             <p className="t-sub">Đăng nhập để tham gia và nhận {s.points} điểm khi được chấp nhận.</p>
             <Link
-              href={`/auth/login?next=${encodeURIComponent(`/s/${s.share_slug}`)}`}
+              href={`/login?next=${encodeURIComponent(`/s/${s.share_slug}`)}`}
               className="press inline-block rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"
             >
               Tham gia
             </Link>
           </div>
         ) : (
-          // Chỗ gắn StartTurnPanel của Hạo (contracts mục 8):
-          // <StartTurnPanel surveyId={s.id} points={s.points} minutes={s.minutes}
-          //   screeningQuestions={s.screening_questions} isLoggedIn={isLoggedIn} isOwner={s.is_owner} />
-          <p className="t-sub rounded-lg border border-dashed border-border p-4 text-muted-foreground">
-            Khu vực bắt đầu lượt (StartTurnPanel) · {s.screening_questions.length} câu sàng lọc
-          </p>
+          <StartTurnPanel
+            surveyId={s.id}
+            points={s.points}
+            minutes={s.minutes}
+            screeningQuestions={s.screening_questions}
+            isLoggedIn={isLoggedIn}
+            isOwner={s.is_owner}
+          />
         )}
       </div>
     </>

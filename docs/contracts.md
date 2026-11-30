@@ -1,4 +1,4 @@
-# Contracts · Có Qua Có Lại MVP · bản 1.4
+# Contracts · Có Qua Có Lại MVP · bản 1.5
 
 File này là nguồn chuẩn cho tên bảng, trạng thái, tên hàm, tham số, kiểu trả về, mã lỗi và quy tắc khóa.
 Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi mới sửa code. Quy trình nghiệp vụ ở docs/flows.
@@ -171,6 +171,12 @@ Khóa surveys; chuyển closed, ghi closed_at và close_reason, gọi release_fr
 ### fn_list_surveys_for_me() và fn_get_survey_by_slug(p_slug text) · M4-01, M4-02
 Không trả pass_answer, form_url, prefill_url, poster_id. fn_get_survey_by_slug cấp quyền cho cả anon; bài không tồn tại hoặc đã đóng trả null.
 
+### fn_save_survey_draft(p_survey_id uuid, p_fields jsonb) → uuid · RPC
+- p_survey_id null: tạo bài mới, trả id vừa tạo.
+- p_survey_id có giá trị: kiểm đúng chủ bài (PT003), status phải draft hoặc returned (PT002), rồi cập nhật các trường cho phép sửa.
+
+### fn_my_surveys() → jsonb · RPC
+Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm accepted, pending, fund. Dùng cho trang Bài của tôi và Đối soát.
 ### fn_edit_open_survey · M3-04 · fn_confirm_payment · M8-04
 Tham số do Uyên chốt và bổ sung vào file này trước khi code.
 
@@ -303,3 +309,4 @@ order by 1;
 - 28/11/2026 · 1.2: chữ ký ledger_post và quy tắc chống trùng; release_from_fund trả thêm release_seq và hoàn phần lô hết hạn muộn nhất trước. Thân 4 hàm điểm ở migration 5, kiểm thử ở supabase/manual-tests/wallet_core_test.sql.
 - 29/11/2026 · 1.3: quy tắc khóa ví của chủ lô trước khi đổi point_batches (góp ý Uyên ở PR #2); file kiểm thử M6 tự bọc begin/rollback.
 - 29/11/2026 · 1.4: thân fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns ở migration 6, kiểm thử ở supabase/manual-tests/participant_core_test.sql; fn_start_turn trả resumed khi lượt còn giờ giữ chỗ; fn_reconcile thêm already_decided; skipped của fn_accept_turns có NOT_FOUND, NOT_OWNER, INVALID_STATE, SELF_REVIEW, ALREADY_DECIDED; fn_reject_turn để sau Final Demo.
+- 30/11/2026 · 1.5: migration poster_core (Uyên) — fn_submit_survey, fn_review_survey, trigger surveys_reset_approved_minutes, fn_close_survey, fn_refresh_survey_status (M3, M7-01); thêm fn_save_survey_draft và fn_my_surveys ngoài bản chốt ban đầu.

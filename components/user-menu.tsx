@@ -6,7 +6,7 @@ export async function UserMenu() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    return <Link href="/auth/login" className="t-sub font-semibold text-secondary-foreground">Đăng nhập</Link>;
+    return <Link href="/login" className="t-sub font-semibold text-secondary-foreground">Đăng nhập</Link>;
   }
   return (
     <div className="flex flex-col gap-2">

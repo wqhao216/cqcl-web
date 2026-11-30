@@ -17,6 +17,32 @@
 </p>
 <br/>
 
+## Có Qua Có Lại · cấu hình đăng nhập Google
+
+Luồng đăng nhập của dự án: `/login` → Google → `/auth/callback` → `/onboarding`
+(đồng ý điều khoản → hồ sơ bắt buộc) → trang trong `next`, mặc định `/surveys`.
+
+1. Đổi tên `.env.example` thành `.env.local` rồi điền:
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=...
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
+   # Không bắt buộc, chỉ dùng cho phương án dự phòng xoá tài khoản chưa đủ 18 tuổi
+   SUPABASE_SECRET_KEY=...
+   ```
+
+2. Google Cloud Console → tạo OAuth client dạng Web application, thêm
+   **Authorized redirect URI**: `https://<project-ref>.supabase.co/auth/v1/callback`.
+
+3. Supabase Dashboard → Authentication → Sign In / Providers → Google: bật provider,
+   dán Client ID và Client Secret vừa tạo.
+
+4. Supabase Dashboard → Authentication → URL Configuration:
+   - Site URL: `http://localhost:3000`
+   - Redirect URLs: thêm `http://localhost:3000/auth/callback` và URL production tương ứng.
+
+5. `npm run dev` rồi mở <http://localhost:3000/login>.
+
 ## Features
 
 - Works across the entire [Next.js](https://nextjs.org) stack

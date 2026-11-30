@@ -1,6 +1,7 @@
 "use client";
 
 // M5-05: trang Đối soát. Dán cột Mã CQCL -> fn_reconcile -> chấp nhận bằng fn_accept_turns.
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, SKIP_REASON, TURN_STATUS, formatDate, rpc } from "@/lib/cqcl";
@@ -23,6 +24,7 @@ function parseCodes(text: string): string[] {
 }
 
 export function ReconcilePanel({ surveyId }: { surveyId: string }) {
+  const router = useRouter();
   const [text, setText] = useState("");
   const [result, setResult] = useState<ReconcileResult | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -62,6 +64,7 @@ export function ReconcilePanel({ surveyId }: { surveyId: string }) {
     }
     setBusy(false);
     await reconcile(true);
+    router.refresh();
   }
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));

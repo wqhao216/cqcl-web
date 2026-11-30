@@ -1,0 +1,135 @@
+// Tiện ích dùng chung cho phần người đăng: gọi RPC, nhãn tiếng Việt, định dạng ngày.
+
+type RpcClient = {
+  rpc: (
+    fn: string,
+    args?: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+};
+
+// Gọi RPC không phụ thuộc lib/database.types.ts (các hàm mới chưa có trong file kiểu).
+export async function rpc<T>(client: unknown, fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await (client as RpcClient).rpc(fn, args);
+  if (error) throw new Error(friendlyError(error.message));
+  return data as T;
+}
+
+// "MISSING_FIELDS: thiếu ..." -> "thiếu ..."
+export function friendlyError(message: string): string {
+  const m = message.match(/^[A-Z_]+:\s*([\s\S]*)$/);
+  return m ? m[1] : message;
+}
+
+export const SURVEY_STATUS: Record<string, string> = {
+  draft: "Nháp",
+  pending_review: "Chờ duyệt",
+  returned: "Trả về",
+  rejected: "Từ chối duyệt",
+  open: "Đang mở",
+  paused: "Tạm dừng",
+  closed: "Đã đóng",
+};
+
+export const PAUSE_REASON: Record<string, string> = {
+  insufficient_fund: "quỹ bài không đủ cho 1 lượt",
+  unreconciled_48h: "có lượt chờ đối soát quá 48 giờ",
+};
+
+export const CLOSE_REASON: Record<string, string> = {
+  quota_met: "đủ lượt",
+  deadline: "qua hạn chót",
+  owner_closed: "bạn đóng sớm",
+  refund_7day: "hoàn theo cam kết 7 ngày",
+};
+
+export const REJECT_REASON: Record<string, string> = {
+  code_not_found: "Không thấy mã CQCL trong câu trả lời",
+  criteria_mismatch: "Không đúng tiêu chí đối tượng",
+  attention_check_failed: "Sai câu kiểm tra chú ý",
+};
+
+export const TURN_STATUS: Record<string, string> = {
+  filling: "Đang điền",
+  hold_expired: "Hết giờ giữ chỗ",
+  pending_review: "Chờ đối soát",
+  accepted: "Được chấp nhận",
+  rejected: "Bị từ chối",
+  ops_review: "Chờ nhóm vận hành",
+  disputed: "Tranh chấp",
+};
+
+export const SKIP_REASON: Record<string, string> = {
+  NOT_FOUND: "không tìm thấy lượt",
+  NOT_OWNER: "không phải bài của bạn",
+  INVALID_STATE: "lượt không ở trạng thái chấp nhận được",
+  SELF_REVIEW: "không tự duyệt lượt của mình",
+  ALREADY_DECIDED: "đã xử lý trước đó",
+};
+
+export const FLAG_LABEL: Record<string, string> = {
+  speed: "điền nhanh bất thường",
+  over_daily: "quá 20 lượt trong ngày",
+};
+
+export type Option = { code: string; label: string };
+
+export const SCHOOLS_FALLBACK: Option[] = ["UEH", "UFM", "UEL", "HUB", "FTU2", "OTHER"].map((c) => ({
+  code: c,
+  label: c === "OTHER" ? "Trường khác" : c,
+}));
+
+export const MAJOR_GROUPS_FALLBACK: Option[] = [
+  "KT", "QTKD", "TCNH", "KTKT", "KDQT", "LUAT", "CNTT", "NNTT", "KTCN", "XHNV", "YD", "KHAC",
+].map((c) => ({ code: c, label: c }));
+
+export type Criteria = { schools?: string[]; years?: number[]; major_groups?: string[] };
+
+export function criteriaText(c: Criteria | null | undefined): string {
+  const parts: string[] = [];
+  if (c?.schools?.length) parts.push(`Trường: ${c.schools.join(", ")}`);
+  if (c?.years?.length) parts.push(`Năm: ${c.years.join(", ")}`);
+  if (c?.major_groups?.length) parts.push(`Ngành: ${c.major_groups.join(", ")}`);
+  return parts.length ? parts.join(" · ") : "Mọi sinh viên";
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "chưa đặt";
+  return new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export function pointsFor(minutes: number | null | undefined): number {
+  if (!minutes) return 0;
+  return minutes <= 5 ? 1 : 2;
+}
+
+export type MySurvey = {
+  id: string;
+  status: string;
+  title: string | null;
+  objective: string | null;
+  form_url: string | null;
+  prefill_url: string | null;
+  declared_minutes: number | null;
+  approved_minutes: number | null;
+  points: number | null;
+  turns_needed: number | null;
+  deadline: string | null;
+  target_criteria: Criteria;
+  screening_questions: { id: string; text: string; pass_answer: boolean }[];
+  has_attention_check: boolean;
+  allowed_reject_reasons: string[];
+  ack_72h_rule: boolean;
+  share_slug: string | null;
+  review_note: string | null;
+  paused_reason: string | null;
+  close_reason: string | null;
+  accepted: number;
+  pending: number;
+  fund: number;
+};

@@ -64,38 +64,6 @@ export async function updateSession(request: NextRequest) {
   // with the Supabase client, your users may be randomly logged out.
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
-
-  const { pathname, search } = request.nextUrl;
-  const here = `${pathname}${search}`;
-
-  // Route đăng nhập cũ của template: giữ cho link cũ không chết.
-  if (pathname === "/auth/login") {
-    const next = safeNext(request.nextUrl.searchParams.get("next"));
-    return redirectTo(request, supabaseResponse, loginUrl(next));
-  }
-
-  const publicPath = isPublicPath(pathname);
-
-  // Chưa đăng nhập: trang công khai thì cho xem, còn lại về /login kèm next.
-  if (!user) {
-    if (publicPath) return supabaseResponse;
-    return redirectTo(request, supabaseResponse, loginUrl(safeNext(here)));
-  }
-
-  const userId = typeof user.sub === "string" ? user.sub : null;
-  const step = userId ? await loadStep(supabase, userId) : null;
-
-  // Lỗi đọc hồ sơ (mạng, database): không giam người dùng lại, cho đi tiếp.
-  // Quyền thật vẫn do RLS và các hàm RPC (PT006, PT014) canh.
-  if (step === null) return supabaseResponse;
-
-  // Đã xong hết: không cho ở lại trang đăng nhập hay onboarding nữa.
-  if (step === "done") {
-    if (isLoginPath(pathname) || isOnboardingPath(pathname)) {
-      const next = safeNext(request.nextUrl.searchParams.get("next"));
-      return redirectTo(request, supabaseResponse, next);
-    }
-    return supabaseResponse;
   }
 
   // Còn bước dở: /onboarding và các trang công khai đi tiếp, còn lại bị chặn.

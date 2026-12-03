@@ -1,6 +1,6 @@
 -- Fillback · tính năng cho đợt test 10 ngày (Uyên viết, Hạo duyệt rồi db push)
 -- Phần 0. Điểm theo độ dài: Ngắn 1, Vừa 2, Dài 3
--- Phần 1. Gói Tăng tốc: mua lượt cho một form (45.000đ = 30 lượt Ngắn, 15 Vừa, 10 Dài; tối đa 5 gói/form; +1 xu thưởng mỗi lượt)
+-- Phần 1. Gói Tăng tốc: mua lượt cho một form (45.000đ = 100 lượt, mọi độ dài form; người điền +1 xu thưởng mỗi lượt)
 -- Phần 2. Góp ý trong app (chấm sao sau lượt điền, góp ý chung, NPS)
 -- Phần 3. Robot Google Form: kết nối form, tự đối soát
 -- Phần 4. Trang quản trị: số liệu, duyệt thanh toán, đọc góp ý
@@ -52,8 +52,8 @@ $$;
 
 -- ============================================================================
 -- Phần 1. Gói Tăng tốc: mua LƯỢT cho một form, trả bằng chuyển khoản
--- 1 gói = 45.000đ = 30 lượt form Ngắn · 15 lượt form Vừa · 10 lượt form Dài. Mỗi form tối đa 5 gói.
--- Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt được duyệt (Fillback trả).
+-- 1 gói = 45.000đ = 100 lượt được duyệt, form Ngắn, Vừa hay Dài đều vậy.
+-- Người điền vẫn nhận 1/2/3 xu theo độ dài form, cộng thêm 1 xu mỗi lượt vì điền form cần gấp (Fillback trả).
 -- Người mua chỉ thấy lượt. Bên trong, Fillback cấp điểm từ lượt mua (12 tháng, mục 6.6)
 -- vào quỹ của form và cộng thêm số lượt cần. Lượt chưa cung cấp được hoàn tiền (mục 12.2):
 -- điểm mua quay về ví sẽ bị khóa lại để chờ hoàn tiền, không dùng cho form khác.
@@ -83,7 +83,7 @@ alter table public.purchase_requests enable row level security;
 create or replace function public.fn__pack_price() returns integer language sql immutable set search_path = '' as $$ select 45000 $$;
 create or replace function public.fn__pack_turns(p_points_per_turn integer)
 returns integer language sql immutable set search_path = '' as $$
-  select case coalesce(p_points_per_turn, 1) when 1 then 30 when 2 then 15 else 10 end
+  select 100 + 0 * coalesce(p_points_per_turn, 1)
 $$;
 
 create or replace function public.fn_create_purchase_request(p_survey_id uuid, p_packs integer default 1, p_note text default null)
@@ -110,15 +110,6 @@ begin
     raise exception 'INVALID_STATE: form đã đóng' using errcode = 'PT002';
   end if;
   v_ppt := coalesce(s.points_per_turn, s.expected_points, 1);
-
-  -- Tối đa 5 gói cho một form: đã thanh toán + đơn đang chờ trong 24 giờ (trừ chính đơn bấm lại)
-  if (select coalesce(sum(r.packs), 0) from public.purchase_requests r
-      where r.survey_id = p_survey_id
-        and (r.status = 'paid' or (r.status in ('pending', 'submitted') and r.created_at > now() - interval '24 hours'
-                                   and not (r.user_id = v_uid and r.packs = p_packs))))
-     + p_packs > 5 then
-    raise exception 'MISSING_FIELDS: mỗi form tối đa 5 gói Tăng tốc' using errcode = 'PT004';
-  end if;
 
   -- Bấm lại trong 24 giờ: trả lại đơn đang chờ cùng form, cùng số gói
   select * into v_row from public.purchase_requests r

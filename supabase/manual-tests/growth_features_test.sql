@@ -109,13 +109,13 @@ begin
   perform public.fn_plugin_mark_synced(v_secret, v_s, null);
   assert (select form_synced_at is not null from public.surveys where id = v_s), 'G6: phải ghi form_synced_at';
 
-  -- G7. Gói Tăng tốc mua LƯỢT cho form: form Ngắn 1 gói = 30 lượt, 45.000đ; bấm lại ra đơn cũ;
-  --     người thường không duyệt được; quản trị duyệt: +30 lượt cần, +30 điểm vào quỹ, ví không giữ điểm mua
+  -- G7. Gói Tăng tốc mua LƯỢT cho form: 1 gói = 100 lượt, 45.000đ; bấm lại ra đơn cũ;
+  --     người thường không duyệt được; quản trị duyệt: +100 lượt cần, +100 điểm vào quỹ, ví không giữ điểm mua
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_n := (select turns_needed from public.surveys where id = v_s);
   v_p := public.fn_create_purchase_request(v_s, 1);
-  assert (v_p ->> 'amount_vnd')::int = 45000 and (v_p ->> 'turns')::int = 30 and v_p ->> 'transfer_code' ~ '^FB[A-Z2-9]{6}$',
-    'G7: 1 gói form Ngắn = 30 lượt, 45.000đ, mã FBxxxxxx';
+  assert (v_p ->> 'amount_vnd')::int = 45000 and (v_p ->> 'turns')::int = 100 and v_p ->> 'transfer_code' ~ '^FB[A-Z2-9]{6}$',
+    'G7: 1 gói = 100 lượt, 45.000đ, mã FBxxxxxx';
   v_p2 := public.fn_create_purchase_request(v_s, 1);
   assert v_p2 ->> 'id' = v_p ->> 'id', 'G7: bấm lại phải trả đơn cũ';
   perform public.fn_mark_purchase_submitted((v_p ->> 'id')::uuid);
@@ -133,12 +133,12 @@ begin
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
   v_r := public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
-  assert v_r ->> 'status' = 'paid' and (v_r ->> 'points')::int = 30, 'G7: phải paid, cấp 30 điểm';
-  assert (select turns_needed from public.surveys where id = v_s) = v_n + 30, 'G7: phải cộng 30 lượt cần';
+  assert v_r ->> 'status' = 'paid' and (v_r ->> 'points')::int = 100, 'G7: phải paid, cấp 100 điểm (form Ngắn)';
+  assert (select turns_needed from public.surveys where id = v_s) = least(500, v_n + 100), 'G7: phải cộng 100 lượt cần';
   assert exists (select 1 from public.point_batches where user_id = v_poster and source = 'purchased'
-                 and amount_original = 30 and remaining = 0), 'G7: lô 30 điểm mua phải vào quỹ hết, ví không giữ';
+                 and amount_original = 100 and remaining = 0), 'G7: lô 100 điểm mua phải vào quỹ hết, ví không giữ';
   assert (select coalesce(sum(f.points_allocated), 0) from public.fund_allocations f where f.survey_id = v_s
-           and f.hold_reference = 'purchase:' || (v_p ->> 'transfer_code')) = 30, 'G7: phải giữ đúng 30 điểm vào quỹ form';
+           and f.hold_reference = 'purchase:' || (v_p ->> 'transfer_code')) = 100, 'G7: phải giữ đúng 100 điểm vào quỹ form';
   v_r := public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
   assert (v_r ->> 'duplicate')::boolean, 'G7: duyệt lại không cộng thêm';
   assert jsonb_array_length(public.fn_admin_list_purchases()) >= 1, 'G7: quản trị thấy đơn';
@@ -152,20 +152,15 @@ begin
   assert (select count(*) from public.point_transactions where user_id = v_f1 and reference_code like 'bonus:%') = 0,
          'G7b: lượt duyệt trước khi mua gói không được thưởng';
 
-  -- G8. Điểm theo độ dài: 7 phút = 2 điểm (1 gói = 15 lượt), 12 phút = 3 điểm (1 gói = 10 lượt), 16 phút bị chặn
+  -- G8. Điểm theo độ dài: 7 phút = 2 điểm (gói vẫn 100 lượt, quỹ 200 điểm), 12 phút = 3 điểm, 16 phút bị chặn
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   insert into public.surveys (poster_id, status, title, declared_minutes, turns_needed, deadline)
   values (v_poster, 'draft', 'form vừa', 7, 5, now() + interval '7 days') returning id into u;
   assert (select expected_points from public.surveys where id = u) = 2, 'G8: 7 phút phải 2 điểm';
-  assert (public.fn_create_purchase_request(u, 2) ->> 'turns')::int = 30, 'G8: 2 gói form Vừa = 30 lượt';
+  assert (public.fn_create_purchase_request(u, 2) ->> 'turns')::int = 200, 'G8: 2 gói form Vừa = 200 lượt';
   update public.surveys set declared_minutes = 12 where id = u;
   assert (select expected_points from public.surveys where id = u) = 3, 'G8: 12 phút phải 3 điểm';
-  assert (public.fn_create_purchase_request(u, 1) ->> 'turns')::int = 10, 'G8: 1 gói form Dài = 10 lượt';
-  begin
-    perform public.fn_create_purchase_request(u, 3);
-    raise exception 'G8: quá 5 gói một form phải PT004';
-  exception when sqlstate 'PT004' then null;
-  end;
+  assert (public.fn_create_purchase_request(u, 1) ->> 'turns')::int = 100, 'G8: 1 gói form Dài = 100 lượt';
   begin
     update public.surveys set declared_minutes = 16 where id = u;
     raise exception 'G8: 16 phút phải bị chặn';

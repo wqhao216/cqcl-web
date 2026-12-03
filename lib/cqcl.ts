@@ -122,14 +122,15 @@ export function lengthTier(minutes: number | null | undefined) {
   return LENGTH_TIERS[Math.max(0, pointsFor(minutes) - 1)];
 }
 
-// Gói Tăng tốc: 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài (khớp fn__pack_turns trong DB)
+// Gói Tăng tốc: 45.000đ = 100 lượt cho mọi độ dài form (khớp fn__pack_turns trong DB)
 export const PACK_PRICE = 45000;
-/** Số lượt của 1 gói theo xu mỗi lượt: Ngắn 30, Vừa 15, Dài 10. Khớp fn__pack_turns trong database. */
-export function packTurns(points: number | null | undefined): number {
-  return points === 3 ? 10 : points === 2 ? 15 : 30;
+/** Số lượt của 1 gói: 100 lượt, form Ngắn, Vừa hay Dài đều vậy. Tham số giữ lại để sau này nhóm muốn chia mức thì sửa ở đây. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function packTurns(_points?: number | null): number {
+  return 100;
 }
-/** Mỗi form tối đa 5 gói. Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt. */
-export const MAX_PACKS = 5;
+/** Số gói tối đa chọn trong một lần mua. Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt (điền gấp). */
+export const MAX_PACKS = 10;
 export const BOOST_BONUS = 1;
 
 export type MySurvey = {

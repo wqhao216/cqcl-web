@@ -1,5 +1,6 @@
 // M4-02: trang chia sẻ /s/[slug], xem được khi chưa đăng nhập.
 import Link from "next/link";
+import { Wordmark } from "@/components/brand-logo";
 import { notFound } from "next/navigation";
 import { StartTurnPanel } from "@/components/participant/start-turn-panel";
 import { Suspense } from "react";
@@ -26,10 +27,12 @@ type PublicSurvey = {
 export default function SharePage({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="min-h-screen bg-background">
-      <header className="glass sticky top-0 z-10 border-b border-border px-4 py-3">
-        <Link href="/surveys" className="t-hl text-primary">
-          Có Qua Có Lại
-        </Link>
+      <header className="glass sticky top-0 z-10 px-4 py-3">
+        <div className="mx-auto max-w-[720px]">
+          <Link href="/surveys" aria-label="Fillback">
+            <Wordmark height={24} />
+          </Link>
+        </div>
       </header>
       <main className="mx-auto max-w-[720px] space-y-5 px-4 py-6">
         <Suspense fallback={<p className="t-sub text-muted-foreground">Đang tải...</p>}>

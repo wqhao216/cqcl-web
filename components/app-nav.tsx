@@ -2,17 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, FolderOpen, ListChecks, SquarePen, UserRound, Wallet } from "lucide-react";
+import { Icon, type IconName } from "@/components/brand/icons";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/surveys", label: "Khảo sát cho bạn", short: "Khảo sát", icon: ClipboardList },
-  { href: "/poster/surveys/new", label: "Đăng khảo sát", short: "Đăng bài", icon: SquarePen },
-  { href: "/poster/surveys", label: "Bài của tôi", short: "Bài của tôi", icon: FolderOpen },
-  { href: "/turns", label: "Lượt đã điền", short: "Lượt điền", icon: ListChecks },
-  { href: "/wallet", label: "Ví", short: "Ví", icon: Wallet },
-  { href: "/profile", label: "Hồ sơ", short: "Hồ sơ", icon: UserRound },
+type NavItem = { href: string; label: string; short: string; icon: IconName };
+
+const NAV_ITEMS: NavItem[] = [
+  { href: "/surveys", label: "Khám phá form", short: "Khám phá", icon: "explore" },
+  { href: "/poster/surveys/new", label: "Đăng form", short: "Đăng form", icon: "post" },
+  { href: "/poster/surveys", label: "Form của tôi", short: "Form của tôi", icon: "forms" },
+  { href: "/turns", label: "Lượt đã điền", short: "Lượt điền", icon: "turns" },
+  { href: "/wallet", label: "Ví điểm", short: "Ví", icon: "wallet" },
+  { href: "/profile", label: "Hồ sơ", short: "Hồ sơ", icon: "profile" },
 ];
+
+// Thanh dưới trên điện thoại: 4 mục trong viên trắng, "Đăng form" là nút tròn riêng.
+const BOTTOM = ["/surveys", "/poster/surveys", "/turns", "/wallet"];
 
 function isActive(pathname: string, href: string) {
   if (href === "/poster/surveys") {
@@ -26,15 +31,20 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
 
   if (variant === "side") {
     return (
-      <nav className="flex flex-col gap-1 px-3">
+      <nav className="flex flex-col gap-1 px-3" aria-label="Điều hướng chính">
         {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
           const active = isActive(pathname, item.href);
           return (
-            <Link key={item.href} href={item.href}
-              className={cn("press flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 text-[15px] transition-colors",
-                active ? "bg-secondary font-semibold text-secondary-foreground" : "text-foreground hover:bg-black/[0.04]")}>
-              <Icon className="h-5 w-5" aria-hidden />
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "press flex min-h-[44px] items-center gap-3 rounded-full px-4 text-[15px] transition-colors",
+                active ? "bg-secondary font-semibold text-foreground" : "text-foreground/80 hover:bg-black/[0.04]",
+              )}
+            >
+              <Icon name={item.icon} solid={active} size={22} />
               {item.label}
             </Link>
           );
@@ -43,20 +53,44 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
     );
   }
 
+  const items = NAV_ITEMS.filter((i) => BOTTOM.includes(i.href));
+  const postActive = isActive(pathname, "/poster/surveys/new");
+
   return (
-    <nav className="glass fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-border pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const active = isActive(pathname, item.href);
-        return (
-          <Link key={item.href} href={item.href}
-            className={cn("press flex flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] font-medium leading-tight",
-              active ? "text-primary" : "text-muted-foreground")}>
-            <Icon className="h-6 w-6" aria-hidden />
-            <span className="text-center">{item.short}</span>
-          </Link>
-        );
-      })}
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 px-3.5 pb-[calc(env(safe-area-inset-bottom)+14px)] lg:hidden"
+      aria-label="Điều hướng chính"
+    >
+      <div className="glass shadow-soft flex flex-1 items-center justify-between rounded-full p-1.5 ring-1 ring-white/70">
+        {items.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              aria-label={item.label}
+              className={cn(
+                "press flex h-11 items-center gap-1.5 rounded-full transition-colors",
+                active ? "bg-secondary pl-3 pr-3.5" : "w-11 justify-center text-foreground/75",
+              )}
+            >
+              <Icon name={item.icon} solid={active} size={22} />
+              {active && <span className="text-[13px] font-bold">{item.short}</span>}
+            </Link>
+          );
+        })}
+      </div>
+      <Link
+        href="/poster/surveys/new"
+        aria-label="Đăng form"
+        aria-current={postActive ? "page" : undefined}
+        className="press bg-fab flex h-14 w-14 flex-none items-center justify-center rounded-full text-foreground shadow-[0_10px_22px_rgba(111,143,232,0.35),inset_0_1px_0_rgba(255,255,255,0.6)]"
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </Link>
     </nav>
   );
 }

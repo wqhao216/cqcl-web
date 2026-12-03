@@ -1,66 +1,101 @@
-# Fillback · Cơ chế điểm và Gói Tăng tốc (bản chốt 03/12)
+# Fillback · Cơ chế xu và thu phí
 
-Tài liệu này thay mục 6.1, 6.3, 11.1 và 11.5 của tài liệu Solution. Nhóm dán thẳng vào báo cáo.
+*Bản cập nhật 03/12 tối: nhóm chốt gói 45.000đ = 30/15/10 lượt theo độ dài form; đã sửa theo các góp ý tô xanh. Code đã làm theo bản này, gửi Hạo kèm gói bàn giao.*
 
-## Nguyên tắc
-1. **Điểm chỉ kiếm được, không mua được.** Điểm là công sức điền form của cộng đồng. Người trả tiền mua **lượt trả lời được duyệt** cho một form cụ thể, không mua điểm.
-2. **Điểm tính theo độ dài ước tính của form, không theo thời gian người điền ngồi máy.** Người điền treo máy không được thêm điểm. Người làm nhanh hơn dự kiến không bị trừ điểm. Điền nhanh bất thường thì robot gắn cờ để chủ form xem lại.
-3. **Thu tiền ở đúng lúc người dùng cần nhất.** Đó là lúc không đủ điểm để đăng form, lúc form sắp tới hạn mà còn thiếu lượt, và lúc cần tìm đối tượng khó.
+---
 
-## 6.1 Mức điểm theo độ dài
+## 0. Tóm tắt trong 1 phút
 
-| Loại form | Thời lượng ước tính | Điểm cho mỗi lượt được duyệt |
-|---|---|---|
-| Ngắn | 3–5 phút | 1 điểm |
-| Vừa | 6–10 phút | 2 điểm |
-| Dài | 11–15 phút | 3 điểm |
+| Câu hỏi | Chốt |
+|---|---|
+| Giá gói | **45.000đ / gói = 30 lượt form Ngắn · 15 lượt form Vừa · 10 lượt form Dài**. Tối đa 5 gói cho một form. |
+| Bán cái gì? | **Bán lượt trả lời được duyệt** cho một form. **Không bán xu.** |
+| Người điền chéo bình thường nhận gì? | Theo độ dài form: **Ngắn 1 xu · Vừa 2 xu · Dài 3 xu**. |
+| Người điền form có gói nhận gì? | Cùng 3 mức đó, **cộng thêm 1 xu vì điền gấp** (2 / 3 / 4 xu). |
+| Ai nhập thời lượng? | **Fillback tự đếm** khi đọc form, nhóm duyệt lại. Người đăng không phải nhập, chỉ chỉnh nếu thấy sai. |
+| Người mới bắt đầu thế nào? | Ai tạo tài khoản cũng được **tặng 10 xu dùng được ngay**, không khóa. |
+| Kiểm tra chất lượng | **Câu bẫy** do người đăng chọn, Fillback tự chấm. Điền quá nhanh thì gắn cờ để người đăng xem. |
 
-**Ai quyết định độ dài?**
-- Người đăng nhập thời lượng ước tính.
-- Nếu form đã kết nối robot, robot đếm số câu hỏi theo loại và đề xuất sẵn một con số. Cách đếm: trắc nghiệm 10 giây, thang đo 8 giây, trả lời ngắn 20 giây, đoạn văn 45 giây, mỗi hàng trong câu lưới 8 giây.
-- Nhóm Fillback duyệt lại thời lượng trước khi mở form.
+---
 
-Như vậy độ dài phản ánh cả **độ khó**: form nhiều câu tự luận dài hơn form toàn trắc nghiệm có cùng số câu.
+## 1. Trả lời góp ý của nhóm
 
-## 6.2 Điểm khởi đầu
-Giữ nguyên tài liệu gốc: **10 điểm**, khóa cho tới khi lượt điền đầu tiên của người dùng được duyệt.
+**① "Ban đầu chốt 45k = 100 lượt, sao giờ có số 30?"**
+Nhóm đã chốt **30/15/10 lượt theo độ dài form**. Lý do không giữ 100 lượt: cộng đồng thử nghiệm khoảng 50 người, một form 100 lượt đã cần mỗi người điền 2 lần; nhiều người mua cùng lúc thì Fillback không giao kịp và phải hoàn tiền. Form dài tốn công hơn nên một gói được ít lượt hơn, nhưng mỗi gói đều trả cho người điền khoảng 30 xu (30×1, 15×2, 10×3).
 
-## 6.3 Điểm dùng để làm gì
-Đăng form và giữ trước điểm cho số lượt cần. Ví dụ:
-- form Vừa cần 20 lượt thì giữ trước 40 điểm;
-- form Ngắn cần 20 lượt thì giữ trước 20 điểm.
+**② "MVP có tính năng đếm câu hỏi chưa hay làm chay?"**
+**Có rồi, không làm chay.** Khi người đăng dán link Google Form, Fillback đọc form và đếm câu hỏi theo loại: trắc nghiệm khoảng 10 giây, thang đo 8 giây, trả lời ngắn 20 giây, đoạn văn 45 giây, mỗi hàng lưới 8 giây, cộng 30 giây mở đầu. Ra số phút thì tự xếp vào Ngắn, Vừa hay Dài. Không cần kết nối robot.
 
-Điểm không quy đổi thành tiền và không mua được bằng tiền.
+**③ "Chốt có AI/admin duyệt để người đăng không cần nhập số câu hay thời gian"**
+**Chốt: người đăng không cần nhập.** Fillback tự ước tính và hiện "Fillback đếm được 18 câu hỏi, ước tính 7 phút → Form Vừa". Có nút "Chỉnh lại" nếu form có câu khó, và nhóm Fillback duyệt số phút cuối cùng trước khi mở form.
+Cách đếm theo luật ở trên **không cần AI**: chạy ngay, miễn phí, lần nào cũng ra cùng kết quả và giải thích được. Chỉ form ở nền tảng Fillback không đọc được (MS Forms, Tally…) thì người đăng mới chọn mức.
 
-## 11.1 Gói Tăng tốc
+**④ "Gắn cờ điền nhanh thì tiêu chí xem lại là gì? Đề xuất câu Likert kiểu *nếu đang điền thì hãy chọn 1/2*"**
+**Đã làm đúng như đề xuất.** Lúc đăng form, người đăng bấm chọn câu bẫy ngay trên danh sách câu hỏi và chọn đáp án đúng. Fillback tự chấm:
+- Form Ngắn: sai 1 câu bẫy là lượt bị loại.
+- Form Vừa, Dài: phải sai từ 2 câu mới bị loại (theo luật của Prolific), nên chọn 2–3 câu.
+- Lượt bị loại thì câu trả lời không gửi về form và người đăng không mất xu.
+- Chỉ nhận câu trắc nghiệm, hộp kiểm, thang điểm, lưới để máy chấm đúng 100%, không nhận câu tự gõ chữ.
 
-**1 gói = 45.000đ**, quy ra số lượt được duyệt theo loại form:
+Riêng **cờ điền nhanh** chỉ để nhắc người đăng xem, không tự loại. Người đăng có nút Duyệt và nút Từ chối (chỉ được chọn lý do đã báo trước). Quá 72 giờ không xem thì lượt được tự duyệt.
 
-| Loại form | Số lượt mỗi gói | Giá mỗi lượt |
-|---|---|---|
-| Ngắn (3–5 phút) | 20 lượt | 2.250đ |
-| Vừa (6–10 phút) | 10 lượt | 4.500đ |
-| Dài (11–15 phút) | 7 lượt | khoảng 6.430đ |
+**⑤ "App mới ra mắt, ai cũng là người mới thì lấy form đâu mà điền để mở khóa 10 xu?" · Đề xuất cho đăng 1 form miễn phí**
+**Đã làm, theo hướng đơn giản hơn nữa:** ai tạo tài khoản cũng được tặng **10 xu dùng được ngay**, không còn khóa. Người mới đăng được form đầu tiên khoảng 10 lượt Ngắn mà không phải chờ ai. Mỗi tài khoản chỉ nhận một lần, hạn 30 ngày.
+Rủi ro là tạo nhiều Gmail để lấy 10 xu. Mức rủi ro nhỏ vì mỗi tài khoản phải hoàn tất hồ sơ, và 10 xu chỉ dùng để đăng form chứ không đổi ra gì khác. Nên kèm thêm: **nhóm luôn mở sẵn 1–2 form thật** (ví dụ form góp ý về Fillback) để người mới lúc nào cũng có form để điền.
 
-- Mua cho một form cụ thể. Mỗi lần mua được 1 đến 10 gói.
-- **Form đang chạy:** form được cộng thêm số lượt đã mua và được ưu tiên hiển thị đầu danh sách.
-- **Form chưa gửi duyệt:** gói dùng để trả cho số lượt người đăng đã nhập, nên không cần đủ điểm vẫn đăng được.
-- Người điền các lượt trả phí vẫn nhận điểm như bình thường (mục 6.4, lượt trả phí). Vì vậy cộng đồng miễn phí không bị thiệt.
-- **Lượt chưa có người khi form đóng thì được hoàn tiền** theo đơn giá đã mua, trong vòng 7 ngày (mục 12.2).
+---
 
-## 11.2 Điểm chạm thu tiền trong sản phẩm
-1. **Không đủ điểm khi đăng form.** Fillback tính sẵn hai lựa chọn: "điền thêm khoảng N form Ngắn (miễn phí)" hoặc "mua X gói, có Y lượt ngay hôm nay".
-2. **Sắp tới hạn mà còn thiếu lượt.** Còn dưới 72 giờ và chưa đạt 70% số lượt thì hiện thẻ "Còn 2 ngày, còn thiếu 12 lượt", kèm nút Tăng tốc.
-3. **Form tạm dừng vì hết điểm.** Hiện lựa chọn điền thêm form hoặc mua lượt để form chạy tiếp ngay.
-4. **Nhóm, CLB, giảng viên** (từ 10 gói mỗi tháng): báo giá riêng. Gói này kèm tìm người cho đối tượng khó và báo cáo chất lượng mẫu cho phụ lục.
+## 2. Cơ chế chi tiết
 
-## 11.5 Ví dụ
-Một nhóm làm khóa luận có form 8 phút (loại Vừa), cần 150 phiếu trong 5 ngày.
-- Họ có 30 điểm từ việc điền form của người khác, đủ trả cho 15 lượt (mỗi lượt Vừa tốn 2 điểm).
-- Họ mua 14 gói, được 140 lượt, trả 630.000đ.
-- Đóng form với 148 lượt được duyệt: 15 lượt trả bằng điểm và 133 lượt trả bằng gói.
-- 7 lượt trả trước chưa có người được hoàn 7 × 4.500đ = 31.500đ.
+### 2.1 Xu cho người điền
 
-## Vì sao cách này mở rộng được
-- **Đơn vị bán là "lượt trả lời theo độ dài form".** Các công ty khảo sát chuyên nghiệp cũng tính giá theo độ dài bảng hỏi như vậy. Sau này bán cho giảng viên, phòng nghiên cứu hay doanh nghiệp nhỏ chỉ cần thêm gói lớn có giảm giá, không phải đổi cơ chế.
-- **Điểm không mua được.** Cộng đồng giữ được sự công bằng, nên càng nhiều người điền thì càng có nhiều lượt để bán. Phía miễn phí chính là nguồn cung cho phía trả phí.
+| Loại form | Thời lượng | Điền chéo thường | Form có Gói Tăng tốc | Lượt / gói 45.000đ |
+|---|---|---|---|---|
+| Ngắn | 3–5 phút | 1 xu | 1 + 1 = **2 xu ⚡** | **30 lượt** |
+| Vừa | 6–10 phút | 2 xu | 2 + 1 = **3 xu ⚡** | **15 lượt** |
+| Dài | 11–15 phút | 3 xu | 3 + 1 = **4 xu ⚡** | **10 lượt** |
+
+- Không tính theo thời gian ngồi máy, nên treo máy không được thêm xu.
+- Xu thưởng ⚡ do Fillback cấp, chỉ cho lượt của form có gói đã thanh toán.
+
+### 2.2 Gói Tăng tốc
+
+- **45.000đ / gói = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài**, cho một form cụ thể. Tối đa 5 gói một form. Chuyển khoản bằng mã QR, nhóm duyệt tay.
+- Người mua được: form lên đầu danh sách, người điền nhận thêm 1 xu nên chọn form đó trước, và hoàn tiền phần lượt không giao được trong 7 ngày.
+- Mua được cả khi chưa đủ xu: gói trả cho số lượt đã nhập.
+- Fillback chỉ mời mua ở 3 lúc: đăng form mà không đủ xu, sắp tới hạn mà còn thiếu lượt, form dừng vì hết xu.
+
+### 2.3 Tên gọi: xu
+
+Toàn bộ giao diện đã đổi "điểm" thành **xu**. Trang Gói ghi rõ: xu chỉ kiếm được bằng cách điền form, không mua bán hay đổi ra tiền.
+
+---
+
+## 3. Trạng thái code (trên máy Uyên, chưa mở PR)
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Xu 1/2/3 theo độ dài, +1 xu cho form có gói, nhãn ⚡ | Đã làm |
+| Gói 45.000đ = 30/15/10 lượt, tối đa 5 gói/form | Đã làm |
+| Fillback tự đếm câu hỏi và ước tính thời lượng | Đã làm |
+| Điền ngay trên Fillback (Google Form), câu trả lời về form gốc | Đã làm, đang chờ thử với form thật |
+| Câu bẫy tự chấm, nút Từ chối, tự duyệt sau 72 giờ | Đã làm |
+| Tặng 10 xu dùng ngay khi tạo tài khoản | Đã làm |
+| Đổi "điểm" thành "xu" | Đã làm |
+| Kiểm thử database | 8 file đều đạt trên máy thử |
+| Lên database và Vercel | Chờ mở PR, Hạo review và chạy `db push` |
+| Mục "Thanh toán và hoàn tiền" trong Điều khoản | Chưa làm |
+
+---
+
+## 4. Nhóm cần chốt
+
+- [ ] Tài khoản ngân hàng nhận tiền của ai? Ai hoàn tiền trong 7 ngày?
+- [ ] Ai mở sẵn 1–2 form thật cho người mới điền?
+- [ ] Ai gửi link form có gói vào các nhóm Zalo, Facebook sinh viên?
+
+---
+
+## Nguồn
+- Tài liệu nội bộ: EntreInno Nhóm 6, Solution Brainstorm 2, mục 6, 11, 12
+- Luật câu kiểm tra sự tập trung của Prolific: researcher-help.prolific.com (Attention and Comprehension Check Policy)

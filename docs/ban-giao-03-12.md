@@ -1,0 +1,203 @@
+# Bàn giao cho Hạo · 03/12/2026
+
+*Uyên làm cùng Claude trong ngày 03/12. Toàn bộ code nằm trên nhánh `design/fillback`, tách từ `main` tại commit `9610c92` (Merge PR #16). `main` chưa có commit mới nên **không có xung đột**. Chưa push, chưa mở PR, chưa đụng database dev và Vercel.*
+
+---
+
+## 0. Hạo làm theo thứ tự này
+
+1. **Mở code.**
+   - Giải nén `fillback-ban-giao-hao.zip` vào một thư mục mới. Trong zip có cả `.git`, nên lịch sử commit còn nguyên.
+   - Chép file `.env.local` của Hạo vào thư mục đó, rồi chạy `npm install` và `npm run dev`.
+   - Nếu muốn giữ thư mục repo cũ thì xem cách khác ở mục 7.
+2. **Đọc nhanh mục 1 và mục 2** để biết đã làm gì.
+3. **Review file migration** `supabase/migrations/20261203100000_growth_features.sql`. Đây là file migration duy nhất, chưa merge, nên vẫn sửa được.
+4. **Đẩy nhánh lên và mở PR.**
+   ```
+   git push -u origin design/fillback
+   ```
+   Mở PR vào `main`, merge bằng **Create a merge commit**. Uyên không tự merge PR có migration.
+5. **Chạy migration** từ `main` (chỉ Hạo chạy):
+   ```
+   git checkout main && git pull && supabase db push
+   ```
+6. **Đặt biến môi trường trên Vercel**, xem mục 4.
+7. **Thêm 2 secret GitHub** `FILLBACK_URL` và `CRON_SECRET`, để robot chạy mỗi 5 phút và tự duyệt các lượt chờ quá 72 giờ.
+8. **Chạy kiểm thử**, xem mục 5.
+
+---
+
+## 1. Đã làm gì (nhìn từ người dùng)
+
+### Thương hiệu và giao diện
+- **Đổi tên thành Fillback**, khẩu hiệu "Có đi, có form." Logo dùng biểu tượng "chữ f quay về" thay cho chữ f trong chữ Fillback.
+- **Màu và chữ:** màu bơ kết hợp xanh dịu, một họ chữ Be Vietnam Pro cho toàn app, bộ icon mới, linh vật Formi (4 trạng thái). Quy ước nằm trong `docs/design.md`.
+- **Điều hướng:** 4 tab chính (Khám phá, Form của tôi, Lượt điền, Tài khoản) và nút Đăng form. Trên điện thoại là thanh nổi kèm nút tròn Đăng form.
+- **Thiết kế lại các trang:** Khám phá, chi tiết form, Lượt điền, Ví (giao dịch có icon, màu, nhóm theo ngày), Tài khoản, Cài đặt, Hồ sơ, Gói, Quản trị, trang 404.
+- **Đổi chữ "điểm" thành "xu"** trên toàn app, và dùng văn phong trang trọng (không dùng "nhé", hạn chế dấu chấm than).
+
+### Đăng form: dán link, Fillback tự chọn cách
+Người đăng dán link rồi bấm **Kiểm tra**. Fillback chọn 1 trong 3 cách:
+
+| Trường hợp | Cách | Người đăng làm gì |
+|---|---|---|
+| Google Form công khai | **Điền ngay trên Fillback**: Fillback hiện lại form trong app, gửi câu trả lời về Google Form gốc, Google nhận xong thì lượt được duyệt | Không làm gì thêm |
+| Google Form bắt đăng nhập hoặc có câu tải tệp | **Robot**: thêm email robot làm cộng tác viên; robot tự thêm câu "Mã Fillback" và đọc câu trả lời mỗi 5 phút | Thêm 1 email cộng tác viên |
+| MS Forms, Tally, Typeform… | **Dán mã**: người điền dán mã của mình vào câu "Mã Fillback"; người đăng tải file kết quả rồi dán cột mã vào Fillback | Thêm 1 câu hỏi vào form |
+
+Ngoài ra:
+- **Tự điền thông tin form:** tiêu đề, mô tả, số câu và thời lượng (đếm theo loại câu, không dùng AI). Người đăng không phải nhập, chỉ bấm "Chỉnh lại" nếu thấy sai; nhóm vẫn duyệt số phút cuối cùng.
+- **Câu bẫy:**
+  - Người đăng chọn câu bẫy và đáp án đúng ngay trên danh sách câu hỏi; chỉ nhận câu trắc nghiệm, hộp kiểm, thang điểm hoặc lưới.
+  - Fillback tự chấm cả khi điền trong app lẫn khi robot đối soát.
+  - Form Ngắn sai 1 câu là bị loại; form Vừa và Dài phải sai từ 2 câu.
+  - Lượt bị loại không gửi về form và người đăng không mất xu.
+- **Quản lý lượt:**
+  - Danh sách lượt cần xem (điền quá nhanh…), có nút Duyệt và Từ chối. Chỉ được chọn lý do đã khai báo khi đăng form.
+  - Quá 72 giờ không xem thì lượt tự duyệt.
+
+### Xu và Gói Tăng tốc (nhóm chốt tối 03/12)
+
+| Loại form | Thời lượng | Điền chéo thường | Form có gói | Lượt / gói 45.000đ |
+|---|---|---|---|---|
+| Ngắn | 3–5 phút | 1 xu | 2 xu ⚡ | 30 |
+| Vừa | 6–10 phút | 2 xu | 3 xu ⚡ | 15 |
+| Dài | 11–15 phút | 3 xu | 4 xu ⚡ | 10 |
+
+Quy tắc đi kèm:
+- **Chỉ bán lượt, không bán xu.** Mỗi form mua tối đa 5 gói.
+- **Thanh toán:** chuyển khoản bằng mã VietQR, quản trị viên xác nhận tay. Lượt không giao hết được hoàn tiền: lô xu bị khóa, quản trị viên đánh dấu đã hoàn.
+- **Gợi ý mua gói** chỉ hiện ở 3 lúc: không đủ xu khi đăng form, sắp tới hạn mà còn thiếu lượt, form dừng vì hết xu.
+- **10 xu khởi đầu dùng được ngay** khi tạo tài khoản, không khóa, hạn 30 ngày.
+
+### Khác
+- **Góp ý trong app:** nút góp ý ở trang Tài khoản và Cài đặt; người điền chấm "điền form này có dễ không" sau khi lượt được duyệt.
+- **Trang Quản trị** (cho tài khoản `profiles.is_admin = true`): số liệu thật của đợt thử (không tính tài khoản có `is_team_member`), duyệt thanh toán, danh sách cần hoàn tiền, đọc góp ý.
+
+---
+
+## 2. Database: file `20261203100000_growth_features.sql`
+
+### Bảng mới
+- `purchase_requests`: đơn mua Gói Tăng tốc.
+- `feedback`: góp ý và chấm điểm trong app.
+- `app_secrets`: mã bí mật giữa server và database; RLS bật, client không đọc được.
+- `plugin_events`: nhật ký robot và các lượt điền trong app.
+- `survey_traps`: câu bẫy và đáp án; không cấp quyền cho client.
+
+### Cột và ràng buộc
+- Bảng `surveys`:
+  - thêm `google_form_id`, `code_question_id`, `form_connected_at`, `form_synced_at`, `form_sync_error` (dùng cho robot);
+  - thêm `fill_mode` (`link` | `relay`) và `relay_form_id`;
+  - `form_url` nhận mọi link https, không còn chỉ Google;
+  - thời lượng giới hạn 3–15 phút; `points_per_turn` tính 1/2/3 theo mức ≤5, ≤10, còn lại.
+- Bảng `point_batches`: cho phép khóa lô `purchased` (khi chờ hoàn tiền).
+
+### Hàm
+Mọi hàm đều `security definer`, `search_path = ''`.
+- **Người đăng:**
+  - `fn_set_survey_fill`, `fn_get_survey_traps`: chọn cách điền và câu bẫy.
+  - `fn_survey_pending_turns`, `fn_reject_turns`: xem lượt cần duyệt và từ chối.
+  - `fn_create_purchase_request`, `fn_mark_purchase_submitted`, `fn_my_purchase_requests`: mua gói.
+  - `fn_connect_google_form`: kết nối robot.
+- **Server gọi kèm `PLUGIN_SECRET`:**
+  - `fn_relay_context`, `fn_relay_trap_failed`: điền trong app và chấm câu bẫy.
+  - `fn_plugin_targets`, `fn_plugin_submit` (có tham số `p_graded`), `fn_plugin_mark_synced`: robot.
+  - `fn_auto_accept_due`: tự duyệt lượt chờ quá 72 giờ.
+- **Quản trị** (cần `is_admin`): `fn_admin_metrics`, `fn_admin_list_purchases`, `fn_admin_confirm_purchase`, `fn_admin_cancel_purchase`, `fn_admin_list_refunds`, `fn_admin_mark_refunded`, `fn_admin_list_feedback`.
+- **Định nghĩa lại hàm đã merge** (`create or replace`, quyền giữ nguyên):
+  - `fn_submit_survey`: chỉ đòi link điền sẵn với Google Form mở ngoài.
+  - `fn_get_survey_by_slug`: trả thêm `fill_mode`.
+  - `fn_list_surveys_for_me`: form có gói lên đầu, trả thêm `boosted` và `fill_mode`.
+  - `fn_my_surveys`: trả thêm các trường robot và cách điền.
+
+### Trigger
+- `boost_bonus`: cộng 1 xu thưởng cho mỗi lượt được duyệt của form có gói; chống cộng trùng theo tham chiếu `bonus:<turn>`.
+- `lock_returned_purchase`: khóa phần lượt đã mua nhưng được trả lại, chờ hoàn tiền.
+- `starter_unlocked`: 10 xu khởi đầu không bị khóa khi cấp.
+- Ngoài ra, migration **mở luôn 10 xu đang khóa của các tài khoản cũ**.
+
+### Thứ tự khóa
+Hàm nào khóa nhiều bảng đều theo thứ tự `surveys → wallets → batches → turns`, giống các hàm đã có.
+
+---
+
+## 3. Code mới đáng xem
+
+| File | Việc |
+|---|---|
+| `lib/gform-public.ts` | Đọc Google Form công khai (dữ liệu `FB_PUBLIC_LOAD_DATA_` trong trang viewform) và gửi hộ tới `/formResponse`. **Google không công bố hai cơ chế này**; khi lỗi, app báo rõ và người đăng chuyển sang robot. |
+| `lib/form-schema.ts` | Cấu trúc form dùng chung, hàm chấm câu bẫy `countWrong`, hàm ước tính thời lượng. |
+| `lib/google-forms.ts` | Robot: JWT RS256 của tài khoản dịch vụ, gọi Forms API, thêm câu "Mã Fillback", đọc câu trả lời. |
+| `app/api/form/inspect` | Kiểm tra link khi đăng form. |
+| `app/api/form/relay` | GET: lấy cấu trúc form cho người đã bấm Bắt đầu. POST: kiểm tra câu bắt buộc, chấm câu bẫy, gửi về Google, rồi tự duyệt lượt. |
+| `app/api/google-form/connect`, `sync` | Kết nối robot; đồng bộ mỗi 5 phút (lần chạy theo lịch cũng tự duyệt lượt quá 72 giờ). |
+| `components/participant/relay-form.tsx` | Màn hình điền form trong app: nhiều phần, chuyển phần theo câu trả lời, lưới, ngày giờ, ảnh. |
+| `components/poster/survey-form.tsx`, `trap-picker.tsx`, `pending-turns.tsx` | Đăng form, chọn câu bẫy, duyệt và từ chối lượt. |
+| `scripts/check-form.mjs` | Chạy thử đọc và gửi hộ một Google Form từ máy mình (xem mục 6). |
+
+---
+
+## 4. Biến môi trường
+
+Danh sách đầy đủ nằm trong `.env.example`.
+
+| Biến | Ở đâu | Ghi chú |
+|---|---|---|
+| `PLUGIN_SECRET` | Vercel (server) | Sau khi `db push`, lấy bằng `select value from public.app_secrets where name = 'plugin';`. **Bắt buộc** cho điền trong app, robot và tự duyệt 72 giờ. |
+| `CRON_SECRET` | Vercel (server) và GitHub secret | Chuỗi ngẫu nhiên dài. |
+| `FILLBACK_URL` | GitHub secret | `https://cqcl-web.vercel.app` |
+| `GOOGLE_SA_EMAIL`, `GOOGLE_SA_PRIVATE_KEY` | Vercel (server) | Tài khoản dịch vụ Google; chỉ cần nếu dùng robot. |
+| `NEXT_PUBLIC_ROBOT_EMAIL` | Vercel | Email robot hiện cho người đăng (thường giống `GOOGLE_SA_EMAIL`). |
+| `NEXT_PUBLIC_BANK_ID`, `_ACCOUNT`, `_HOLDER`, `_NAME` | Vercel | Tài khoản nhận tiền, hiện trên mã QR. Nhóm cần chốt tài khoản của ai. |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Vercel | Email báo giá cho nhóm, CLB. |
+
+**Tạo robot Google (khoảng 10 phút):**
+1. Vào console.cloud.google.com, tạo project, bật **Google Forms API**.
+2. Vào IAM → Service accounts → tạo tài khoản → Keys → Add key → JSON.
+3. Lấy `client_email` trong file JSON điền vào `GOOGLE_SA_EMAIL` và `NEXT_PUBLIC_ROBOT_EMAIL`; lấy `private_key` điền vào `GOOGLE_SA_PRIVATE_KEY` (giữ nguyên các ký tự `\n`).
+
+Thiếu robot thì app vẫn chạy: điền trong app và dán mã không cần robot.
+
+---
+
+## 5. Kiểm thử
+
+- 8 file trong `supabase/manual-tests/` **đều đạt** trên Postgres 16 sạch, chạy toàn bộ migration của repo:
+  - `growth_features_test`: gói, mua, hoàn tiền, robot, góp ý, quản trị.
+  - `relay_quality_test`: điền trong app, câu bẫy, từ chối, tự duyệt 72 giờ, nền tảng khác, người mới.
+  - 6 file cũ.
+- Mỗi file tự bọc trong `begin … rollback`, không để lại dữ liệu. Chạy trên dev chỉ sau `db push`.
+- `m2_m6_starter_test` và `wallet_core_test` kiểm thử cơ chế khóa xu cũ, nên tự tắt trigger `starter_unlocked` trong lúc chạy (đã ghi chú trong file).
+- Kiểm tra kiểu TypeScript: không có lỗi mới. **Chưa chạy `npm run build` và `npm run lint` bản đầy đủ** vì máy thử không cài được thư viện. Hạo chạy giúp 2 lệnh này trước khi mở PR.
+
+---
+
+## 6. Chưa xong và rủi ro
+
+| Việc | Trạng thái | Ghi chú |
+|---|---|---|
+| Điền trong app với Google Form thật | **Chưa thử với form thật** | Chạy `node scripts/check-form.mjs "<link form>"`, rồi chạy lại có thêm `--submit` (chỉ dùng form test). Gửi file `form-dump.json` để chỉnh cách đọc chuyển phần, lưới, ảnh cho khớp. |
+| Nút khiếu nại cho người điền | Chưa có | App chỉ hiện trạng thái "đang tranh chấp". |
+| Thông báo xử lý dữ liệu | Cần sửa | Robot đọc câu trả lời; khi điền trong app, câu trả lời đi qua máy chủ Fillback (không lưu). |
+| Điều khoản: mục Thanh toán và hoàn tiền | Chưa có | |
+| Google đổi trang form | Rủi ro | Cách điền trong app sẽ báo lỗi; khi đó chuyển form sang robot hoặc dán mã. |
+
+---
+
+## 7. Cách khác nếu muốn giữ thư mục repo cũ
+
+Trong zip có file `fillback-design.bundle` chứa toàn bộ commit của nhánh. Chạy trong repo cũ:
+```
+git fetch /đường/dẫn/fillback-design.bundle design/fillback:design/fillback
+git checkout design/fillback
+```
+
+---
+
+## 8. Nhắc lại quy tắc an toàn
+
+- Không commit `.env.local`. Không đặt khóa secret, `PLUGIN_SECRET`, `CRON_SECRET` hay khóa robot với tiền tố `NEXT_PUBLIC_`.
+- Khóa dev đã từng bị lộ, nên không dùng lại cho production.
+- Chỉ Hạo chạy `db push`, và chỉ chạy từ `main`.
+- Không đổi trạng thái form trong Table Editor; dùng `fn_review_survey`.

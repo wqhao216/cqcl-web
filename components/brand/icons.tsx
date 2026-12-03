@@ -1,7 +1,9 @@
 // Bộ icon Fillback: nét 1,5px khi bình thường, bản đặc kèm một điểm màu bơ khi đang chọn.
 // Màu nét lấy từ currentColor, nên chỉ cần đổi màu chữ (text-...) là icon đổi theo.
 
-export type IconName = "explore" | "post" | "forms" | "turns" | "wallet" | "reconcile" | "bell" | "profile" | "home";
+export type IconName =
+  | "explore" | "post" | "forms" | "turns" | "wallet" | "reconcile" | "bell" | "profile" | "home"
+  | "gift" | "lock" | "unlock" | "clock" | "coin" | "return" | "check" | "star" | "spark";
 
 const P = {
   home: "M4 10.4c0-.6.3-1.2.8-1.6l6.2-4.8a1.6 1.6 0 0 1 2 0l6.2 4.8c.5.4.8 1 .8 1.6V18a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18z",
@@ -36,6 +38,8 @@ function Line({ name }: { name: IconName }) {
       return <><path d={P.bell} /><path d="M10 20.4a2.3 2.3 0 0 0 4 0" /></>;
     case "profile":
       return <><circle cx="12" cy="8.3" r="3.6" /><path d={P.body} /></>;
+    default:
+      return null;
   }
 }
 
@@ -61,8 +65,39 @@ function Solid({ name }: { name: IconName }) {
       return <><path d={P.bell} {...F} /><path d="M10 20.4a2.3 2.3 0 0 0 4 0" /><circle cx="17.6" cy="5.4" r="2.6" fill="#FF8A6B" stroke="#fff" strokeWidth="1.6" /></>;
     case "profile":
       return <><circle cx="12" cy="8.3" r="3.6" {...F} /><path d={P.body} {...F} /></>;
+    default:
+      return null;
   }
 }
+
+
+// Icon phụ (dùng trong danh sách, không dùng cho điều hướng): bản đặc giống bản nét.
+function Extra({ name }: { name: IconName }) {
+  switch (name) {
+    case "gift":
+      return <><rect x="4" y="9" width="16" height="11" rx="2.5" /><path d="M3.5 9h17M12 9v11" /><path d="M12 9c-1.5-3.5-5-3.5-5-1.2C7 9 9 9 12 9zM12 9c1.5-3.5 5-3.5 5-1.2C17 9 15 9 12 9z" /></>;
+    case "lock":
+      return <><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /><path d="M12 14.5v2" /></>;
+    case "unlock":
+      return <><rect x="5" y="10.5" width="14" height="10" rx="3" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2" /><path d="M12 14.5v2" /></>;
+    case "clock":
+      return <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>;
+    case "coin":
+      return <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.8l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z" /></>;
+    case "return":
+      return <><path d="M9 7L5 11l4 4" /><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H12" /></>;
+    case "check":
+      return <><circle cx="12" cy="12" r="8.5" /><path d="M8.3 12.3l2.5 2.5 5-5.2" /></>;
+    case "star":
+      return <path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.8l-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z" />;
+    case "spark":
+      return <path d="M12 3.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z" />;
+    default:
+      return null;
+  }
+}
+
+const EXTRA = new Set<IconName>(["gift", "lock", "unlock", "clock", "coin", "return", "check", "star", "spark"]);
 
 export function Icon({ name, solid = false, size = 22, className, label }: { name: IconName; solid?: boolean; size?: number; className?: string; label?: string }) {
   return (
@@ -80,7 +115,7 @@ export function Icon({ name, solid = false, size = 22, className, label }: { nam
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      {solid ? <Solid name={name} /> : <Line name={name} />}
+      {EXTRA.has(name) ? <Extra name={name} /> : solid ? <Solid name={name} /> : <Line name={name} />}
     </svg>
   );
 }

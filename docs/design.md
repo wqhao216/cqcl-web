@@ -26,8 +26,9 @@ Tất cả màu nằm trong `app/globals.css`, khối `:root`. Đổi màu cả 
 Màu bơ chỉ xuất hiện khi có tin vui (điểm, tiến độ, lượt được duyệt). Nút chính dùng màu xanh than.
 
 ## Chữ
-- Tiêu đề dùng **Lora**, có chân. Các lớp: `font-display`, `.t-lt` (34px), `.t-t2` (24px).
-- Nội dung dùng **Be Vietnam Pro**. Các lớp: `.t-hl`, `.t-sub`, `.t-foot`, `.t-cap`.
+- Cả app dùng một họ chữ **Be Vietnam Pro**.
+- Tiêu đề đậm 800, giãn chữ hẹp: `.t-lt` (32px), `.t-t2` (22px).
+- Nội dung: `.t-hl`, `.t-sub`, `.t-foot`, `.t-cap`.
 - Giãn dòng nội dung 1,6. Khoảng cách theo lưới 8pt.
 
 ## Họa tiết đặt ở đâu

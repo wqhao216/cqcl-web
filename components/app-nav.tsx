@@ -40,7 +40,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "press flex min-h-[44px] items-center gap-3 rounded-full px-4 text-[15px] transition-colors",
+                "press flex min-h-[44px] items-center gap-3 rounded-full px-4 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-secondary font-semibold text-foreground" : "text-foreground/80 hover:bg-black/[0.04]",
               )}
             >
@@ -71,7 +71,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
               aria-current={active ? "page" : undefined}
               aria-label={item.label}
               className={cn(
-                "press flex h-11 items-center gap-1.5 rounded-full transition-colors",
+                "press flex h-11 items-center gap-1.5 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-secondary pl-3 pr-3.5" : "w-11 justify-center text-foreground/75",
               )}
             >

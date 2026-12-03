@@ -1,21 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Lora } from "next/font/google";
+import { Be_Vietnam_Pro } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000";
 
-// Chữ nội dung: Be Vietnam Pro. Chữ tiêu đề: Lora (có chân, đủ dấu tiếng Việt).
+// Một họ chữ duy nhất cho cả app: Be Vietnam Pro (đủ dấu tiếng Việt).
+// Tiêu đề dùng đậm 700-800 và giãn chữ hẹp, nội dung 400-600.
 const sans = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
-  display: "swap",
-});
-const display = Lora({
-  subsets: ["latin", "vietnamese"],
-  weight: ["500", "600"],
-  variable: "--font-display",
   display: "swap",
 });
 
@@ -31,7 +26,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi" suppressHydrationWarning className={`${sans.variable} ${display.variable}`}>
+    <html lang="vi" suppressHydrationWarning className={sans.variable}>
       <body className="font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           {children}

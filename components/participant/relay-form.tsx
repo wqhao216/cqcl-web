@@ -232,10 +232,12 @@ function Card({
         </p>
         {description && <p className="t-foot c2 whitespace-pre-line">{description}</p>}
       </div>
-      {image && (
+      {image ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={image} alt="" referrerPolicy="no-referrer" loading="lazy" className="max-h-80 w-auto max-w-full rounded-2xl border border-border" />
-      )}
+      ) : image === "" ? (
+        <p className="t-foot rounded-2xl bg-muted/60 px-4 py-2.5 c2">Mục này có hình ảnh trong form gốc. Fillback chưa hiển thị được hình ở phần này.</p>
+      ) : null}
       {children}
       {error && <p className="t-foot font-semibold text-destructive">Câu này bắt buộc</p>}
     </div>

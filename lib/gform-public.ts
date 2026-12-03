@@ -132,6 +132,10 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
       id, entry: e0[0] != null ? String(e0[0]) : null, kind, title, description,
       required: entries.some((e) => arr(e)[2] === 1), section, image: images.get(id) ?? null,
     };
+    // Ảnh ở các phần sau không có link trong trang đầu: đánh dấu để báo người điền xem trong form gốc
+    if (!base.image && (type === 11 || arr(it[9]).length || arr(it[6]).some((x) => typeof x === "string" && x.includes("IMAGE")))) {
+      base.image = "";
+    }
 
     if (kind === "upload") blockers.add("upload");
     if (kind === "radio" || kind === "dropdown" || kind === "checkbox" || kind === "scale" || kind === "rating") {
@@ -253,8 +257,14 @@ export async function submitToGoogle(
     body: body.toString(),
   });
   const text = await res.text();
-  // Google trả lại chính form (có FB_PUBLIC_LOAD_DATA_) khi câu trả lời không hợp lệ
-  return { ok: res.status === 200 && !/FB_PUBLIC_LOAD_DATA_/.test(text), status: res.status };
+  return { ok: res.status === 200 && looksAccepted(text), status: res.status };
+}
+
+/** Trang Google trả về sau khi gửi: trang xác nhận có link "Gửi câu trả lời khác" (usp=form_confirm).
+ *  Câu trả lời không hợp lệ thì Google trả lại chính form để sửa (có FB_PUBLIC_LOAD_DATA_, không có trang xác nhận). */
+export function looksAccepted(html: string): boolean {
+  if (/usp=form_confirm|freebirdFormviewerViewResponseConfirmationMessage|vHW8K/.test(html)) return true;
+  return !/FB_PUBLIC_LOAD_DATA_/.test(html);
 }
 
 export const READ_REASON: Record<string, string> = {

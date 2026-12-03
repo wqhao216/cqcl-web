@@ -76,7 +76,7 @@ async function Body() {
         <Tile icon="clock" tint="bg-peach-soft" value={m.turns.median_minutes_to_accept ?? "–"} label="Phút từ gửi tới duyệt" note="Trung vị" />
         <Tile icon="coin" tint="bg-success-soft text-success" value={vnd(m.purchases.revenue_vnd)} label="Doanh thu" note={`${m.purchases.paid} đơn đã nhận tiền · ${m.purchases.waiting} chờ`} />
         <Tile icon="forms" tint="bg-muted" value={Object.values(m.surveys).reduce((a, b) => a + b, 0)} label="Form đã tạo" note={`${m.surveys.open ?? 0} đang mở · ${m.forms_connected} kết nối robot`} />
-        <Tile icon="wallet" tint="bg-muted" value={m.points_earned} label="Điểm đã trao" />
+        <Tile icon="wallet" tint="bg-muted" value={m.points_earned} label="Xu đã trao" />
         <Tile icon="star" tint="bg-butter" value={m.feedback.avg_rating ?? "–"} label="Điểm hài lòng trung bình" note="Chấm sao sau lượt điền, thang 5" />
         <Tile icon="chat" tint="bg-peri-soft text-peri" value={m.feedback.nps ?? "–"} label="NPS" note={`${m.feedback.count} góp ý`} />
       </div>

@@ -23,6 +23,7 @@ type PublicSurvey = {
   deadline: string | null;
   has_attention_check: boolean;
   allowed_reject_reasons: string[];
+  fill_mode?: "link" | "relay";
   screening_questions: { id: string; text: string }[];
   is_owner: boolean;
   has_slot: boolean;
@@ -69,6 +70,7 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
     data: { user },
   } = await supabase.auth.getUser();
   const isLoggedIn = !!user;
+  const reasons = s.allowed_reject_reasons.filter((r) => s.fill_mode !== "relay" || r !== "code_not_found");
 
   return (
     <>
@@ -80,8 +82,9 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
         {s.objective && <p className="t-sub max-w-[560px] text-foreground/80">{s.objective}</p>}
         <div className="flex flex-wrap gap-2 pt-1">
           <Chip>{s.minutes} phút</Chip>
-          <Chip dot="bg-butter">+{s.points} điểm</Chip>
+          <Chip dot="bg-butter">+{s.points} xu</Chip>
           <Chip dot="bg-peri">{criteriaText(s.target_criteria)}</Chip>
+          {s.fill_mode === "relay" && <Chip dot="bg-success">Điền ngay trong app</Chip>}
         </div>
       </section>
 
@@ -93,14 +96,14 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
             <CopyLinkButton slug={s.share_slug} />
           </div>
         ) : s.status === "paused" ? (
-          <Notice title="Form đang tạm dừng" text="Chủ form đang bổ sung điểm hoặc đối soát. Bạn quay lại sau nhé." />
+          <Notice title="Form đang tạm dừng" text="Chủ form đang bổ sung xu hoặc đối soát. Bạn quay lại sau nhé." />
         ) : !s.has_slot ? (
           <Notice title="Form vừa hết lượt" text="Các lượt đã có người giữ. Bạn xem thử form khác nhé." />
         ) : !isLoggedIn ? (
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-3">
-              <p className="t-hl">Điền form này và nhận {s.points} điểm</p>
-              <p className="t-sub c2">Đăng nhập bằng Gmail để bắt đầu. Điểm dùng để đăng form của chính bạn.</p>
+              <p className="t-hl">Điền form này và nhận {s.points} xu</p>
+              <p className="t-sub c2">Đăng nhập bằng Gmail để bắt đầu. Xu dùng để đăng form của chính bạn.</p>
               <Link
                 href={`/login?next=${encodeURIComponent(`/s/${s.share_slug}`)}`}
                 className="press inline-flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground"
@@ -118,6 +121,7 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
             screeningQuestions={s.screening_questions}
             isLoggedIn={isLoggedIn}
             isOwner={s.is_owner}
+            fillMode={s.fill_mode ?? "link"}
           />
         )}
       </section>
@@ -130,9 +134,10 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
           <Row label="Hạn chót">{formatDate(s.deadline)}</Row>
           <Row label="Lượt không được duyệt nếu">
             <ul className="space-y-1">
-              {s.allowed_reject_reasons.map((r) => (
+              {reasons.map((r) => (
                 <li key={r}>{REJECT_REASON[r] ?? r}</li>
               ))}
+              {reasons.length === 0 && <li>Không có điều kiện riêng, điền đủ là được duyệt</li>}
             </ul>
           </Row>
         </dl>

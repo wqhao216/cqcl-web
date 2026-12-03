@@ -78,7 +78,7 @@ async function Body() {
           </span>
         </div>
         <LinkRow href="/profile" label="Sửa hồ sơ" note="Trường, năm học, ngành và thông tin thêm" />
-        <LinkRow href="/wallet" label="Ví điểm" />
+        <LinkRow href="/wallet" label="Ví xu" />
         <LinkRow href={`mailto:${SUPPORT_EMAIL}?subject=Y%C3%AAu%20c%E1%BA%A7u%20x%C3%B3a%20t%C3%A0i%20kho%E1%BA%A3n%20Fillback`} label="Xóa tài khoản" note="Gửi yêu cầu, nhóm xử lý trong 7 ngày" external />
       </Group>
 

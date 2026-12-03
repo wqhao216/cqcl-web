@@ -1,4 +1,4 @@
-// Điểm chạm bán hàng: chỉ hiện khi người đăng THẬT SỰ cần (sắp tới hạn mà thiếu lượt, hoặc form dừng vì hết điểm).
+// Điểm chạm bán hàng: chỉ hiện khi người đăng THẬT SỰ cần (sắp tới hạn mà thiếu lượt, hoặc form dừng vì hết xu).
 import Link from "next/link";
 import { PACK_PRICE, packTurns, vnd, type MySurvey } from "@/lib/cqcl";
 
@@ -9,7 +9,7 @@ export function boostNeed(s: MySurvey): { title: string; note: string; packs: nu
   if (!missing) return null;
   const packs = Math.max(1, Math.ceil(missing / packTurns(s.points)));
   if (s.status === "paused" && s.paused_reason === "insufficient_fund") {
-    return { title: "Form tạm dừng vì hết điểm", note: `Còn thiếu ${missing} lượt. Điền thêm form để có điểm, hoặc mua lượt để chạy tiếp ngay.`, packs };
+    return { title: "Form tạm dừng vì hết xu", note: `Còn thiếu ${missing} lượt. Điền thêm form để có xu, hoặc mua lượt để chạy tiếp ngay.`, packs };
   }
   if (!s.deadline) return null;
   const hoursLeft = (new Date(s.deadline).getTime() - Date.now()) / 36e5;

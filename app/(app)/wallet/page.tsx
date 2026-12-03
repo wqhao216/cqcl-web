@@ -1,4 +1,4 @@
-// M6-04: trang Ví điểm. Màn hình làm việc: số dư trên nền bơ nhạt, không quầng màu.
+// M6-04: trang Ví xu. Màn hình làm việc: số dư trên nền bơ nhạt, không quầng màu.
 // Mỗi loại giao dịch có icon và màu riêng để nhìn lướt là phân biệt được.
 import Link from "next/link";
 import { Suspense } from "react";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate, rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Ví điểm" };
+export const metadata = { title: "Ví xu" };
 
 type Wallet = {
   available: number;
@@ -19,24 +19,24 @@ type Wallet = {
 
 type Kind = { label: string; icon: IconName; tint: string; amount: string };
 
-// tint: nền vòng tròn icon · amount: màu số điểm
+// tint: nền vòng tròn icon · amount: màu số xu
 const LEDGER: Record<string, Kind> = {
   earn: { label: "Lượt điền được duyệt", icon: "check", tint: "bg-success-soft text-success", amount: "text-success" },
-  starter_grant: { label: "Nhận điểm khởi đầu", icon: "gift", tint: "bg-butter-soft", amount: "text-foreground" },
-  starter_unlock: { label: "Mở khóa điểm khởi đầu", icon: "unlock", tint: "bg-peri-soft text-peri", amount: "text-foreground" },
-  hold: { label: "Giữ điểm cho form của bạn", icon: "forms", tint: "bg-peach-soft", amount: "text-foreground" },
-  release: { label: "Hoàn điểm thừa từ form", icon: "return", tint: "bg-success-soft text-success", amount: "text-success" },
+  starter_grant: { label: "Nhận xu khởi đầu", icon: "gift", tint: "bg-butter-soft", amount: "text-foreground" },
+  starter_unlock: { label: "Mở khóa xu khởi đầu", icon: "unlock", tint: "bg-peri-soft text-peri", amount: "text-foreground" },
+  hold: { label: "Giữ xu cho form của bạn", icon: "forms", tint: "bg-peach-soft", amount: "text-foreground" },
+  release: { label: "Hoàn xu thừa từ form", icon: "return", tint: "bg-success-soft text-success", amount: "text-success" },
   purchase: { label: "Gói Tăng tốc cho form", icon: "coin", tint: "bg-butter", amount: "text-success" },
   admin_adjust: { label: "Điều chỉnh từ Fillback", icon: "spark", tint: "bg-muted", amount: "text-foreground" },
-  expire: { label: "Điểm hết hạn", icon: "clock", tint: "bg-muted text-muted-foreground", amount: "text-muted-foreground" },
+  expire: { label: "Xu hết hạn", icon: "clock", tint: "bg-muted text-muted-foreground", amount: "text-muted-foreground" },
   refund_out: { label: "Đã hoàn tiền lượt chưa dùng", icon: "return", tint: "bg-muted", amount: "text-foreground" },
 };
 
 const SOURCE: Record<string, { label: string; icon: IconName; tint: string }> = {
-  starter: { label: "Điểm khởi đầu", icon: "gift", tint: "bg-butter-soft" },
-  earned: { label: "Điểm kiếm được", icon: "check", tint: "bg-success-soft text-success" },
+  starter: { label: "Xu khởi đầu", icon: "gift", tint: "bg-butter-soft" },
+  earned: { label: "Xu kiếm được", icon: "check", tint: "bg-success-soft text-success" },
   purchased: { label: "Lượt trả trước (Gói Tăng tốc)", icon: "coin", tint: "bg-butter" },
-  refund_extension: { label: "Điểm hoàn khi gia hạn", icon: "return", tint: "bg-peri-soft text-peri" },
+  refund_extension: { label: "Xu hoàn khi gia hạn", icon: "return", tint: "bg-peri-soft text-peri" },
   admin: { label: "Điều chỉnh", icon: "spark", tint: "bg-muted" },
 };
 
@@ -49,8 +49,8 @@ export default function WalletPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="t-lt">Ví điểm</h1>
-        <p className="t-sub c2">Điểm kiếm được khi điền form, dùng để đăng form của bạn.</p>
+        <h1 className="t-lt">Ví xu</h1>
+        <p className="t-sub c2">Xu kiếm được khi điền form, dùng để đăng form của bạn.</p>
       </div>
       <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
         <Body />
@@ -78,15 +78,15 @@ async function Body() {
       <section className="shadow-soft space-y-5 rounded-3xl bg-butter-soft p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="t-cap c2">Điểm dùng được</p>
+            <p className="t-cap c2">Xu dùng được</p>
             <p className="flex items-baseline gap-2">
               <span className="text-[56px] font-extrabold leading-none tracking-[-0.03em]">{w.available}</span>
-              <span className="t-hl">điểm</span>
+              <span className="t-hl">xu</span>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline">
-              <Link href="/surveys">Kiếm thêm điểm</Link>
+              <Link href="/surveys">Kiếm thêm xu</Link>
             </Button>
             <Button asChild>
               <Link href="/pricing">Mua thêm lượt</Link>
@@ -95,7 +95,7 @@ async function Body() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <MiniStat icon="forms" tint="bg-peach-soft" value={w.in_funds} label="Đang giữ cho form của bạn" note="Trả lại ví nếu form đóng còn dư" />
-          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Điểm khởi đầu đang khóa" note="Mở khóa khi lượt điền đầu tiên được duyệt" />
+          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu khởi đầu đang khóa" note="Mở khóa khi lượt điền đầu tiên được duyệt" />
         </div>
       </section>
 
@@ -109,7 +109,10 @@ async function Body() {
                   <p className="t-cap c2 py-2 first-letter:uppercase">{g.day === today ? "Hôm nay" : g.day}</p>
                   <ul className="space-y-1">
                     {g.items.map((t, i) => {
-                      const k = LEDGER[t.type] ?? { label: t.type, icon: "spark" as IconName, tint: "bg-muted", amount: "text-foreground" };
+                      const k =
+                        t.type === "earn" && t.reference_code.startsWith("bonus:")
+                          ? { label: "Thưởng ⚡ form Tăng tốc", icon: "spark" as IconName, tint: "bg-butter text-foreground", amount: "text-success" }
+                          : (LEDGER[t.type] ?? { label: t.type, icon: "spark" as IconName, tint: "bg-muted", amount: "text-foreground" });
                       return (
                         <li key={i} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-muted/50">
                           <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ${k.tint}`}>
@@ -135,12 +138,12 @@ async function Body() {
               ))}
             </div>
           ) : (
-            <p className="t-sub c2 mt-2">Chưa có giao dịch nào. Điền form đầu tiên để nhận điểm nhé.</p>
+            <p className="t-sub c2 mt-2">Chưa có giao dịch nào. Điền form đầu tiên để nhận xu nhé.</p>
           )}
         </section>
 
         <section className="shadow-soft h-fit rounded-3xl bg-card p-6">
-          <h2 className="t-hl">Các lô điểm</h2>
+          <h2 className="t-hl">Các lô xu</h2>
           <p className="t-foot c2 mt-1">Fillback dùng lô sắp hết hạn trước.</p>
           {w.batches.length ? (
             <ul className="mt-3 space-y-2">
@@ -179,7 +182,7 @@ async function Body() {
               })}
             </ul>
           ) : (
-            <p className="t-sub c2 mt-2">Chưa có điểm.</p>
+            <p className="t-sub c2 mt-2">Chưa có xu.</p>
           )}
         </section>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-// Góp ý chung cho Fillback: điểm giới thiệu 0–10 (NPS) và một câu góp ý.
+// Góp ý chung cho Fillback: xu giới thiệu 0–10 (NPS) và một câu góp ý.
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Formi } from "@/components/brand/formi";

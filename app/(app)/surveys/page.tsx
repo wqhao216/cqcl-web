@@ -5,7 +5,7 @@ import { Formi } from "@/components/brand/formi";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
-import { PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
+import { BOOST_BONUS, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Khám phá form" };
@@ -19,6 +19,8 @@ type Item = {
   points: number;
   target_criteria: Criteria;
   deadline: string | null;
+  boosted?: boolean;
+  fill_mode?: "link" | "relay";
 };
 
 type WalletLite = { available: number; locked: number; in_funds: number } | null;
@@ -50,13 +52,13 @@ async function Body() {
       <header className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <h1 className="t-lt">Khám phá form</h1>
-          <p className="t-sub c2">Điền form của người khác để nhận điểm, dùng điểm để đăng form của bạn.</p>
+          <p className="t-sub c2">Điền form của người khác để nhận xu, dùng xu để đăng form của bạn.</p>
         </div>
         {wallet && (
           <Link
             href="/wallet"
             className="press shadow-soft flex flex-none items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-4"
-            aria-label={`Ví: ${wallet.available} điểm dùng được`}
+            aria-label={`Ví: ${wallet.available} xu dùng được`}
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-butter text-sm font-extrabold">★</span>
             <span className="text-[15px] font-extrabold">{wallet.available}</span>
@@ -126,7 +128,7 @@ function PostCta({ available }: { available: number }) {
     <div className="bg-glow shadow-soft relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl p-5 sm:p-6">
       <div className="space-y-3">
         <div className="space-y-1">
-          <p className="t-cap c2">Bạn đang có {available} điểm</p>
+          <p className="t-cap c2">Bạn đang có {available} xu</p>
           <p className="text-[19px] font-bold leading-snug tracking-[-0.01em]">Cần người điền khảo sát?</p>
           <p className="t-foot c2">Đăng form trong 2 phút. Mỗi lượt điền được xác nhận tự động.</p>
         </div>
@@ -153,10 +155,15 @@ function SurveyRow({ s, i }: { s: Item; i: number }) {
         <span className="t-foot c2 block truncate">
           Form {lengthTier(s.minutes).name.toLowerCase()} · {s.minutes} phút · {criteriaText(s.target_criteria)}
         </span>
-        <span className="t-foot c2 block">Hạn {formatDate(s.deadline)}</span>
+        <span className="t-foot c2 block">
+          Hạn {formatDate(s.deadline)}
+          {s.fill_mode === "relay" && <span className="font-semibold text-success"> · điền ngay trong app</span>}
+        </span>
       </span>
       <span className="flex flex-none flex-col items-end gap-2">
-        <span className="rounded-full bg-butter-soft px-2.5 py-1 text-[13px] font-extrabold">+{s.points} điểm</span>
+        <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>
+          +{s.points + (s.boosted ? BOOST_BONUS : 0)} xu{s.boosted ? " ⚡" : ""}
+        </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
           <path d="M7 17L17 7M9 7h8v8" />
         </svg>

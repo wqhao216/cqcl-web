@@ -12,7 +12,7 @@ export type DeleteAccountResult = { ok: boolean; message?: string };
  * và app xoá bằng server action dùng secret key.
  *
  * Chỉ xoá đúng tài khoản của người đang gọi, và chỉ khi hồ sơ chưa hoàn tất
- * (chưa có onboarded_at) để không bao giờ xoá tài khoản đã có ví và sổ điểm.
+ * (chưa có onboarded_at) để không bao giờ xoá tài khoản đã có ví và sổ xu.
  */
 export async function deleteOwnAccount(): Promise<DeleteAccountResult> {
   const supabase = await createClient();

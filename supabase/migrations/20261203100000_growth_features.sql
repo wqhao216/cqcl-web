@@ -1,10 +1,11 @@
 -- Fillback · tính năng cho đợt test 10 ngày (Uyên viết, Hạo duyệt rồi db push)
 -- Phần 0. Điểm theo độ dài: Ngắn 1, Vừa 2, Dài 3
--- Phần 1. Gói Tăng tốc: mua lượt cho một form (45.000đ = 20 lượt Ngắn, 10 Vừa, 7 Dài)
+-- Phần 1. Gói Tăng tốc: mua lượt cho một form (45.000đ = 30 lượt Ngắn, 15 Vừa, 10 Dài; tối đa 5 gói/form; +1 xu thưởng mỗi lượt)
 -- Phần 2. Góp ý trong app (chấm sao sau lượt điền, góp ý chung, NPS)
 -- Phần 3. Robot Google Form: kết nối form, tự đối soát
 -- Phần 4. Trang quản trị: số liệu, duyệt thanh toán, đọc góp ý
 -- Phần 5. Quyền
+-- Phần 6. Điền ngay trên Fillback (gửi hộ về Google Form), câu bẫy, từ chối lượt, tự duyệt sau 72 giờ
 --
 -- Không sửa hàm của Hạo. Phần 3 gọi lại fn_report_submitted và fn_accept_turns bằng cách
 -- đặt tạm auth.uid() thành người điền rồi chủ form (fn__act_as), chỉ sau khi đã kiểm tra mã bí mật.
@@ -51,7 +52,8 @@ $$;
 
 -- ============================================================================
 -- Phần 1. Gói Tăng tốc: mua LƯỢT cho một form, trả bằng chuyển khoản
--- 1 gói = 45.000đ = 20 lượt form Ngắn · 10 lượt form Vừa · 7 lượt form Dài.
+-- 1 gói = 45.000đ = 30 lượt form Ngắn · 15 lượt form Vừa · 10 lượt form Dài. Mỗi form tối đa 5 gói.
+-- Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt được duyệt (Fillback trả).
 -- Người mua chỉ thấy lượt. Bên trong, Fillback cấp điểm từ lượt mua (12 tháng, mục 6.6)
 -- vào quỹ của form và cộng thêm số lượt cần. Lượt chưa cung cấp được hoàn tiền (mục 12.2):
 -- điểm mua quay về ví sẽ bị khóa lại để chờ hoàn tiền, không dùng cho form khác.
@@ -81,7 +83,7 @@ alter table public.purchase_requests enable row level security;
 create or replace function public.fn__pack_price() returns integer language sql immutable set search_path = '' as $$ select 45000 $$;
 create or replace function public.fn__pack_turns(p_points_per_turn integer)
 returns integer language sql immutable set search_path = '' as $$
-  select case coalesce(p_points_per_turn, 1) when 1 then 20 when 2 then 10 else 7 end
+  select case coalesce(p_points_per_turn, 1) when 1 then 30 when 2 then 15 else 10 end
 $$;
 
 create or replace function public.fn_create_purchase_request(p_survey_id uuid, p_packs integer default 1, p_note text default null)
@@ -108,6 +110,15 @@ begin
     raise exception 'INVALID_STATE: form đã đóng' using errcode = 'PT002';
   end if;
   v_ppt := coalesce(s.points_per_turn, s.expected_points, 1);
+
+  -- Tối đa 5 gói cho một form: đã thanh toán + đơn đang chờ trong 24 giờ (trừ chính đơn bấm lại)
+  if (select coalesce(sum(r.packs), 0) from public.purchase_requests r
+      where r.survey_id = p_survey_id
+        and (r.status = 'paid' or (r.status in ('pending', 'submitted') and r.created_at > now() - interval '24 hours'
+                                   and not (r.user_id = v_uid and r.packs = p_packs))))
+     + p_packs > 5 then
+    raise exception 'MISSING_FIELDS: mỗi form tối đa 5 gói Tăng tốc' using errcode = 'PT004';
+  end if;
 
   -- Bấm lại trong 24 giờ: trả lại đơn đang chờ cùng form, cùng số gói
   select * into v_row from public.purchase_requests r
@@ -186,6 +197,29 @@ create trigger lock_returned_purchase before update of remaining on public.point
   for each row execute function public.tg_lock_returned_purchase();
 
 -- Form trả phí được ưu tiên hiển thị (vẫn giữ đúng mọi điều kiện lọc cũ)
+-- Thưởng +1 xu cho người điền form đang chạy Gói Tăng tốc, mỗi lượt được duyệt. Chống trùng theo bonus:<turn>.
+create or replace function public.tg_boost_bonus()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_batch uuid;
+begin
+  if new.status = 'accepted' and old.status is distinct from 'accepted'
+     and exists (select 1 from public.purchase_requests r where r.survey_id = new.survey_id and r.status = 'paid')
+     and not exists (select 1 from public.point_transactions pt
+                     where pt.reference_code = 'bonus:' || new.id::text and pt.type = 'earn' and pt.user_id = new.filler_id) then
+    insert into public.point_batches (user_id, source, amount_original, remaining, is_locked, expires_at, source_ref)
+    values (new.filler_id, 'earned', 1, 1, false, now() + interval '24 months', 'bonus:' || new.id::text)
+    returning id into v_batch;
+    perform public.ledger_post(new.filler_id, 'earn', 1, 'bonus:' || new.id::text,
+            jsonb_build_array(jsonb_build_object('batch', v_batch, 'points', 1)),
+            new.survey_id, new.id, 'Thưởng lượt Tăng tốc');
+  end if;
+  return new;
+end;
+$$;
+create trigger boost_bonus after update of status on public.turns
+  for each row execute function public.tg_boost_bonus();
+
 create or replace function public.fn_list_surveys_for_me()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -204,6 +238,7 @@ begin
              s.points_per_turn as points, s.target_criteria, s.deadline,
              s.has_attention_check, s.allowed_reject_reasons,
              exists (select 1 from public.purchase_requests r where r.survey_id = s.id and r.status = 'paid') as boosted,
+             s.fill_mode,
              (select count(*) from public.turns t2
                where t2.filler_id = s.poster_id and t2.status = 'accepted'
                  and t2.decided_at > now() - interval '30 days') as rank_score
@@ -291,7 +326,17 @@ alter table public.surveys
   add column code_question_id  text,
   add column form_connected_at timestamptz,
   add column form_synced_at    timestamptz,
-  add column form_sync_error   text;
+  add column form_sync_error   text,
+  -- Phần 6: 'relay' = người điền làm ngay trên Fillback, Fillback gửi hộ về Google Form;
+  --         'link'  = mở form ngoài (Google Form có link điền sẵn/robot, hoặc nền tảng khác + dán mã)
+  add column fill_mode         text not null default 'link' check (fill_mode in ('link', 'relay')),
+  add column relay_form_id     text check (relay_form_id is null or relay_form_id ~ '^[A-Za-z0-9_-]{20,}$');
+alter table public.surveys
+  add constraint surveys_relay_needs_id check (fill_mode <> 'relay' or relay_form_id is not null);
+-- Nhận link mọi nền tảng (MS Forms, Tally, Typeform…), không chỉ Google Form
+alter table public.surveys drop constraint surveys_form_url_google;
+alter table public.surveys
+  add constraint surveys_form_url_https check (form_url is null or form_url ~* '^https://[^[:space:]]+$');
 
 -- Mã bí mật giữa server Next.js và database. Đọc bằng:
 --   select value from public.app_secrets where name = 'plugin';
@@ -398,7 +443,10 @@ begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
              'survey_id', s.id, 'form_id', s.google_form_id, 'question_id', s.code_question_id,
-             'synced_at', s.form_synced_at)), '[]'::jsonb)
+             'synced_at', s.form_synced_at,
+             -- Câu bẫy để robot tự chấm (Phần 6). Form Ngắn sai 1 câu là loại, Vừa/Dài phải sai 2.
+             'traps', coalesce((select x.traps from public.survey_traps x where x.survey_id = s.id), '[]'::jsonb),
+             'trap_limit', case when coalesce(s.points_per_turn, 1) = 1 then 1 else 2 end)), '[]'::jsonb)
     from public.surveys s
     where s.google_form_id is not null
       and s.status in ('open', 'paused')
@@ -412,7 +460,8 @@ $$;
 -- Server báo: câu trả lời có mã p_code vừa được gửi lúc p_submitted_at.
 -- Lượt bình thường được duyệt và cộng điểm ngay. Lượt có cờ thì để chủ form xem.
 create or replace function public.fn_plugin_submit(
-  p_secret text, p_survey_id uuid, p_code text, p_submitted_at timestamptz default null)
+  p_secret text, p_survey_id uuid, p_code text, p_submitted_at timestamptz default null,
+  p_graded boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_code    text := upper(regexp_replace(coalesce(p_code, ''), '\s', '', 'g'));
@@ -421,6 +470,7 @@ declare
   v_t       public.turns%rowtype;
   v_poster  uuid;
   v_minutes integer;
+  v_check   boolean;
   v_r       jsonb;
   v_result  text;
 begin
@@ -434,7 +484,8 @@ begin
     insert into public.plugin_events (survey_id, code, result) values (p_survey_id, v_code, 'not_found');
     return jsonb_build_object('result', 'not_found', 'code', v_code);
   end if;
-  select s.poster_id, coalesce(s.approved_minutes, s.declared_minutes) into v_poster, v_minutes
+  select s.poster_id, coalesce(s.approved_minutes, s.declared_minutes), s.has_attention_check
+    into v_poster, v_minutes, v_check
   from public.surveys s where s.id = p_survey_id;
 
   begin
@@ -458,10 +509,12 @@ begin
       end if;
     end if;
 
-    -- 2. Không có cờ thì thay chủ form duyệt
+    -- 2. Không có cờ thì thay chủ form duyệt. Form có câu kiểm tra sự tập trung mà robot chưa chấm
+    --    (p_graded = false) thì để chủ form tự xem, không tự duyệt.
     if v_result is null then
       select t.* into v_t from public.turns t where t.id = v_t.id;
-      if v_t.status = 'pending_review' and not v_t.flag_speed and not v_t.flag_over_daily then
+      if v_t.status = 'pending_review' and not v_t.flag_speed and not v_t.flag_over_daily
+         and (p_graded or not coalesce(v_check, false)) then
         perform public.fn__act_as(v_poster);
         v_r := public.fn_accept_turns(array[v_t.id]);
         v_result := case when jsonb_array_length(v_r -> 'accepted') > 0 then 'accepted' else 'skipped' end;
@@ -508,6 +561,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
            s.has_attention_check, s.allowed_reject_reasons, s.ack_72h_rule,
            s.share_slug, s.review_note, s.paused_reason, s.close_reason, s.created_at,
            s.google_form_id is not null as form_connected, s.form_connected_at, s.form_synced_at, s.form_sync_error,
+           s.fill_mode, s.relay_form_id,
            (select count(*) from public.turns t where t.survey_id = s.id and t.status = 'accepted') as accepted,
            (select count(*) from public.turns t where t.survey_id = s.id and t.status = 'pending_review') as pending,
            (select coalesce(sum(fa.points_remaining), 0) from public.fund_allocations fa
@@ -761,6 +815,7 @@ $$;
 revoke all on function public.fn__pack_price() from public, anon, authenticated;
 revoke all on function public.fn__pack_turns(integer) from public, anon, authenticated;
 revoke all on function public.tg_lock_returned_purchase() from public, anon, authenticated;
+revoke all on function public.tg_boost_bonus() from public, anon, authenticated;
 revoke all on function public.fn_list_surveys_for_me() from public, anon, authenticated;
 revoke all on function public.fn_create_purchase_request(uuid, integer, text) from public, anon, authenticated;
 revoke all on function public.fn_admin_list_refunds() from public, anon, authenticated;
@@ -772,7 +827,7 @@ revoke all on function public.fn__check_plugin_secret(text) from public, anon, a
 revoke all on function public.fn__act_as(uuid) from public, anon, authenticated;
 revoke all on function public.fn_connect_google_form(uuid, text, text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.fn_plugin_targets(text, uuid) from public, anon, authenticated;
-revoke all on function public.fn_plugin_submit(text, uuid, text, timestamptz) from public, anon, authenticated;
+revoke all on function public.fn_plugin_submit(text, uuid, text, timestamptz, boolean) from public, anon, authenticated;
 revoke all on function public.fn_plugin_mark_synced(text, uuid, text) from public, anon, authenticated;
 revoke all on function public.fn_my_surveys() from public, anon, authenticated;
 revoke all on function public.fn__require_admin() from public, anon, authenticated;
@@ -798,5 +853,448 @@ grant execute on function public.fn_admin_cancel_purchase(uuid) to authenticated
 grant execute on function public.fn_admin_list_feedback(integer) to authenticated;
 -- Server Next.js gọi bằng khóa anon, bảo vệ bằng mã bí mật PLUGIN_SECRET
 grant execute on function public.fn_plugin_targets(text, uuid) to anon, authenticated;
-grant execute on function public.fn_plugin_submit(text, uuid, text, timestamptz) to anon, authenticated;
+grant execute on function public.fn_plugin_submit(text, uuid, text, timestamptz, boolean) to anon, authenticated;
 grant execute on function public.fn_plugin_mark_synced(text, uuid, text) to anon, authenticated;
+
+-- ============================================================================
+-- Phần 6. Điền ngay trên Fillback, câu bẫy, từ chối lượt, tự duyệt sau 72 giờ
+-- ============================================================================
+-- Lượt bị Fillback tự từ chối vì sai câu kiểm tra sự tập trung
+alter type public.decision_source add value if not exists 'auto_check';
+
+-- Câu bẫy của form. Bảng riêng, không cấp quyền cho client: người điền không đọc được đáp án.
+-- Mỗi phần tử: {"entry": "123456789", "title": "...", "kind": "one" | "many", "answers": ["..."]}
+create table public.survey_traps (
+  survey_id  uuid primary key references public.surveys (id) on delete cascade,
+  traps      jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now(),
+  constraint survey_traps_shape check (jsonb_typeof(traps) = 'array' and jsonb_array_length(traps) <= 3)
+);
+alter table public.survey_traps enable row level security;
+revoke all on public.survey_traps from public, anon, authenticated;
+
+-- Người đăng chọn cách điền và câu bẫy (gọi sau fn_save_survey_draft, chỉ khi Nháp hoặc Trả về)
+create or replace function public.fn_set_survey_fill(
+  p_survey_id uuid, p_mode text, p_relay_form_id text default null, p_traps jsonb default '[]'::jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid   uuid := auth.uid();
+  s       public.surveys%rowtype;
+  v_traps jsonb := coalesce(p_traps, '[]'::jsonb);
+  v_t     jsonb;
+begin
+  select * into s from public.surveys x where x.id = p_survey_id for update;
+  if v_uid is null or not found or s.poster_id <> v_uid then
+    raise exception 'NOT_OWNER: không tìm thấy bài' using errcode = 'PT003';
+  end if;
+  if s.status not in ('draft', 'returned') then
+    raise exception 'INVALID_STATE: chỉ sửa được bài Nháp hoặc Trả về' using errcode = 'PT002';
+  end if;
+  if p_mode not in ('link', 'relay') then
+    raise exception 'MISSING_FIELDS: cách điền không hợp lệ' using errcode = 'PT004';
+  end if;
+  if p_mode = 'relay' and (p_relay_form_id is null or p_relay_form_id !~ '^[A-Za-z0-9_-]{20,}$') then
+    raise exception 'MISSING_FIELDS: thiếu mã Google Form' using errcode = 'PT004';
+  end if;
+  -- Câu bẫy chỉ dùng khi Fillback đọc được câu trả lời: điền trên Fillback hoặc robot đã kết nối
+  if p_mode <> 'relay' and s.google_form_id is null then
+    v_traps := '[]'::jsonb;
+  end if;
+  if jsonb_typeof(v_traps) <> 'array' or jsonb_array_length(v_traps) > 3 then
+    raise exception 'MISSING_FIELDS: tối đa 3 câu kiểm tra' using errcode = 'PT004';
+  end if;
+  for v_t in select x from jsonb_array_elements(v_traps) x loop
+    if coalesce(v_t ->> 'entry', '') !~ '^[0-9]{3,}$'
+       or coalesce(v_t ->> 'kind', '') not in ('one', 'many')
+       or jsonb_typeof(v_t -> 'answers') is distinct from 'array'
+       or jsonb_array_length(v_t -> 'answers') = 0 then
+      raise exception 'MISSING_FIELDS: câu kiểm tra cần có câu hỏi và đáp án đúng' using errcode = 'PT004';
+    end if;
+  end loop;
+
+  update public.surveys
+     set fill_mode = p_mode,
+         relay_form_id = case when p_mode = 'relay' then p_relay_form_id else null end,
+         has_attention_check = case when jsonb_array_length(v_traps) > 0 then true else has_attention_check end,
+         allowed_reject_reasons = case
+           when jsonb_array_length(v_traps) > 0 and not ('attention_check_failed' = any (allowed_reject_reasons))
+           then allowed_reject_reasons || 'attention_check_failed'::public.reject_reason
+           else allowed_reject_reasons end
+   where id = s.id;
+
+  if jsonb_array_length(v_traps) > 0 then
+    insert into public.survey_traps (survey_id, traps) values (s.id, v_traps)
+    on conflict (survey_id) do update set traps = excluded.traps, updated_at = now();
+  else
+    delete from public.survey_traps where survey_id = s.id;
+  end if;
+  return jsonb_build_object('fill_mode', p_mode, 'traps', jsonb_array_length(v_traps));
+end;
+$$;
+
+-- Người đăng xem lại câu bẫy của form mình
+create or replace function public.fn_get_survey_traps(p_survey_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.surveys s where s.id = p_survey_id and s.poster_id = auth.uid()) then
+    raise exception 'NOT_OWNER: không tìm thấy bài' using errcode = 'PT003';
+  end if;
+  return coalesce((select t.traps from public.survey_traps t where t.survey_id = p_survey_id), '[]'::jsonb);
+end;
+$$;
+
+-- Server lấy lượt của người điền (đã xác thực phiên) để hiện form và chấm câu bẫy
+create or replace function public.fn_relay_context(p_secret text, p_survey_id uuid, p_user uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  s public.surveys%rowtype;
+  t public.turns%rowtype;
+begin
+  perform public.fn__check_plugin_secret(p_secret);
+  select * into s from public.surveys x where x.id = p_survey_id;
+  if not found or s.fill_mode <> 'relay' then
+    return jsonb_build_object('result', 'not_relay');
+  end if;
+  select * into t from public.turns x where x.survey_id = p_survey_id and x.filler_id = p_user;
+  if not found then
+    return jsonb_build_object('result', 'no_turn', 'relay_form_id', s.relay_form_id);
+  end if;
+  return jsonb_build_object(
+    'result', 'ok', 'turn_id', t.id, 'code', t.code, 'status', t.status, 'hold_until', t.hold_until,
+    'points', t.points, 'relay_form_id', s.relay_form_id,
+    -- Form Ngắn (1 điểm): sai 1 câu là loại. Vừa/Dài: phải sai ít nhất 2 câu.
+    'trap_limit', case when coalesce(s.points_per_turn, 1) = 1 then 1 else 2 end,
+    'traps', coalesce((select x.traps from public.survey_traps x where x.survey_id = s.id), '[]'::jsonb));
+end;
+$$;
+
+-- Server báo lượt sai câu kiểm tra: ghi nhận đã gửi rồi từ chối ngay (câu trả lời không gửi về form)
+create or replace function public.fn_relay_trap_failed(p_secret text, p_survey_id uuid, p_code text, p_wrong integer)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_old_sub text := current_setting('request.jwt.claim.sub', true);
+  v_old_all text := current_setting('request.jwt.claims', true);
+  v_t       public.turns%rowtype;
+  v_r       jsonb := '{}'::jsonb;
+  v_result  text;
+begin
+  perform public.fn__check_plugin_secret(p_secret);
+  select * into v_t from public.turns t
+  where t.survey_id = p_survey_id and t.code = upper(coalesce(p_code, ''));
+  if not found then
+    return jsonb_build_object('result', 'not_found');
+  end if;
+
+  if v_t.status in ('filling', 'hold_expired') then
+    perform public.fn__act_as(v_t.filler_id);
+    v_r := public.fn_report_submitted(v_t.id);
+    perform set_config('request.jwt.claim.sub', coalesce(v_old_sub, ''), true);
+    perform set_config('request.jwt.claims', coalesce(v_old_all, ''), true);
+  end if;
+
+  select * into v_t from public.turns t where t.id = v_t.id for update;
+  if v_t.status = 'pending_review' then
+    update public.turns
+       set status = 'rejected', reject_reason = 'attention_check_failed',
+           reject_note = format('Sai %s câu kiểm tra sự tập trung', greatest(coalesce(p_wrong, 1), 1)),
+           rejected_at = now(), decided_by = 'auto_check', decided_at = now()
+     where id = v_t.id;
+    perform public.fn_refresh_survey_status(p_survey_id);
+    v_result := 'rejected';
+  else
+    v_result := v_t.status::text;
+  end if;
+
+  insert into public.plugin_events (survey_id, code, result, detail)
+  values (p_survey_id, v_t.code, 'trap_' || v_result, v_r);
+  return jsonb_build_object('result', v_result, 'turn_id', v_t.id);
+end;
+$$;
+
+-- Người đăng từ chối lượt Chờ duyệt, chỉ với lý do đã khai báo khi đăng form
+create or replace function public.fn_reject_turns(p_turn_ids uuid[], p_reason public.reject_reason, p_note text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid      uuid := auth.uid();
+  v_ids      uuid[];
+  v_rejected jsonb := '[]'::jsonb;
+  v_skipped  jsonb := '[]'::jsonb;
+  t          record;
+  s          record;
+begin
+  if v_uid is null then
+    raise exception 'NOT_OWNER: cần đăng nhập' using errcode = 'PT003';
+  end if;
+  if p_turn_ids is null or cardinality(p_turn_ids) = 0 or p_reason is null then
+    raise exception 'MISSING_FIELDS: chọn lượt và lý do từ chối' using errcode = 'PT004';
+  end if;
+  select array_agg(distinct x) into v_ids from unnest(p_turn_ids) x where x is not null;
+
+  select v_skipped || coalesce(jsonb_agg(jsonb_build_object('turn_id', x, 'reason', 'NOT_FOUND')), '[]'::jsonb)
+    into v_skipped
+  from unnest(v_ids) x where not exists (select 1 from public.turns tt where tt.id = x);
+
+  -- Khóa theo thứ tự: surveys → turns
+  perform 1 from public.surveys sv
+  where sv.id in (select tt.survey_id from public.turns tt where tt.id = any (v_ids))
+  order by sv.id for update;
+  perform 1 from public.turns tt where tt.id = any (v_ids) order by tt.id for update;
+
+  for t in
+    select tt.id, tt.status, tt.survey_id, sv.poster_id, sv.allowed_reject_reasons
+    from public.turns tt join public.surveys sv on sv.id = tt.survey_id
+    where tt.id = any (v_ids) order by tt.id
+  loop
+    if t.poster_id <> v_uid then
+      v_skipped := v_skipped || jsonb_build_array(jsonb_build_object('turn_id', t.id, 'reason', 'NOT_OWNER'));
+    elsif t.status <> 'pending_review' then
+      v_skipped := v_skipped || jsonb_build_array(jsonb_build_object('turn_id', t.id, 'reason', 'INVALID_STATE'));
+    elsif not (p_reason = any (t.allowed_reject_reasons)) then
+      v_skipped := v_skipped || jsonb_build_array(jsonb_build_object('turn_id', t.id, 'reason', 'REASON_NOT_ALLOWED'));
+    else
+      update public.turns
+         set status = 'rejected', reject_reason = p_reason, reject_note = nullif(left(trim(coalesce(p_note, '')), 300), ''),
+             rejected_at = now(), decided_by = 'poster', decided_by_user = v_uid, decided_at = now()
+       where id = t.id;
+      v_rejected := v_rejected || to_jsonb(t.id);
+    end if;
+  end loop;
+
+  for s in select distinct tt.survey_id from public.turns tt where tt.id = any (v_ids) loop
+    perform public.fn_refresh_survey_status(s.survey_id);
+  end loop;
+  return jsonb_build_object('rejected', v_rejected, 'skipped', v_skipped);
+end;
+$$;
+
+-- Người đăng xem các lượt đang chờ mình duyệt hoặc từ chối (không cần dán mã)
+create or replace function public.fn_survey_pending_turns(p_survey_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.surveys s where s.id = p_survey_id and s.poster_id = auth.uid()) then
+    raise exception 'NOT_OWNER: không tìm thấy bài' using errcode = 'PT003';
+  end if;
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'turn_id', t.id, 'code', t.code, 'points', t.points, 'submitted_at', t.submitted_at,
+             'elapsed_seconds', t.elapsed_seconds,
+             'flags', (case when t.flag_speed then '["speed"]'::jsonb else '[]'::jsonb end)
+                      || (case when t.flag_over_daily then '["over_daily"]'::jsonb else '[]'::jsonb end),
+             'due_at', t.submitted_at + interval '72 hours')
+           order by t.submitted_at), '[]'::jsonb)
+    from public.turns t
+    where t.survey_id = p_survey_id and t.status = 'pending_review'
+  );
+end;
+$$;
+
+-- Lượt Chờ duyệt quá 72 giờ mà chủ form chưa xem: tự duyệt (đúng lời hứa với người điền).
+-- Server gọi mỗi 5 phút cùng lần robot đồng bộ.
+create or replace function public.fn_auto_accept_due(p_secret text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_old_sub text := current_setting('request.jwt.claim.sub', true);
+  v_old_all text := current_setting('request.jwt.claims', true);
+  v_n       integer := 0;
+  v_r       jsonb;
+  t         record;
+begin
+  perform public.fn__check_plugin_secret(p_secret);
+  for t in
+    select tt.id, sv.poster_id
+    from public.turns tt join public.surveys sv on sv.id = tt.survey_id
+    where tt.status = 'pending_review' and tt.submitted_at < now() - interval '72 hours'
+      and sv.status in ('open', 'paused')
+    order by tt.submitted_at
+    limit 200
+  loop
+    begin
+      perform public.fn__act_as(t.poster_id);
+      v_r := public.fn_accept_turns(array[t.id]);
+      if jsonb_array_length(v_r -> 'accepted') > 0 then
+        update public.turns set decided_by = 'auto_72h', decided_by_user = null where id = t.id;
+        v_n := v_n + 1;
+      end if;
+    exception when others then
+      null;
+    end;
+  end loop;
+  perform set_config('request.jwt.claim.sub', coalesce(v_old_sub, ''), true);
+  perform set_config('request.jwt.claims', coalesce(v_old_all, ''), true);
+  return jsonb_build_object('accepted', v_n);
+end;
+$$;
+
+create or replace function public.fn_submit_survey(p_survey_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid       uuid := auth.uid();
+  s           public.surveys%rowtype;
+  v_q         jsonb;
+  v_n_q       integer;
+  v_bad       text;
+  v_limit     integer;
+  v_active    integer;
+  v_points    integer;
+  v_needed    integer;
+  v_available integer;
+begin
+  if v_uid is null then
+    raise exception 'NOT_OWNER: cần đăng nhập' using errcode = 'PT003';
+  end if;
+
+  if not exists (select 1 from public.profiles p where p.id = v_uid and p.onboarded_at is not null) then
+    raise exception 'PROFILE_INCOMPLETE: cần hoàn tất hồ sơ trước khi gửi duyệt' using errcode = 'PT006';
+  end if;
+
+  -- Khóa mọi bài của người gọi theo id (mục 0.1) để 2 lần gửi song song không vượt giới hạn số bài
+  perform 1 from public.surveys x where x.poster_id = v_uid order by x.id for update;
+
+  select * into s from public.surveys x where x.id = p_survey_id;
+  if not found or s.poster_id <> v_uid then
+    raise exception 'NOT_OWNER: không tìm thấy bài' using errcode = 'PT003';
+  end if;
+
+  if s.status not in ('draft', 'returned') then
+    raise exception 'INVALID_STATE: bài đang ở trạng thái %', s.status using errcode = 'PT002';
+  end if;
+
+  -- Trường bắt buộc
+  if s.form_url is null
+     or s.title is null or length(trim(s.title)) = 0
+     or s.declared_minutes is null or s.turns_needed is null or s.deadline is null then
+    raise exception 'MISSING_FIELDS: thiếu link form, tiêu đề, thời lượng, số lượt hoặc hạn chót'
+      using errcode = 'PT004';
+  end if;
+  -- Google Form mở ngoài (robot hoặc làm tay) cần link điền sẵn; điền trên Fillback cần mã form;
+  -- nền tảng khác chỉ cần link (người điền tự dán mã vào câu Mã Fillback)
+  if s.fill_mode = 'relay' and s.relay_form_id is null then
+    raise exception 'MISSING_FIELDS: chưa đọc được Google Form để điền trên Fillback' using errcode = 'PT004';
+  end if;
+  if s.fill_mode = 'link' and s.form_url ~* '^https://(docs\.google\.com/forms/|forms\.gle/)' and s.prefill_url is null then
+    raise exception 'MISSING_FIELDS: thiếu link điền sẵn (hoặc kết nối robot)' using errcode = 'PT004';
+  end if;
+
+  if s.deadline <= now() then
+    raise exception 'MISSING_FIELDS: hạn chót phải sau thời điểm hiện tại' using errcode = 'PT004';
+  end if;
+
+  if not s.ack_72h_rule then
+    raise exception 'MISSING_FIELDS: cần xác nhận đã hiểu quy tắc 72 giờ' using errcode = 'PT004';
+  end if;
+
+  -- 1 đến 2 câu sàng lọc; mỗi câu có id, nội dung và pass_answer kiểu true/false
+  v_n_q := jsonb_array_length(s.screening_questions);
+  if v_n_q < 1 or v_n_q > 2 then
+    raise exception 'MISSING_FIELDS: cần 1 đến 2 câu sàng lọc' using errcode = 'PT004';
+  end if;
+  for v_q in select q from jsonb_array_elements(s.screening_questions) q loop
+    if jsonb_typeof(v_q) <> 'object'
+       or coalesce(length(trim(v_q ->> 'id')), 0) = 0
+       or coalesce(length(trim(v_q ->> 'text')), 0) = 0
+       or jsonb_typeof(v_q -> 'pass_answer') is distinct from 'boolean' then
+      raise exception 'MISSING_FIELDS: câu sàng lọc phải có id, nội dung và đáp án đạt' using errcode = 'PT004';
+    end if;
+  end loop;
+  if (select count(distinct q ->> 'id') from jsonb_array_elements(s.screening_questions) q) <> v_n_q then
+    raise exception 'MISSING_FIELDS: id câu sàng lọc bị trùng' using errcode = 'PT004';
+  end if;
+
+  -- Tiêu chí đối tượng: chỉ 3 khóa, dạng mảng, mã phải có trong danh mục
+  if exists (select 1 from jsonb_each(s.target_criteria) e
+             where e.key not in ('schools', 'years', 'major_groups')
+                or jsonb_typeof(e.value) <> 'array') then
+    raise exception 'MISSING_FIELDS: tiêu chí đối tượng chỉ gồm schools, years, major_groups dạng mảng'
+      using errcode = 'PT004';
+  end if;
+
+  select string_agg(v, ', ') into v_bad
+  from jsonb_array_elements_text(coalesce(s.target_criteria -> 'schools', '[]'::jsonb)) v
+  where not exists (select 1 from public.schools c where c.code = v and c.is_active);
+  if v_bad is not null then
+    raise exception 'MISSING_FIELDS: mã trường không có trong danh mục: %', v_bad using errcode = 'PT004';
+  end if;
+
+  select string_agg(v, ', ') into v_bad
+  from jsonb_array_elements_text(coalesce(s.target_criteria -> 'major_groups', '[]'::jsonb)) v
+  where not exists (select 1 from public.major_groups c where c.code = v and c.is_active);
+  if v_bad is not null then
+    raise exception 'MISSING_FIELDS: mã nhóm ngành không có trong danh mục: %', v_bad using errcode = 'PT004';
+  end if;
+
+  select string_agg(y::text, ', ') into v_bad
+  from jsonb_array_elements(coalesce(s.target_criteria -> 'years', '[]'::jsonb)) y
+  where y::text !~ '^[1-5]$';
+  if v_bad is not null then
+    raise exception 'MISSING_FIELDS: năm học phải từ 1 đến 5: %', v_bad using errcode = 'PT004';
+  end if;
+
+  -- Giới hạn số bài đang chờ duyệt, đang mở hoặc tạm dừng: 1, có Gói Tăng tốc thì 3
+  v_limit := case when public.has_active_boost(v_uid) then 3 else 1 end;
+  select count(*) into v_active
+  from public.surveys x
+  where x.poster_id = v_uid and x.status in ('pending_review', 'open', 'paused');
+  if v_active >= v_limit then
+    raise exception 'OPEN_LIMIT_REACHED: đang có % bài chờ duyệt, đang mở hoặc tạm dừng', v_active
+      using errcode = 'PT005';
+  end if;
+
+  -- Số điểm cần giữ trước
+  v_points := coalesce(s.points_per_turn, s.expected_points);
+  v_needed := s.turns_needed * v_points;
+  v_available := public.wallet_available(v_uid);
+
+  if v_available < v_needed then
+    if s.status = 'returned' then
+      update public.surveys set status = 'draft' where id = s.id;
+    end if;
+    return jsonb_build_object('result', 'insufficient_points', 'needed', v_needed,
+                              'available', v_available, 'shortfall', v_needed - v_available);
+  end if;
+
+  update public.surveys set status = 'pending_review', submitted_at = now() where id = s.id;
+  return jsonb_build_object('result', 'pending_review', 'needed', v_needed, 'available', v_available);
+end;
+$$;
+
+create or replace function public.fn_get_survey_by_slug(p_slug text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  s public.surveys%rowtype;
+begin
+  select * into s from public.surveys where share_slug = p_slug;
+  if not found or s.status not in ('open', 'paused')
+     or (s.deadline is not null and s.deadline <= now()) then
+    return null;
+  end if;
+
+  return jsonb_build_object(
+    'id', s.id, 'share_slug', s.share_slug, 'status', s.status,
+    'title', s.title, 'objective', s.objective,
+    'minutes', s.approved_minutes, 'points', s.points_per_turn,
+    'target_criteria', s.target_criteria, 'deadline', s.deadline,
+    'has_attention_check', s.has_attention_check,
+    'fill_mode', s.fill_mode,
+    'allowed_reject_reasons', to_jsonb(s.allowed_reject_reasons),
+    'screening_questions', (select coalesce(jsonb_agg(jsonb_build_object('id', q ->> 'id', 'text', q ->> 'text')), '[]'::jsonb)
+                            from jsonb_array_elements(s.screening_questions) q),
+    'is_owner', coalesce(auth.uid() = s.poster_id, false),
+    'has_slot', s.status = 'open' and public.fund_free_points(s.id) >= s.points_per_turn);
+end;
+$$;
+
+revoke all on function public.fn_set_survey_fill(uuid, text, text, jsonb) from public, anon, authenticated;
+revoke all on function public.fn_get_survey_traps(uuid) from public, anon, authenticated;
+revoke all on function public.fn_relay_context(text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.fn_relay_trap_failed(text, uuid, text, integer) from public, anon, authenticated;
+revoke all on function public.fn_reject_turns(uuid[], public.reject_reason, text) from public, anon, authenticated;
+revoke all on function public.fn_auto_accept_due(text) from public, anon, authenticated;
+revoke all on function public.fn_survey_pending_turns(uuid) from public, anon, authenticated;
+grant execute on function public.fn_survey_pending_turns(uuid) to authenticated;
+grant execute on function public.fn_set_survey_fill(uuid, text, text, jsonb) to authenticated;
+grant execute on function public.fn_get_survey_traps(uuid) to authenticated;
+grant execute on function public.fn_reject_turns(uuid[], public.reject_reason, text) to authenticated;
+-- Server Next.js gọi bằng khóa anon, bảo vệ bằng mã bí mật PLUGIN_SECRET
+grant execute on function public.fn_relay_context(text, uuid, uuid) to anon, authenticated;
+grant execute on function public.fn_relay_trap_failed(text, uuid, text, integer) to anon, authenticated;
+grant execute on function public.fn_auto_accept_due(text) to anon, authenticated;

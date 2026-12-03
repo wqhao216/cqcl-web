@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       prefillUrl: r.prefillUrl,
       questionCount: r.questionCount,
       estimatedMinutes: r.estimatedMinutes,
+      items: r.items,
     });
   } catch (e) {
     const msg = (e as Error).message;

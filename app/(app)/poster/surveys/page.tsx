@@ -41,7 +41,7 @@ function hint(s: MySurvey): string {
       if (s.accepted === 0) return "Chưa có ai điền. Bấm Sao chép link rồi gửi vào nhóm lớp, Zalo, Facebook.";
       return s.form_connected ? "Robot đang tự đối soát. Tiếp tục chia sẻ link để đủ lượt." : "Chưa có lượt mới. Kết nối robot để không phải đối soát tay.";
     case "closed":
-      return s.pending > 0 ? `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.` : "Form đã đóng. Điểm còn thừa đã trả về ví của bạn.";
+      return s.pending > 0 ? `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.` : "Form đã đóng. Xu còn thừa đã trả về ví của bạn.";
     default:
       return "";
   }
@@ -75,7 +75,7 @@ async function List() {
       <div className="card-soft flex flex-col items-center gap-3 px-6 py-12 text-center">
         <Formi state="sleep" size={112} />
         <p className="t-hl">Bạn chưa đăng form nào</p>
-        <p className="t-sub c2 max-w-[380px]">Kết nối Google Form trong 1 phút, robot Fillback lo phần đối soát. Bạn đang có 10 điểm khởi đầu để thử.</p>
+        <p className="t-sub c2 max-w-[380px]">Kết nối Google Form trong 1 phút, robot Fillback lo phần đối soát. Bạn đang có 10 xu khởi đầu để thử.</p>
         <Button asChild>
           <Link href="/poster/surveys/new">Đăng form đầu tiên</Link>
         </Button>
@@ -132,7 +132,7 @@ async function List() {
                 <Icon name="robot" size={14} />
                 {s.form_connected ? (s.form_sync_error ? `Robot lỗi: ${s.form_sync_error}` : "Robot tự đối soát") : "Đối soát thủ công"}
               </span>
-              {live && <span className="t-cap rounded-full bg-muted px-2.5 py-1">Quỹ còn {s.fund} điểm</span>}
+              {live && <span className="t-cap rounded-full bg-muted px-2.5 py-1">Quỹ còn {s.fund} xu</span>}
             </div>
 
             <p className="t-foot c2">{hint(s)}</p>

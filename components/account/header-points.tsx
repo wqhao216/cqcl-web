@@ -2,7 +2,7 @@ import Link from "next/link";
 import { rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
-// Viên điểm ở thanh trên cùng (điện thoại). Bấm vào mở Ví.
+// Viên xu ở thanh trên cùng (điện thoại). Bấm vào mở Ví.
 export async function HeaderPoints() {
   const supabase = await createClient();
   const w = await rpc<{ available: number } | null>(supabase, "fn_my_wallet").catch(() => null);
@@ -16,7 +16,7 @@ export async function HeaderPoints() {
   return (
     <Link
       href="/wallet"
-      aria-label={`Ví: ${w.available} điểm`}
+      aria-label={`Ví: ${w.available} xu`}
       className="press shadow-soft flex items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-3.5"
     >
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-butter text-xs font-extrabold">★</span>

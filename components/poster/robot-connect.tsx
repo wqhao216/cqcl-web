@@ -8,7 +8,17 @@ import { cn } from "@/lib/utils";
 
 const ROBOT = process.env.NEXT_PUBLIC_ROBOT_EMAIL ?? "";
 
-export type ConnectResult = { connected: true; added: boolean; title: string; objective: string; formUrl: string; prefillUrl: string; questionCount?: number; estimatedMinutes?: number };
+export type ConnectResult = {
+  connected: true;
+  added: boolean;
+  title: string;
+  objective: string;
+  formUrl: string;
+  prefillUrl: string;
+  questionCount?: number;
+  estimatedMinutes?: number;
+  items?: import("@/lib/form-schema").FormItem[];
+};
 
 export function RobotConnect({
   ensureSurveyId,

@@ -34,7 +34,7 @@ export function CloseSurveyButton({ surveyId }: { surveyId: string }) {
   }
   return (
     <span className="flex flex-wrap items-center gap-2 text-sm">
-      <span>Đóng bài? Điểm còn trống sẽ về ví.</span>
+      <span>Đóng bài? Xu còn trống sẽ về ví.</span>
       <button type="button" disabled={busy} onClick={close} className="press rounded-lg bg-red-600 px-3 py-1.5 text-white">
         Đóng
       </button>

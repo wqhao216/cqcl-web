@@ -7,6 +7,7 @@ import { useState } from "react";
 import { TurnRating } from "@/components/account/turn-rating";
 import { Formi } from "@/components/brand/formi";
 import { LoopArrow } from "@/components/brand/decor";
+import { RelayForm, type RelayResult } from "@/components/participant/relay-form";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, formatDate, rpc } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,8 @@ type Props = {
   screeningQuestions: { id: string; text: string }[];
   isLoggedIn: boolean;
   isOwner: boolean;
+  /** relay = điền ngay trên Fillback; link = mở form ngoài có mã */
+  fillMode?: "link" | "relay";
 };
 
 type StartResult =
@@ -31,7 +34,8 @@ const btnPrimary =
 const btnOutline =
   "press inline-flex h-12 items-center justify-center gap-2 rounded-full border border-border bg-card px-6 text-[15px] font-semibold disabled:opacity-50";
 
-export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, isLoggedIn, isOwner }: Props) {
+export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, isLoggedIn, isOwner, fillMode = "link" }: Props) {
+  const relay = fillMode === "relay";
   const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [turn, setTurn] = useState<Extract<StartResult, { turn_id: string }> | null>(null);
   const [screenedOut, setScreenedOut] = useState(false);
@@ -94,6 +98,13 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
     }
   }
 
+  function onRelayDone(r: RelayResult) {
+    if (r.result === "accepted") setReport({ result: "accepted" });
+    else if (r.result === "rejected") setReport({ result: "rejected" });
+    else if (r.result === "late_unrecorded") setReport({ result: "late_unrecorded" });
+    else setReport({ result: "pending_review" });
+  }
+
   async function copyCode() {
     if (!turn) return;
     try {
@@ -137,6 +148,30 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
         </div>
       );
     }
+    if (report.result === "rejected") {
+      return (
+        <div className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Formi state="sleep" size={80} className="flex-none" />
+            <div className="space-y-1">
+              <p className="t-hl">Lượt này chưa được duyệt</p>
+              <p className="t-sub c2">
+                Bạn trả lời chưa đúng câu kiểm tra sự tập trung mà người đăng đã báo trước, nên câu trả lời không được gửi
+                và không được cộng xu. Lần sau bạn đọc kỹ từng câu nhé.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/surveys" className={btnPrimary}>
+              Điền form khác
+            </Link>
+            <Link href="/turns" className={btnOutline}>
+              Xem lượt đã điền
+            </Link>
+          </div>
+        </div>
+      );
+    }
     if (report.result === "accepted") {
       return (
         <div className="space-y-4">
@@ -145,9 +180,15 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             <div className="space-y-1">
               <p className="t-hl">Lượt đã được duyệt!</p>
               <p className="t-sub c2">
-                Fillback đã thấy mã <b className="font-mono tracking-wider text-foreground">{turn?.code}</b> trong form.
+                {relay ? (
+                  "Câu trả lời đã về form của người đăng."
+                ) : (
+                  <>
+                    Fillback đã thấy mã <b className="font-mono tracking-wider text-foreground">{turn?.code}</b> trong form.
+                  </>
+                )}
               </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-butter px-3 py-1 text-[15px] font-extrabold">★ +{points} điểm</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-butter px-3 py-1 text-[15px] font-extrabold">★ +{points} xu</span>
             </div>
           </div>
           {turn && <TurnRating turnId={turn.turn_id} />}
@@ -156,7 +197,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
               Điền form tiếp
             </Link>
             <Link href="/wallet" className={btnOutline}>
-              Xem ví điểm
+              Xem ví xu
             </Link>
           </div>
         </div>
@@ -170,7 +211,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             <p className="t-hl">Đã ghi nhận lượt của bạn</p>
             <p className="t-sub c2">
               Fillback đang chờ xác nhận mã <b className="font-mono tracking-wider text-foreground">{turn?.code}</b>. Khi được duyệt,
-              bạn nhận {points} điểm, chậm nhất sau 72 giờ.
+              bạn nhận {points} xu, chậm nhất sau 72 giờ.
             </p>
           </div>
         </div>
@@ -188,6 +229,21 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             Điền form khác
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (turn && relay) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/70 px-4 py-3">
+          <div className="space-y-0.5">
+            <p className="text-[15px] font-bold">Điền ngay tại đây</p>
+            <p className="t-foot c2">Chỗ được giữ tới {formatDate(turn.hold_until)} · gửi xong là được duyệt ngay</p>
+          </div>
+          <Formi state="wait" size={48} className="flex-none" />
+        </div>
+        <RelayForm surveyId={surveyId} onDone={onRelayDone} />
       </div>
     );
   }
@@ -212,9 +268,11 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
 
         <ol className="space-y-3">
           {[
-            { t: "Mở form", d: "Mã đã được điền sẵn vào form, bạn đừng xóa nhé.", done: opened },
+            turn.form_url.includes(turn.code)
+              ? { t: "Mở form", d: "Mã đã được điền sẵn vào form, bạn đừng xóa nhé.", done: opened }
+              : { t: "Mở form và dán mã", d: "Tới câu “Mã Fillback” ở cuối form, dán mã ở trên vào. Thiếu mã thì lượt không được duyệt.", done: opened },
             { t: "Điền và bấm Gửi", d: `Khoảng ${minutes} phút. Chỗ được giữ tới ${formatDate(turn.hold_until)}.`, done: false },
-            { t: "Quay lại bấm “Tôi đã gửi form”", d: "Fillback sẽ đối chiếu mã và cộng điểm cho bạn.", done: false },
+            { t: "Quay lại bấm “Tôi đã gửi form”", d: "Fillback sẽ đối chiếu mã và cộng xu cho bạn.", done: false },
           ].map((s, i) => (
             <li key={s.t} className="flex gap-3">
               <span
@@ -254,7 +312,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
       <div className="space-y-1">
         <p className="t-hl">Sẵn sàng điền?</p>
         <p className="t-sub c2">
-          Khoảng {minutes} phút · nhận {points} điểm khi lượt được duyệt
+          Khoảng {minutes} phút · nhận {points} xu khi lượt được duyệt
         </p>
       </div>
       {screeningQuestions.length > 0 && (

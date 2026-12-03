@@ -1,13 +1,13 @@
 "use client";
 
 // Mua Gói Tăng tốc cho MỘT form: chọn form → chọn số gói → hiện mã QR và nội dung chuyển khoản → "Tôi đã chuyển khoản".
-// Người mua chỉ thấy LƯỢT, không thấy điểm. 1 gói = 45.000đ = 20 lượt Ngắn · 10 lượt Vừa · 7 lượt Dài.
+// Người mua chỉ thấy LƯỢT, không thấy xu. 1 gói = 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài. Tối đa 5 gói cho một form.
 // Thông tin ngân hàng đặt trong biến môi trường NEXT_PUBLIC_BANK_* (xem docs/design.md mục Premium).
 import Link from "next/link";
 import { useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { createClient } from "@/lib/supabase/client";
-import { LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd } from "@/lib/cqcl";
+import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, packTurns, rpc, vnd } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
 
 export type BuyForm = { id: string; title: string | null; points: number; status: string };
@@ -68,7 +68,7 @@ export function BuyPanel({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [formId, setFormId] = useState(defaultFormId && forms.some((f) => f.id === defaultFormId) ? defaultFormId : forms[0]?.id ?? "");
-  const [packs, setPacks] = useState(Math.min(10, Math.max(1, defaultPacks)));
+  const [packs, setPacks] = useState(Math.min(MAX_PACKS, Math.max(1, defaultPacks)));
   const [req, setReq] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,7 +163,7 @@ export function BuyPanel({
                         −
                       </button>
                       <span className="w-10 text-center text-2xl font-extrabold tabular-nums">{packs}</span>
-                      <button type="button" aria-label="Thêm một gói" disabled={packs >= 10} onClick={() => setPacks(packs + 1)} className="press h-11 w-11 rounded-full border border-border bg-card text-xl font-bold disabled:opacity-40">
+                      <button type="button" aria-label="Thêm một gói" disabled={packs >= MAX_PACKS} onClick={() => setPacks(packs + 1)} className="press h-11 w-11 rounded-full border border-border bg-card text-xl font-bold disabled:opacity-40">
                         +
                       </button>
                     </div>
@@ -178,8 +178,9 @@ export function BuyPanel({
                     <p className="t-cap c2">
                       {running
                         ? "Form đang chạy: cộng thêm số lượt này và được ưu tiên hiển thị."
-                        : "Form chưa gửi duyệt: gói trả cho số lượt bạn đã nhập, không cần đủ điểm."}{" "}
-                      Lượt nào không có người, Fillback hoàn tiền phần đó.
+                        : "Form chưa gửi duyệt: gói trả cho số lượt bạn đã nhập, không cần đủ xu."}{" "}
+                      Người điền được thưởng thêm 1 xu mỗi lượt nên form của bạn được điền nhanh hơn. Tối đa {MAX_PACKS} gói một form. Lượt nào
+                      không có người, Fillback hoàn tiền phần đó.
                     </p>
                   </div>
                   {error && <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">{error}</p>}

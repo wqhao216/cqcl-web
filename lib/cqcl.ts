@@ -64,6 +64,7 @@ export const SKIP_REASON: Record<string, string> = {
   INVALID_STATE: "lượt không ở trạng thái chấp nhận được",
   SELF_REVIEW: "không tự duyệt lượt của mình",
   ALREADY_DECIDED: "đã xử lý trước đó",
+  REASON_NOT_ALLOWED: "lý do này chưa được khai báo khi đăng form",
 };
 
 export const FLAG_LABEL: Record<string, string> = {
@@ -105,7 +106,7 @@ export function formatDate(iso: string | null | undefined): string {
 
 export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
-// Điểm mỗi lượt theo độ dài ước tính (được duyệt): Ngắn 3–5 phút = 1, Vừa 6–10 phút = 2, Dài 11–15 phút = 3.
+// Xu mỗi lượt theo độ dài ước tính (được duyệt): Ngắn 3–5 phút = 1, Vừa 6–10 phút = 2, Dài 11–15 phút = 3.
 export function pointsFor(minutes: number | null | undefined): number {
   if (!minutes) return 0;
   return minutes <= 5 ? 1 : minutes <= 10 ? 2 : 3;
@@ -121,12 +122,15 @@ export function lengthTier(minutes: number | null | undefined) {
   return LENGTH_TIERS[Math.max(0, pointsFor(minutes) - 1)];
 }
 
-// Gói Tăng tốc: 45.000đ = 20 lượt Ngắn · 10 lượt Vừa · 7 lượt Dài (khớp fn__pack_turns trong DB)
+// Gói Tăng tốc: 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài (khớp fn__pack_turns trong DB)
 export const PACK_PRICE = 45000;
+/** Số lượt của 1 gói theo xu mỗi lượt: Ngắn 30, Vừa 15, Dài 10. Khớp fn__pack_turns trong database. */
 export function packTurns(points: number | null | undefined): number {
-  const p = points ?? 1;
-  return p <= 1 ? 20 : p === 2 ? 10 : 7;
+  return points === 3 ? 10 : points === 2 ? 15 : 30;
 }
+/** Mỗi form tối đa 5 gói. Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt. */
+export const MAX_PACKS = 5;
+export const BOOST_BONUS = 1;
 
 export type MySurvey = {
   id: string;
@@ -157,4 +161,7 @@ export type MySurvey = {
   form_connected_at?: string | null;
   form_synced_at?: string | null;
   form_sync_error?: string | null;
+  // Phần 6: điền ngay trên Fillback
+  fill_mode?: "link" | "relay";
+  relay_form_id?: string | null;
 };

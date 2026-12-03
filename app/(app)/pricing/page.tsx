@@ -1,5 +1,5 @@
-// Gói Premium. Fillback không bán điểm: điểm chỉ kiếm được bằng cách điền form.
-// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 20 lượt Ngắn · 10 Vừa · 7 Dài.
+// Gói Premium. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
+// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền được thưởng +1 xu mỗi lượt.
 import { Suspense } from "react";
 import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
 import { Sparkle } from "@/components/brand/decor";
@@ -72,16 +72,16 @@ async function Body({ searchParams }: { searchParams: Search }) {
           <div>
             <p className="t-hl">Cộng đồng</p>
             <p className="mt-2 text-[34px] font-extrabold leading-none tracking-[-0.03em]">Miễn phí</p>
-            <p className="t-foot c2 mt-1">Điền form để kiếm điểm, dùng điểm để đăng form</p>
+            <p className="t-foot c2 mt-1">Điền form để kiếm xu, dùng xu để đăng form</p>
           </div>
           <ul className="flex-1 space-y-2.5">
-            <Feature>10 điểm khởi đầu, mở khóa sau lượt điền đầu tiên</Feature>
-            <Feature>Form càng dài càng nhiều điểm: Ngắn 1, Vừa 2, Dài 3</Feature>
+            <Feature>10 xu khởi đầu, mở khóa sau lượt điền đầu tiên</Feature>
+            <Feature>Form càng dài càng nhiều xu: Ngắn 1, Vừa 2, Dài 3</Feature>
             <Feature>Chỉ thấy form đúng đối tượng của bạn</Feature>
-            <Feature>Robot tự đối soát, không cần dò mã bằng tay</Feature>
+            <Feature>Điền ngay trên Fillback, tự duyệt, không cần dò mã</Feature>
           </ul>
           <a href="/surveys" className="press inline-flex h-12 items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold">
-            Điền form kiếm điểm
+            Điền form kiếm xu
           </a>
         </article>
 
@@ -105,8 +105,9 @@ async function Body({ searchParams }: { searchParams: Search }) {
           </div>
           <ul className="flex-1 space-y-2.5">
             <Feature>Người thật, đúng đối tượng, chỉ tính lượt được duyệt</Feature>
+            <Feature>Người điền được thưởng thêm 1 xu mỗi lượt ⚡ nên form được điền nhanh hơn</Feature>
             <Feature>Form được ưu tiên hiển thị đầu danh sách</Feature>
-            <Feature>Không cần đủ điểm vẫn đăng được form</Feature>
+            <Feature>Không cần đủ xu vẫn đăng được form · tối đa 5 gói một form</Feature>
             <Feature>Thiếu lượt thì hoàn tiền phần thiếu trong 7 ngày</Feature>
           </ul>
           <BuyPanel
@@ -168,7 +169,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
         <h2 className="t-t2">Câu hỏi thường gặp</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {[
-            ["Vì sao Fillback không bán điểm?", "Điểm là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau."],
+            ["Vì sao Fillback không bán xu?", "Xu là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau."],
             ["Form Ngắn, Vừa, Dài là sao?", "Dựa trên thời lượng ước tính của form, nhóm Fillback duyệt lại trước khi mở: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Form dài cần nhiều công hơn nên một gói được ít lượt hơn."],
             ["Mua xong bao lâu có người điền?", "Trong vòng 12 giờ sau khi nhóm nhận tiền, form được mở thêm lượt và đưa lên đầu danh sách. Bạn theo dõi tiến độ ở Form của tôi."],
             ["Nếu không đủ lượt thì sao?", "Bạn chỉ trả cho lượt được duyệt. Khi form đóng mà còn lượt chưa có người, Fillback hoàn tiền phần đó trong 7 ngày."],

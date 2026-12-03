@@ -6,6 +6,7 @@
 //   GOOGLE_SA_PRIVATE_KEY      khóa riêng trong file JSON (giữ nguyên các ký tự \n)
 //   NEXT_PUBLIC_ROBOT_EMAIL    cùng email robot, để hiện cho người dùng sao chép
 import { createSign } from "node:crypto";
+import type { Answers, FormItem as SchemaItem } from "@/lib/form-schema";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/forms.body",
@@ -89,7 +90,65 @@ export type ConnectResult = {
   added: boolean;
   questionCount: number;
   estimatedMinutes: number;
+  /** Câu hỏi của form (dạng chung) để người đăng chọn câu bẫy. entry = parseInt(questionId, 16). */
+  items: SchemaItem[];
 };
+
+type ApiQuestion = {
+  questionId: string;
+  required?: boolean;
+  choiceQuestion?: { type?: string; options?: { value?: string; isOther?: boolean }[] };
+  scaleQuestion?: { low?: number; high?: number };
+  ratingQuestion?: { ratingScaleLevel?: number };
+  rowQuestion?: { title?: string };
+};
+type ApiItem = {
+  itemId: string;
+  title?: string;
+  questionItem?: { question?: ApiQuestion };
+  questionGroupItem?: { questions?: ApiQuestion[]; grid?: { columns?: { type?: string; options?: { value?: string }[] } } };
+};
+
+const toEntry = (qid: string) => String(parseInt(qid, 16));
+
+/** Đổi cấu trúc Forms API sang dạng chung (chỉ phần cần để chọn và chấm câu bẫy). */
+function toSchemaItems(form: Form): SchemaItem[] {
+  const out: SchemaItem[] = [];
+  for (const raw of (form.items ?? []) as ApiItem[]) {
+    if (CODE_TITLES.some((re) => re.test((raw.title ?? "").trim()))) continue;
+    const q = raw.questionItem?.question;
+    if (q?.choiceQuestion) {
+      const t = q.choiceQuestion.type;
+      out.push({
+        id: raw.itemId, entry: toEntry(q.questionId), section: 0, title: raw.title ?? "", required: !!q.required,
+        kind: t === "CHECKBOX" ? "checkbox" : t === "DROP_DOWN" ? "dropdown" : "radio",
+        options: (q.choiceQuestion.options ?? []).map((o) => ({ label: o.isOther ? "Mục khác" : (o.value ?? ""), other: !!o.isOther })),
+      });
+    } else if (q?.scaleQuestion) {
+      const lo = q.scaleQuestion.low ?? 1;
+      const hi = q.scaleQuestion.high ?? 5;
+      out.push({
+        id: raw.itemId, entry: toEntry(q.questionId), section: 0, title: raw.title ?? "", required: !!q.required, kind: "scale",
+        options: Array.from({ length: hi - lo + 1 }, (_, i) => ({ label: String(lo + i) })),
+      });
+    } else if (q?.ratingQuestion) {
+      const n = q.ratingQuestion.ratingScaleLevel ?? 5;
+      out.push({
+        id: raw.itemId, entry: toEntry(q.questionId), section: 0, title: raw.title ?? "", required: !!q.required, kind: "rating",
+        options: Array.from({ length: n }, (_, i) => ({ label: String(i + 1) })),
+      });
+    } else if (raw.questionGroupItem?.questions?.length) {
+      const g = raw.questionGroupItem;
+      out.push({
+        id: raw.itemId, entry: null, section: 0, title: raw.title ?? "", required: false,
+        kind: g.grid?.columns?.type === "CHECKBOX" ? "grid_checkbox" : "grid_radio",
+        columns: (g.grid?.columns?.options ?? []).map((o) => o.value ?? ""),
+        rows: (g.questions ?? []).map((r) => ({ entry: toEntry(r.questionId), label: r.rowQuestion?.title ?? "" })),
+      });
+    }
+  }
+  return out;
+}
 
 // Ước tính thời lượng từ loại câu hỏi (giây): trắc nghiệm 10, thang đo 8, trả lời ngắn 20, đoạn văn 45,
 // lưới mỗi hàng 8, đoạn chữ hướng dẫn 5, cộng 30 giây mở đầu. Làm tròn lên, giới hạn 3–15 phút.
@@ -157,14 +216,19 @@ export async function connectForm(formId: string): Promise<ConnectResult> {
     description: form.info.description ?? "",
     added,
     ...estimate(form),
+    items: toSchemaItems(form),
   };
 }
 
 type FormResponse = { responseId: string; lastSubmittedTime: string; answers?: Record<string, { textAnswers?: { answers?: { value?: string }[] } }> };
 
-/** Câu trả lời có mã, gửi sau mốc since (nếu có). */
-export async function listCodes(formId: string, questionId: string, since?: string | null): Promise<{ code: string; submittedAt: string }[]> {
-  const out: { code: string; submittedAt: string }[] = [];
+/** Câu trả lời có mã, gửi sau mốc since (nếu có). answers theo entry (số thập phân) để chấm câu bẫy. */
+export async function listCodes(
+  formId: string,
+  questionId: string,
+  since?: string | null,
+): Promise<{ code: string; submittedAt: string; answers: Answers }[]> {
+  const out: { code: string; submittedAt: string; answers: Answers }[] = [];
   let pageToken: string | undefined;
   // Lùi 10 phút để không sót câu trả lời gửi sát lúc đọc lần trước
   const filter = since ? `timestamp >= ${new Date(new Date(since).getTime() - 10 * 60_000).toISOString()}` : undefined;
@@ -175,7 +239,12 @@ export async function listCodes(formId: string, questionId: string, since?: stri
     const data = await api<{ responses?: FormResponse[]; nextPageToken?: string }>(`forms/${formId}/responses?${qs}`);
     for (const r of data.responses ?? []) {
       const value = r.answers?.[questionId]?.textAnswers?.answers?.[0]?.value?.trim();
-      if (value) out.push({ code: value, submittedAt: r.lastSubmittedTime });
+      if (!value) continue;
+      const answers: Answers = {};
+      for (const [qid, a] of Object.entries(r.answers ?? {})) {
+        answers[toEntry(qid)] = (a.textAnswers?.answers ?? []).map((x) => x.value ?? "");
+      }
+      out.push({ code: value, submittedAt: r.lastSubmittedTime, answers });
     }
     pageToken = data.nextPageToken;
   } while (pageToken);

@@ -1,5 +1,5 @@
 // M5-06: trang Lượt đã điền của người điền.
-// Màn hình làm việc. Thẻ nổi bật duy nhất: tổng điểm đã kiếm. Formi chỉ báo trạng thái.
+// Màn hình làm việc. Thẻ nổi bật duy nhất: tổng xu đã kiếm. Formi chỉ báo trạng thái.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -44,7 +44,7 @@ function hint(t: MyTurn): string {
     case "pending_review":
       return "Đang chờ xác nhận mã, chậm nhất 72 giờ.";
     case "accepted":
-      return `Đã được duyệt, +${t.points} điểm vào ví.`;
+      return `Đã được duyệt, +${t.points} xu vào ví.`;
     case "rejected":
       return `Bị từ chối: ${REJECT_REASON[t.reject_reason ?? ""] ?? t.reject_reason}${t.reject_note ? ` (${t.reject_note})` : ""}.`;
     default:
@@ -63,7 +63,7 @@ export default function TurnsPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="t-lt">Lượt đã điền</h1>
-        <p className="t-sub c2">Theo dõi mã lượt và điểm bạn nhận được.</p>
+        <p className="t-sub c2">Theo dõi mã lượt và xu bạn nhận được.</p>
       </div>
       <Suspense fallback={<Skeleton />}>
         <List />
@@ -81,7 +81,7 @@ async function List() {
       <div className="shadow-soft flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center">
         <Formi state="sleep" size={112} />
         <p className="t-hl">Bạn chưa điền form nào</p>
-        <p className="t-sub c2 max-w-[360px]">Mỗi form bạn điền giúp một bạn khác xong khảo sát, và bạn nhận điểm để đăng form của mình.</p>
+        <p className="t-sub c2 max-w-[360px]">Mỗi form bạn điền giúp một bạn khác xong khảo sát, và bạn nhận xu để đăng form của mình.</p>
         <Button asChild size="sm">
           <Link href="/surveys">Khám phá form</Link>
         </Button>
@@ -97,7 +97,7 @@ async function List() {
     <>
       <section className="bg-glow shadow-soft flex items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
         <div className="flex gap-8">
-          <Stat value={earned} label="điểm đã kiếm" />
+          <Stat value={earned} label="xu đã kiếm" />
           <Stat value={accepted.length} label="lượt được duyệt" />
           <Stat value={waiting} label="lượt đang chờ" />
         </div>
@@ -148,7 +148,7 @@ function TurnCard({ t }: { t: MyTurn }) {
             <p className="line-clamp-2 text-[15px] font-bold leading-snug">{t.title || "Form không có tiêu đề"}</p>
           )}
           <p className="t-foot c2">
-            {t.points} điểm · bắt đầu {formatDate(t.started_at)}
+            {t.points} xu · bắt đầu {formatDate(t.started_at)}
           </p>
         </div>
         <span className={`t-cap inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 ${st.chip}`}>

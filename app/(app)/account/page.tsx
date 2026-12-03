@@ -1,4 +1,4 @@
-// Trang Tài khoản: gom Ví điểm, Gói Premium, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
+// Trang Tài khoản: gom Ví xu, Gói Premium, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
 import Link from "next/link";
 import { Suspense } from "react";
 import { FeedbackDialog } from "@/components/account/feedback-dialog";
@@ -106,10 +106,10 @@ async function Body() {
         <section className="shadow-soft space-y-4 rounded-3xl bg-butter-soft p-5">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="t-cap c2">Điểm dùng được</p>
+              <p className="t-cap c2">Xu dùng được</p>
               <p className="text-[40px] font-extrabold leading-none tracking-[-0.03em]">{wallet?.available ?? 0}</p>
             </div>
-            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">+{wallet.locked} điểm khởi đầu đang chờ mở khóa</p>}
+            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">+{wallet.locked} xu khởi đầu đang chờ mở khóa</p>}
           </div>
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm" className="flex-1">
@@ -126,7 +126,7 @@ async function Body() {
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
           <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Premium" note="Gói Tăng tốc: mua thêm lượt cho form khi cần gấp" badge="Mới" />
           <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
-          <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví điểm" note="Lịch sử điểm cộng, điểm giữ cho form" />
+          <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />
           {p?.is_admin && <Row href="/admin" icon="chart" tint="bg-success-soft text-success" title="Quản trị" note="Số liệu đợt test, duyệt thanh toán, góp ý" />}
         </section>

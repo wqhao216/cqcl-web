@@ -26,10 +26,19 @@ export function ReportButton({ turnId }: { turnId: string }) {
 
   return (
     <>
-      <button type="button" disabled={busy} onClick={report} className="press rounded-lg border border-border px-3 py-1.5 text-sm">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={report}
+        className="press inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold disabled:opacity-50"
+      >
         {busy ? "Đang gửi..." : "Tôi đã gửi form"}
       </button>
-      {error && <span className="text-sm text-red-700">{error}</span>}
+      {error && (
+        <span role="alert" className="text-sm text-destructive">
+          {error}
+        </span>
+      )}
     </>
   );
 }

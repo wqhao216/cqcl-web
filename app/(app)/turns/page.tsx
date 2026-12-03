@@ -1,7 +1,10 @@
 // M5-06: trang Lượt đã điền của người điền.
+// Màn hình làm việc. Thẻ nổi bật duy nhất: tổng điểm đã kiếm. Formi chỉ báo trạng thái.
 import Link from "next/link";
 import { Suspense } from "react";
+import { Formi } from "@/components/brand/formi";
 import { ReportButton } from "@/components/participant/report-button";
+import { Button } from "@/components/ui/button";
 import { REJECT_REASON, TURN_STATUS, formatDate, rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,26 +25,26 @@ type MyTurn = {
   form_url: string | null;
 };
 
-const STATUS_STYLE: Record<string, string> = {
-  filling: "bg-secondary text-secondary-foreground",
-  hold_expired: "bg-muted text-muted-foreground",
-  pending_review: "bg-amber-50 text-amber-800",
-  accepted: "bg-secondary text-secondary-foreground",
-  rejected: "bg-red-50 text-red-700",
-  ops_review: "bg-amber-50 text-amber-800",
-  disputed: "bg-amber-50 text-amber-800",
+const STATUS_STYLE: Record<string, { chip: string; dot: string }> = {
+  filling: { chip: "bg-peri-soft", dot: "bg-peri" },
+  hold_expired: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+  pending_review: { chip: "bg-peri-soft", dot: "bg-peri" },
+  accepted: { chip: "bg-success-soft", dot: "bg-success" },
+  rejected: { chip: "bg-destructive/10 text-destructive", dot: "bg-destructive" },
+  ops_review: { chip: "bg-warning-soft", dot: "bg-warning" },
+  disputed: { chip: "bg-warning-soft", dot: "bg-warning" },
 };
 
 function hint(t: MyTurn): string {
   switch (t.status) {
     case "filling":
-      return `Bạn đang điền. Chỗ được giữ tới ${formatDate(t.hold_until)}. Điền xong nhớ bấm Tôi đã gửi form.`;
+      return `Chỗ được giữ tới ${formatDate(t.hold_until)}. Điền xong nhớ bấm “Tôi đã gửi form”.`;
     case "hold_expired":
-      return "Hết giờ giữ chỗ. Nếu bạn đã gửi form, cứ bấm Tôi đã gửi form, còn lượt thì vẫn được ghi nhận.";
+      return "Hết giờ giữ chỗ. Nếu bạn đã gửi form, cứ bấm “Tôi đã gửi form”, còn lượt thì vẫn được ghi nhận.";
     case "pending_review":
-      return "Đang chờ người đăng đối soát, tối đa 72 giờ.";
+      return "Đang chờ xác nhận mã, chậm nhất 72 giờ.";
     case "accepted":
-      return `Đã được chấp nhận, +${t.points} điểm vào ví.`;
+      return `Đã được duyệt, +${t.points} điểm vào ví.`;
     case "rejected":
       return `Bị từ chối: ${REJECT_REASON[t.reject_reason ?? ""] ?? t.reject_reason}${t.reject_note ? ` (${t.reject_note})` : ""}.`;
     default:
@@ -49,11 +52,20 @@ function hint(t: MyTurn): string {
   }
 }
 
+const GROUPS: { key: string; title: string; statuses: string[] }[] = [
+  { key: "todo", title: "Cần làm", statuses: ["filling", "hold_expired"] },
+  { key: "wait", title: "Đang chờ duyệt", statuses: ["pending_review", "ops_review", "disputed"] },
+  { key: "done", title: "Đã xong", statuses: ["accepted", "rejected"] },
+];
+
 export default function TurnsPage() {
   return (
-    <div className="space-y-5">
-      <h1 className="t-lt">Lượt đã điền</h1>
-      <Suspense fallback={<p className="t-sub text-muted-foreground">Đang tải...</p>}>
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="t-lt">Lượt đã điền</h1>
+        <p className="t-sub c2">Theo dõi mã lượt và điểm bạn nhận được.</p>
+      </div>
+      <Suspense fallback={<Skeleton />}>
         <List />
       </Suspense>
     </div>
@@ -66,46 +78,124 @@ async function List() {
 
   if (!turns.length) {
     return (
-      <div className="c2 space-y-2 p-6 text-center">
-        <p className="t-sub text-muted-foreground">Bạn chưa điền bài nào.</p>
-        <Link href="/surveys" className="t-sub text-primary">
-          Xem bài phù hợp để kiếm điểm
-        </Link>
+      <div className="shadow-soft flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center">
+        <Formi state="sleep" size={112} />
+        <p className="t-hl">Bạn chưa điền form nào</p>
+        <p className="t-sub c2 max-w-[360px]">Mỗi form bạn điền giúp một bạn khác xong khảo sát, và bạn nhận điểm để đăng form của mình.</p>
+        <Button asChild size="sm">
+          <Link href="/surveys">Khám phá form</Link>
+        </Button>
       </div>
     );
   }
 
+  const accepted = turns.filter((t) => t.status === "accepted");
+  const earned = accepted.reduce((n, t) => n + t.points, 0);
+  const waiting = turns.filter((t) => GROUPS[1].statuses.includes(t.status)).length;
+
   return (
-    <div className="space-y-3">
-      {turns.map((t) => (
-        <div key={t.id} className="c2 space-y-2 p-5 text-foreground">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <p className="text-base font-semibold">{t.title || "(bài không có tiêu đề)"}</p>
-            <span className={`t-cap rounded-full px-2.5 py-1 ${STATUS_STYLE[t.status] ?? "bg-muted"}`}>
-              {TURN_STATUS[t.status] ?? t.status}
-            </span>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Mã <b className="font-mono text-foreground">{t.code}</b> · {t.points} điểm · Bắt đầu {formatDate(t.started_at)}
-          </p>
-          <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{hint(t)}</p>
-          {(t.status === "filling" || t.status === "hold_expired") && (
-            <div className="flex flex-wrap items-center gap-2">
-              {t.form_url && (
-                <a
-                  href={t.form_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="press rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground"
-                >
-                  Mở lại form
-                </a>
-              )}
-              <ReportButton turnId={t.id} />
-            </div>
-          )}
+    <>
+      <section className="bg-glow shadow-soft flex items-center justify-between gap-4 rounded-3xl p-5 sm:p-6">
+        <div className="flex gap-8">
+          <Stat value={earned} label="điểm đã kiếm" />
+          <Stat value={accepted.length} label="lượt được duyệt" />
+          <Stat value={waiting} label="lượt đang chờ" />
         </div>
-      ))}
+        <Formi state={accepted.length ? "happy" : "idle"} size={84} className="hidden flex-none sm:block" />
+      </section>
+
+      {GROUPS.map((g) => {
+        const list = turns.filter((t) => g.statuses.includes(t.status));
+        if (!list.length) return null;
+        return (
+          <section key={g.key} className="space-y-3">
+            <h2 className="t-hl">
+              {g.title} <span className="c2 font-semibold">· {list.length}</span>
+            </h2>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {list.map((t) => (
+                <TurnCard key={t.id} t={t} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div>
+      <p className="text-[30px] font-extrabold leading-none tracking-[-0.02em]">{value}</p>
+      <p className="t-foot c2 mt-1">{label}</p>
+    </div>
+  );
+}
+
+function TurnCard({ t }: { t: MyTurn }) {
+  const st = STATUS_STYLE[t.status] ?? { chip: "bg-muted", dot: "bg-muted-foreground" };
+  const waiting = t.status === "pending_review";
+  return (
+    <div className="shadow-soft flex flex-col gap-3 rounded-3xl bg-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          {t.share_slug ? (
+            <Link href={`/s/${t.share_slug}`} className="line-clamp-2 text-[15px] font-bold leading-snug hover:underline">
+              {t.title || "Form không có tiêu đề"}
+            </Link>
+          ) : (
+            <p className="line-clamp-2 text-[15px] font-bold leading-snug">{t.title || "Form không có tiêu đề"}</p>
+          )}
+          <p className="t-foot c2">
+            {t.points} điểm · bắt đầu {formatDate(t.started_at)}
+          </p>
+        </div>
+        <span className={`t-cap inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 ${st.chip}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+          {TURN_STATUS[t.status] ?? t.status}
+        </span>
+      </div>
+
+      <div className="ticket flex items-center justify-between gap-3 rounded-2xl bg-muted/70 px-4 py-3">
+        <div>
+          <p className="t-cap c2">Mã lượt</p>
+          <p className="font-mono text-lg font-bold tracking-[0.18em]">{t.code}</p>
+        </div>
+        {waiting && <Formi state="wait" size={44} />}
+        {t.status === "accepted" && <span className="rounded-full bg-butter px-3 py-1 text-[13px] font-extrabold">+{t.points}</span>}
+      </div>
+
+      <p className="t-foot c2">{hint(t)}</p>
+
+      {(t.status === "filling" || t.status === "hold_expired") && (
+        <div className="flex flex-wrap items-center gap-2">
+          {t.form_url && (
+            <a
+              href={t.form_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Mở lại form
+            </a>
+          )}
+          <ReportButton turnId={t.id} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Skeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Đang tải">
+      <div className="h-28 animate-pulse rounded-3xl bg-muted" />
+      <div className="grid gap-3 lg:grid-cols-2">
+        {[0, 1].map((k) => (
+          <div key={k} className="h-48 animate-pulse rounded-3xl bg-muted" />
+        ))}
+      </div>
     </div>
   );
 }

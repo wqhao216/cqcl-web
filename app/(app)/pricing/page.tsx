@@ -1,10 +1,10 @@
 // Gói Premium. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
-// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 100 lượt cho mọi độ dài form; người điền nhận 1/2/3 xu theo độ dài, cộng thêm 1 xu vì điền gấp.
+// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền được thưởng +1 xu mỗi lượt.
 import { Suspense } from "react";
 import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
-import { BOOST_BONUS, LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Premium" };
@@ -94,29 +94,20 @@ async function Body({ searchParams }: { searchParams: Search }) {
               <span className="t-sub c2">/ gói</span>
             </p>
           </div>
-          <div className="space-y-2 rounded-2xl bg-white/80 p-4">
-            <p className="flex items-baseline gap-1.5">
-              <span className="text-[28px] font-extrabold leading-none">{packTurns()}</span>
-              <span className="t-sub font-semibold">lượt được duyệt / gói, mọi độ dài form</span>
-            </p>
-            <p className="t-cap c2">Người điền form của bạn nhận:</p>
-            <div className="grid grid-cols-3 gap-2">
-              {LENGTH_TIERS.map((t) => (
-                <div key={t.name} className="rounded-xl bg-butter-soft px-2 py-2 text-center">
-                  <p className="text-[15px] font-extrabold leading-none">
-                    {t.points}+{BOOST_BONUS} xu ⚡
-                  </p>
-                  <p className="t-cap mt-1">Form {t.name}</p>
-                  <p className="t-cap c2">{t.range}</p>
-                </div>
-              ))}
-            </div>
+          <div className="grid grid-cols-3 gap-2">
+            {LENGTH_TIERS.map((t) => (
+              <div key={t.name} className="rounded-2xl bg-white/80 p-3 text-center">
+                <p className="text-2xl font-extrabold leading-none">{packTurns(t.points)}</p>
+                <p className="t-cap mt-1">lượt form {t.name}</p>
+                <p className="t-cap c2">{t.range}</p>
+              </div>
+            ))}
           </div>
           <ul className="flex-1 space-y-2.5">
             <Feature>Người thật, đúng đối tượng, chỉ tính lượt được duyệt</Feature>
             <Feature>Người điền được thưởng thêm 1 xu mỗi lượt ⚡ nên form được điền nhanh hơn</Feature>
             <Feature>Form được ưu tiên hiển thị đầu danh sách</Feature>
-            <Feature>Không cần đủ xu vẫn đăng được form</Feature>
+            <Feature>Không cần đủ xu vẫn đăng được form · tối đa 5 gói một form</Feature>
             <Feature>Thiếu lượt thì hoàn tiền phần thiếu trong 7 ngày</Feature>
           </ul>
           <BuyPanel
@@ -179,7 +170,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
         <div className="grid gap-3 md:grid-cols-2">
           {[
             ["Vì sao Fillback không bán xu?", "Xu là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau."],
-            ["Form Ngắn, Vừa, Dài là sao?", "Dựa trên thời lượng ước tính của form, nhóm Fillback duyệt lại trước khi mở: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Gói luôn là 100 lượt; form dài hơn thì người điền nhận nhiều xu hơn (1, 2 hoặc 3 xu), cộng thêm 1 xu vì điền form cần gấp."],
+            ["Form Ngắn, Vừa, Dài là sao?", "Dựa trên thời lượng ước tính của form, nhóm Fillback duyệt lại trước khi mở: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Form dài cần nhiều công hơn nên một gói được ít lượt hơn."],
             ["Mua xong bao lâu có người điền?", "Trong vòng 12 giờ sau khi nhóm nhận tiền, form được mở thêm lượt và đưa lên đầu danh sách. Bạn theo dõi tiến độ ở Form của tôi."],
             ["Nếu không đủ lượt thì sao?", "Bạn chỉ trả cho lượt được duyệt. Khi form đóng mà còn lượt chưa có người, Fillback hoàn tiền phần đó trong 7 ngày."],
           ].map(([q, a]) => (

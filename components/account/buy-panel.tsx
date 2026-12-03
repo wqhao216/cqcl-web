@@ -1,7 +1,7 @@
 "use client";
 
 // Mua Gói Tăng tốc cho MỘT form: chọn form → chọn số gói → hiện mã QR và nội dung chuyển khoản → "Tôi đã chuyển khoản".
-// Người mua chỉ thấy LƯỢT, không thấy xu. 1 gói = 45.000đ = 100 lượt cho mọi độ dài form.
+// Người mua chỉ thấy LƯỢT, không thấy xu. 1 gói = 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài. Tối đa 5 gói cho một form.
 // Thông tin ngân hàng đặt trong biến môi trường NEXT_PUBLIC_BANK_* (xem docs/design.md mục Premium).
 import Link from "next/link";
 import { useState } from "react";
@@ -179,8 +179,8 @@ export function BuyPanel({
                       {running
                         ? "Form đang chạy: cộng thêm số lượt này và được ưu tiên hiển thị."
                         : "Form chưa gửi duyệt: gói trả cho số lượt bạn đã nhập, không cần đủ xu."}{" "}
-                      Người điền được thưởng thêm 1 xu mỗi lượt nên form của bạn được điền nhanh hơn. Lượt nào không có người, Fillback hoàn
-                      tiền phần đó.
+                      Người điền được thưởng thêm 1 xu mỗi lượt nên form của bạn được điền nhanh hơn. Tối đa {MAX_PACKS} gói một form. Lượt nào
+                      không có người, Fillback hoàn tiền phần đó.
                     </p>
                   </div>
                   {error && <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">{error}</p>}

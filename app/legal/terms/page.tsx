@@ -17,7 +17,7 @@ export default function Page() {
       <ol className="t-sub flex list-decimal flex-col gap-2 pl-5">
         <li>Phạm vi dịch vụ: nền tảng trao đổi lượt điền khảo sát giữa sinh viên bằng xu.</li>
         <li>Điều kiện tham gia: từ 18 tuổi, 1 người 1 tài khoản.</li>
-        <li>Xu: cách nhận, cách dùng, xu khởi đầu bị khoá, thời hạn của lô xu.</li>
+        <li>Xu: cách nhận, cách dùng, 10 xu khởi đầu tặng khi tạo tài khoản, thời hạn của lô xu.</li>
         <li>Nghĩa vụ của người điền: điền thật, nộp mã, không điền hộ.</li>
         <li>Nghĩa vụ của người đăng bài: nội dung hợp pháp, đối soát trong 48 giờ.</li>
         <li>Hành vi bị cấm và hệ quả: hạn chế tài khoản, từ chối lượt, khoá tài khoản.</li>

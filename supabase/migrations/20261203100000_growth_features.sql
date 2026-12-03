@@ -1116,27 +1116,25 @@ begin
 end;
 $$;
 
--- Người mới: 10 xu khởi đầu mở khóa ngay khi gửi duyệt form đầu tiên, không phải chờ có lượt điền được duyệt
--- (ứng dụng mới ra mắt, ai cũng là người mới thì chưa có form để điền). Chỉ mở 1 lần, hạn 30 ngày từ lúc mở.
-create or replace function public.fn__unlock_starter(p_uid uuid)
-returns void language plpgsql security definer set search_path = '' as $$
-declare
-  v_b record;
+-- Người mới: 10 xu khởi đầu dùng được ngay khi tạo tài khoản, không khóa (ứng dụng mới ra mắt, ai cũng là
+-- người mới thì chưa có form để điền). Hạn 30 ngày từ lúc nhận. Hàm cấp xu cũ vẫn tạo lô khóa, trigger này mở luôn.
+create or replace function public.tg_starter_unlocked()
+returns trigger language plpgsql set search_path = '' as $$
 begin
-  select b.id, b.remaining into v_b
-  from public.point_batches b
-  where b.user_id = p_uid and b.source = 'starter' and b.is_locked
-  for update;
-  if not found or exists (select 1 from public.point_transactions pt
-                          where pt.reference_code = 'starter:' || p_uid::text
-                            and pt.type = 'starter_unlock' and pt.user_id = p_uid) then
-    return;
+  if new.source = 'starter' and new.is_locked then
+    new.is_locked := false;
+    new.expires_at := now() + interval '30 days';
   end if;
-  update public.point_batches set is_locked = false, expires_at = now() + interval '30 days' where id = v_b.id;
-  perform public.ledger_post(p_uid, 'starter_unlock', 0, 'starter:' || p_uid::text,
-          jsonb_build_array(jsonb_build_object('batch', v_b.id, 'points', v_b.remaining)), null, null, 'Mở khi đăng form đầu tiên');
+  return new;
 end;
 $$;
+create trigger starter_unlocked before insert on public.point_batches
+  for each row execute function public.tg_starter_unlocked();
+
+-- Tài khoản đã có trước bản này: mở luôn 10 xu đang khóa
+update public.point_batches
+   set is_locked = false, expires_at = now() + interval '30 days'
+ where source = 'starter' and is_locked;
 
 create or replace function public.fn_submit_survey(p_survey_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -1252,9 +1250,6 @@ begin
       using errcode = 'PT005';
   end if;
 
-  -- Người mới gửi form đầu tiên: mở 10 xu khởi đầu để dùng ngay
-  perform public.fn__unlock_starter(v_uid);
-
   -- Số điểm cần giữ trước
   v_points := coalesce(s.points_per_turn, s.expected_points);
   v_needed := s.turns_needed * v_points;
@@ -1299,7 +1294,7 @@ begin
 end;
 $$;
 
-revoke all on function public.fn__unlock_starter(uuid) from public, anon, authenticated;
+revoke all on function public.tg_starter_unlocked() from public, anon, authenticated;
 revoke all on function public.fn_set_survey_fill(uuid, text, text, jsonb) from public, anon, authenticated;
 revoke all on function public.fn_get_survey_traps(uuid) from public, anon, authenticated;
 revoke all on function public.fn_relay_context(text, uuid, uuid) from public, anon, authenticated;

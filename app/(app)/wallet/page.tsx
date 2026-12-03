@@ -95,7 +95,7 @@ async function Body() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <MiniStat icon="forms" tint="bg-peach-soft" value={w.in_funds} label="Đang giữ cho form của bạn" note="Trả lại ví nếu form đóng còn dư" />
-          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu khởi đầu đang khóa" note="Mở khi bạn gửi form đầu tiên hoặc có lượt điền được duyệt" />
+          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu đang chờ hoàn tiền" note="Lượt đã mua nhưng chưa dùng, nhóm Fillback hoàn tiền trong 7 ngày" />
         </div>
       </section>
 

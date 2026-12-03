@@ -75,7 +75,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
             <p className="t-foot c2 mt-1">Điền form để kiếm xu, dùng xu để đăng form</p>
           </div>
           <ul className="flex-1 space-y-2.5">
-            <Feature>10 xu khởi đầu, dùng ngay cho form đầu tiên</Feature>
+            <Feature>Tặng 10 xu khi tạo tài khoản, dùng được ngay</Feature>
             <Feature>Form càng dài càng nhiều xu: Ngắn 1, Vừa 2, Dài 3</Feature>
             <Feature>Chỉ thấy form đúng đối tượng của bạn</Feature>
             <Feature>Điền ngay trên Fillback, tự duyệt, không cần dò mã</Feature>

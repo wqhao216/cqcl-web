@@ -128,7 +128,7 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
           <Row label="Thời lượng">{s.minutes} phút</Row>
           <Row label="Đối tượng">{criteriaText(s.target_criteria)}</Row>
           <Row label="Hạn chót">{formatDate(s.deadline)}</Row>
-          <Row label="Có thể bị từ chối khi">
+          <Row label="Lượt không được duyệt nếu">
             <ul className="space-y-1">
               {s.allowed_reject_reasons.map((r) => (
                 <li key={r}>{REJECT_REASON[r] ?? r}</li>

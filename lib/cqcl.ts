@@ -43,16 +43,16 @@ export const CLOSE_REASON: Record<string, string> = {
 };
 
 export const REJECT_REASON: Record<string, string> = {
-  code_not_found: "Không thấy mã CQCL trong câu trả lời",
-  criteria_mismatch: "Không đúng tiêu chí đối tượng",
-  attention_check_failed: "Sai câu kiểm tra chú ý",
+  code_not_found: "Câu trả lời không có mã lượt (mã điền sẵn trong form bị xóa hoặc sửa)",
+  criteria_mismatch: "Người điền không đúng đối tượng form cần",
+  attention_check_failed: "Trả lời sai câu kiểm tra sự tập trung",
 };
 
 export const TURN_STATUS: Record<string, string> = {
   filling: "Đang điền",
   hold_expired: "Hết giờ giữ chỗ",
-  pending_review: "Chờ đối soát",
-  accepted: "Được chấp nhận",
+  pending_review: "Chờ duyệt",
+  accepted: "Đã duyệt",
   rejected: "Bị từ chối",
   ops_review: "Chờ nhóm vận hành",
   disputed: "Tranh chấp",

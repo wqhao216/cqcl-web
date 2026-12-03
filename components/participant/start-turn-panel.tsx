@@ -230,7 +230,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
                     aria-checked={answers[q.id] === v}
                     onClick={() => setAnswers({ ...answers, [q.id]: v })}
                     className={cn(
-                      "press h-9 min-w-[72px] rounded-full px-4 text-sm font-semibold transition-colors",
+                      "press h-9 min-w-[72px] rounded-full px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                       answers[q.id] === v ? "bg-primary text-primary-foreground" : "text-muted-foreground",
                     )}
                   >

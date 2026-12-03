@@ -11,7 +11,7 @@
 | Giá gói | **45.000đ / gói = 30 lượt form Ngắn · 15 lượt form Vừa · 10 lượt form Dài**. Tối đa 5 gói cho một form. |
 | Bán cái gì? | **Bán lượt trả lời được duyệt** cho một form. **Không bán xu.** |
 | Người điền chéo bình thường nhận gì? | Theo độ dài form: **Ngắn 1 xu · Vừa 2 xu · Dài 3 xu**. |
-| Người điền form có gói nhận gì? | Cùng 3 mức đó, **cộng thêm 1 xu vì điền gấp** (2 / 3 / 4 xu). |
+| Người điền form có gói nhận gì? | **Gấp đôi**: thưởng bằng đúng xu cơ bản (2 / 4 / 6 xu), tối đa bằng số lượt đã mua. *Bảng của Khánh Linh, nhóm chưa duyệt chính thức; đổi được trong 1 hằng số.* |
 | Ai nhập thời lượng? | **Fillback tự đếm** khi đọc form, nhóm duyệt lại. Người đăng không phải nhập, chỉ chỉnh nếu thấy sai. |
 | Người mới bắt đầu thế nào? | Ai tạo tài khoản cũng được **tặng 10 xu dùng được ngay**, không khóa. |
 | Kiểm tra chất lượng | **Câu bẫy** do người đăng chọn, Fillback tự chấm. Điền quá nhanh thì gắn cờ để người đăng xem. |
@@ -51,18 +51,19 @@ Rủi ro là tạo nhiều Gmail để lấy 10 xu. Mức rủi ro nhỏ vì m�
 
 | Loại form | Thời lượng | Điền chéo thường | Form có Gói Tăng tốc | Lượt / gói 45.000đ |
 |---|---|---|---|---|
-| Ngắn | 3–5 phút | 1 xu | 1 + 1 = **2 xu ⚡** | **30 lượt** |
-| Vừa | 6–10 phút | 2 xu | 2 + 1 = **3 xu ⚡** | **15 lượt** |
-| Dài | 11–15 phút | 3 xu | 3 + 1 = **4 xu ⚡** | **10 lượt** |
+| Ngắn | 3–5 phút | 1 xu | 1 + 1 = **2 xu ⚡** | **30 lượt** (1.500đ/lượt) |
+| Vừa | 6–10 phút | 2 xu | 2 + 2 = **4 xu ⚡** | **15 lượt** (3.000đ/lượt) |
+| Dài | 11–15 phút | 3 xu | 3 + 3 = **6 xu ⚡** | **10 lượt** (4.500đ/lượt) |
 
 - Không tính theo thời gian ngồi máy, nên treo máy không được thêm xu.
-- Xu thưởng ⚡ do Fillback cấp, chỉ cho lượt của form có gói đã thanh toán.
+- Xu thưởng ⚡ do Fillback cấp, chỉ cho lượt của form có gói đã thanh toán, và **tối đa bằng số lượt đã mua** (mua 30 lượt thì thưởng 30 lượt đầu được duyệt).
+- Pilot Free GO (06/12) **chưa thu tiền**: nút mua hiện "Sắp mở". Paid GO bật bằng cờ.
 
 ### 2.2 Gói Tăng tốc
 
 - **45.000đ / gói = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài**, cho một form cụ thể. Tối đa 5 gói một form. Chuyển khoản bằng mã QR, nhóm duyệt tay.
 - Người mua được: form lên đầu danh sách, người điền nhận thêm 1 xu nên chọn form đó trước, và hoàn tiền phần lượt không giao được trong 7 ngày.
-- Mua được cả khi chưa đủ xu: gói trả cho số lượt đã nhập.
+- Chỉ mua cho form **đang chờ duyệt, đang chạy hoặc tạm dừng**: lượt mua đi thẳng vào quỹ form. Thiếu xu khi đăng form thì gửi duyệt với số lượt vừa đủ xu, rồi mua thêm.
 - Fillback chỉ mời mua ở 3 lúc: đăng form mà không đủ xu, sắp tới hạn mà còn thiếu lượt, form dừng vì hết xu.
 
 ### 2.3 Tên gọi: xu

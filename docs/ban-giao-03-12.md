@@ -217,3 +217,15 @@ git checkout design/fillback
 | 9 | Câu trả lời có bị lưu/log không | **Không.** Route `/api/form/relay` không có `console.*`, không ghi database nội dung câu trả lời; chỉ gửi mã lượt và số câu bẫy sai cho database. `plugin_events.detail` chỉ chứa kết quả của `fn_report_submitted`/`fn_accept_turns` (id lượt, trạng thái) hoặc thông báo lỗi SQL. Lỗi mạng khi gửi tới Google được bắt lại, không in nội dung. Bộ nhớ tạm 3 phút chỉ giữ cấu trúc form công khai, không giữ câu trả lời. | Rà code |
 
 Kiểm thử: 8 file đều đạt sau khi sửa.
+
+### Mục 7 · Kết quả thử với Google Form thật (04/12, 06:40–06:49)
+
+Form thử: bản sao khảo sát "Các yếu tố tác động đến ý định tham gia Đổi mới sáng tạo mở" (UEH), 11 phần, 40 câu, có chuyển phần và 2 câu bẫy.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Đọc form bằng đúng `parseHtml` của app | ✅ 11 phần, 40 câu (29 thang điểm, 8 trắc nghiệm, 2 trả lời ngắn, 1 hộp kiểm), 3 lựa chọn chuyển phần đúng đích, 38 câu làm câu bẫy được, bỏ qua câu "Mã CQCL" cũ |
+| Gửi hộ về `/formResponse` | ✅ 3/3 lần, cả 3 dòng có trong Sheet câu trả lời |
+| Lỗi tìm ra và đã sửa | Cách nhận biết "Google đã nhận" cũ (`!FB_PUBLIC_LOAD_DATA_`) báo **sai là chưa nhận**, vì trang xác nhận của Google cũng chứa dữ liệu form. Nếu không sửa: người điền thấy lỗi, bấm gửi lại → câu trả lời trùng. Nay dùng `looksAccepted()` (dò link `usp=form_confirm` của trang xác nhận). |
+| Ảnh ở các phần sau trang đầu | Trang viewform chỉ có link ảnh của trang đầu. Mục có ảnh ở phần sau hiện ghi chú "Mục này có hình ảnh trong form gốc". |
+| `scripts/check-form.mjs` | Dùng `scripts/relay-lib.mjs`, sinh từ `lib/form-schema.ts` + `lib/gform-public.ts`, nên kiểm tra đúng code của app. |

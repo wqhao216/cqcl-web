@@ -147,9 +147,17 @@ for (let n = 0; n < links.length; n++) {
     body: answers.toString(),
   });
   const body = await post.text();
-  const ok = post.status === 200 && !/FB_PUBLIC_LOAD_DATA_/.test(body);
-  row.submit = ok ? "✅ Google đã nhận (mở tab Câu trả lời để xem dòng Fillback test)" : `❌ chưa nhận (HTTP ${post.status})`;
+  writeFileSync(`kiem-tra-form/${tag}-gui-thu.html`, body);
+  // Trang xác nhận của Google có thể vẫn chứa FB_PUBLIC_LOAD_DATA_, nên dò dấu hiệu cụ thể
+  const okMark = /freebirdFormviewerViewResponseConfirmationMessage|đã được ghi lại|has been recorded|vHW8K|Gửi câu trả lời khác|Submit another response/i.test(body);
+  const errTitles = [...body.matchAll(/aria-label="([^"]{3,120})"[^>]*aria-invalid="true"/g)].map((x) => x[1]);
+  const reqMark = /câu hỏi bắt buộc|required question/i.test(body);
+  const ok = post.status === 200 && (okMark || !/FB_PUBLIC_LOAD_DATA_/.test(body));
+  row.submit = ok
+    ? "✅ Google đã nhận (mở tab Câu trả lời để xem dòng Fillback test)"
+    : `❌ chưa nhận (HTTP ${post.status}${reqMark ? ", Google báo thiếu câu bắt buộc" : ""}${errTitles.length ? `, câu lỗi: ${errTitles.slice(0, 3).join(" / ")}` : ""})`;
   console.log("Gửi thử:", row.submit);
+  console.log(`(Đã lưu trang Google trả về: kiem-tra-form/${tag}-gui-thu.html)`);
 }
 
 const md = [
@@ -159,7 +167,7 @@ const md = [
   "|---|---|---|---|---|",
   ...rows.map((r) => `| ${r.n} | ${r.link} | ${r.read} | ${r.detail} | ${r.submit} |`),
   "",
-  "Gửi lại cả thư mục kiem-tra-form/ (file .md và các file form-N.html).",
+  "Gửi lại cả thư mục kiem-tra-form/ (file .md, các file form-N.html và form-N-gui-thu.html).",
 ].join("\n");
 writeFileSync("kiem-tra-form/ket-qua.md", md);
 console.log("\n" + md);

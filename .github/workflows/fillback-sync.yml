@@ -1,0 +1,19 @@
+# Mỗi 5 phút gọi robot Fillback đọc câu trả lời mới của các Google Form đã kết nối.
+# Cần 2 secret trong GitHub repo (Settings → Secrets and variables → Actions):
+#   FILLBACK_URL   ví dụ https://cqcl-web.vercel.app
+#   CRON_SECRET    giống biến CRON_SECRET trên Vercel
+name: fillback-sync
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Gọi robot đối soát
+        run: |
+          curl -sS -X POST "${{ secrets.FILLBACK_URL }}/api/google-form/sync" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" -d '{}' --max-time 90

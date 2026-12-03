@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { AppNav } from "@/components/app-nav";
 import { Wordmark } from "@/components/brand-logo";
-import { Icon } from "@/components/brand/icons";
+import { HeaderPoints } from "@/components/account/header-points";
 import { UserMenu } from "@/components/user-menu";
 
 // Khung app cho các màn hình làm việc: nền Mist trơn, không quầng màu (xem docs/design.md).
@@ -14,7 +14,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Wordmark height={28} />
         </Link>
         <Suspense fallback={null}><AppNav variant="side" /></Suspense>
-        <div className="mt-auto border-t border-border p-4">
+        <div className="mt-auto border-t border-border p-3">
           <Suspense fallback={null}><UserMenu /></Suspense>
         </div>
       </aside>
@@ -23,13 +23,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Link href="/surveys" aria-label="Fillback, về trang khám phá">
             <Wordmark height={24} />
           </Link>
-          <Link
-            href="/profile"
-            aria-label="Hồ sơ"
-            className="press shadow-soft flex h-10 w-10 items-center justify-center rounded-full bg-card"
-          >
-            <Icon name="profile" size={20} />
-          </Link>
+          <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-full bg-muted" />}>
+            <HeaderPoints />
+          </Suspense>
         </div>
       </header>
       <main className="px-4 pb-32 pt-4 lg:ml-[256px] lg:px-10 lg:pb-12 lg:pt-10">

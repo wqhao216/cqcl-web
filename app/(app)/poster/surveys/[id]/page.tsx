@@ -6,13 +6,18 @@ import { loadCatalogs } from "@/lib/catalogs";
 import { SURVEY_STATUS, rpc, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Sửa bài" };
+export const metadata = { title: "Sửa form" };
 
 export default function EditSurveyPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <div className="space-y-5">
-      <h1 className="t-lt">Sửa bài</h1>
-      <Suspense fallback={<p className="t-sub text-muted-foreground">Đang tải...</p>}>
+    <div className="mx-auto max-w-[760px] space-y-6">
+      <div className="space-y-1">
+        <Link href="/poster/surveys" className="t-foot font-semibold text-muted-foreground hover:text-foreground">
+          ‹ Form của tôi
+        </Link>
+        <h1 className="t-lt">Sửa form</h1>
+      </div>
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
         <Body params={params} />
       </Suspense>
     </div>
@@ -30,10 +35,10 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     return (
       <div className="c2 space-y-3 p-5">
         <p className="t-sub">
-          Bài đang ở trạng thái <b>{SURVEY_STATUS[survey.status]}</b> nên chưa sửa được ở đây.
+          Form đang ở trạng thái <b>{SURVEY_STATUS[survey.status]}</b> nên chưa sửa được ở đây.
         </p>
         <Link href="/poster/surveys" className="t-sub text-primary">
-          ← Về Bài của tôi
+          ‹ Về Form của tôi
         </Link>
       </div>
     );
@@ -43,7 +48,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="space-y-4">
       {survey.status === "returned" && survey.review_note && (
-        <p className="t-sub rounded-lg bg-amber-50 px-3 py-2 text-amber-800">Lý do trả về: {survey.review_note}</p>
+        <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">Lý do trả về: {survey.review_note}</p>
       )}
       <SurveyForm initial={survey} schools={schools} majorGroups={majorGroups} />
     </div>

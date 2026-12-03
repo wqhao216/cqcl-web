@@ -29,7 +29,8 @@ export function onboardingStep(flags: OnboardingFlags | null | undefined): Onboa
 }
 
 /** Đường dẫn công khai: xem được khi chưa đăng nhập, và không bị đẩy về /onboarding. */
-const PUBLIC_BASES = ["/s", "/legal", "/auth", LOGIN_PATH];
+// /api tự kiểm tra quyền trong từng route; /pricing và /demo là trang giới thiệu công khai.
+const PUBLIC_BASES = ["/s", "/legal", "/auth", LOGIN_PATH, "/api", "/pricing", "/demo"];
 
 function isUnder(pathname: string, base: string) {
   return pathname === base || pathname.startsWith(base + "/");

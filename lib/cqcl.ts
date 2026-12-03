@@ -103,6 +103,8 @@ export function formatDate(iso: string | null | undefined): string {
   }).format(new Date(iso));
 }
 
+export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
+
 export function pointsFor(minutes: number | null | undefined): number {
   if (!minutes) return 0;
   return minutes <= 5 ? 1 : 2;
@@ -132,4 +134,9 @@ export type MySurvey = {
   accepted: number;
   pending: number;
   fund: number;
+  // Có từ migration growth_features (robot Google Form)
+  form_connected?: boolean;
+  form_connected_at?: string | null;
+  form_synced_at?: string | null;
+  form_sync_error?: string | null;
 };

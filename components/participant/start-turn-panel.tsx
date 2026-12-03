@@ -4,6 +4,7 @@
 // Props theo docs/contracts.md mục 8.
 import Link from "next/link";
 import { useState } from "react";
+import { TurnRating } from "@/components/account/turn-rating";
 import { Formi } from "@/components/brand/formi";
 import { LoopArrow } from "@/components/brand/decor";
 import { createClient } from "@/lib/supabase/client";
@@ -70,7 +71,22 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
     setBusy(true);
     setError(null);
     try {
-      setReport(await rpc<ReportResult>(createClient(), "fn_report_submitted", { p_turn_id: turn.turn_id }));
+      const client = createClient();
+      const r = await rpc<ReportResult>(client, "fn_report_submitted", { p_turn_id: turn.turn_id });
+      setReport(r);
+      // Nhờ robot đọc ngay câu trả lời mới của form này. Form đã kết nối robot thì lượt được duyệt luôn.
+      if (r.result === "pending_review") {
+        try {
+          const res = await fetch("/api/google-form/sync", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ surveyId }),
+          });
+          if (res.ok) setReport(await rpc<ReportResult>(client, "fn_report_submitted", { p_turn_id: turn.turn_id }));
+        } catch {
+          // Robot chưa bật hoặc mạng chậm: giữ trạng thái chờ duyệt
+        }
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -121,6 +137,31 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
         </div>
       );
     }
+    if (report.result === "accepted") {
+      return (
+        <div className="space-y-4">
+          <div className="bg-mesh flex items-center gap-4 rounded-3xl p-4">
+            <Formi state="happy" size={92} className="flex-none" />
+            <div className="space-y-1">
+              <p className="t-hl">Lượt đã được duyệt!</p>
+              <p className="t-sub c2">
+                Fillback đã thấy mã <b className="font-mono tracking-wider text-foreground">{turn?.code}</b> trong form.
+              </p>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-butter px-3 py-1 text-[15px] font-extrabold">★ +{points} điểm</span>
+            </div>
+          </div>
+          {turn && <TurnRating turnId={turn.turn_id} />}
+          <div className="flex flex-wrap gap-2">
+            <Link href="/surveys" className={btnPrimary}>
+              Điền form tiếp
+            </Link>
+            <Link href="/wallet" className={btnOutline}>
+              Xem ví điểm
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-4">
@@ -133,6 +174,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             </p>
           </div>
         </div>
+        {turn && <TurnRating turnId={turn.turn_id} />}
         {report.flags?.length ? (
           <p className="t-foot rounded-2xl bg-warning-soft px-4 py-2.5">
             Lưu ý: lượt có cờ {report.flags.map((f) => FLAG_LABEL[f] ?? f).join(", ")}. Chủ form sẽ xem kỹ hơn.

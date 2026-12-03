@@ -3,7 +3,8 @@
 
 export type IconName =
   | "explore" | "post" | "forms" | "turns" | "wallet" | "reconcile" | "bell" | "profile" | "home"
-  | "gift" | "lock" | "unlock" | "clock" | "coin" | "return" | "check" | "star" | "spark";
+  | "gift" | "lock" | "unlock" | "clock" | "coin" | "return" | "check" | "star" | "spark"
+  | "gear" | "shield" | "logout" | "chat" | "chart" | "chevron" | "robot" | "copy";
 
 const P = {
   home: "M4 10.4c0-.6.3-1.2.8-1.6l6.2-4.8a1.6 1.6 0 0 1 2 0l6.2 4.8c.5.4.8 1 .8 1.6V18a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18z",
@@ -92,12 +93,28 @@ function Extra({ name }: { name: IconName }) {
       return <path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.8l-4.6 2.5.9-5.2-3.8-3.6 5.2-.7z" />;
     case "spark":
       return <path d="M12 3.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z" />;
+    case "gear":
+      return <><circle cx="12" cy="12" r="3" /><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6" /></>;
+    case "shield":
+      return <><path d="M12 3.5l7 2.6v5.4c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6.1z" /><path d="M9 12l2 2 4-4.2" /></>;
+    case "logout":
+      return <><path d="M14 4.5H7.5A2.5 2.5 0 0 0 5 7v10a2.5 2.5 0 0 0 2.5 2.5H14" /><path d="M11 12h9M17 8.5l3.5 3.5-3.5 3.5" /></>;
+    case "chat":
+      return <path d="M5 5.5h14A1.5 1.5 0 0 1 20.5 7v8.5A1.5 1.5 0 0 1 19 17h-7.5L7 20.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" />;
+    case "chart":
+      return <><path d="M4 20h16" /><rect x="6" y="11" width="3" height="6" rx="1" /><rect x="10.5" y="7" width="3" height="10" rx="1" /><rect x="15" y="13" width="3" height="4" rx="1" /></>;
+    case "chevron":
+      return <path d="M9.5 6l6 6-6 6" />;
+    case "robot":
+      return <><rect x="5" y="8" width="14" height="11" rx="3.5" /><path d="M12 4.5V8" /><circle cx="12" cy="4" r="1" /><circle cx="9.5" cy="13" r="1.1" /><circle cx="14.5" cy="13" r="1.1" /><path d="M10 16.2h4" /></>;
+    case "copy":
+      return <><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" /></>;
     default:
       return null;
   }
 }
 
-const EXTRA = new Set<IconName>(["gift", "lock", "unlock", "clock", "coin", "return", "check", "star", "spark"]);
+const EXTRA = new Set<IconName>(["gift", "lock", "unlock", "clock", "coin", "return", "check", "star", "spark", "gear", "shield", "logout", "chat", "chart", "chevron", "robot", "copy"]);
 
 export function Icon({ name, solid = false, size = 22, className, label }: { name: IconName; solid?: boolean; size?: number; className?: string; label?: string }) {
   return (

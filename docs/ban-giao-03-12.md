@@ -201,3 +201,19 @@ git checkout design/fillback
 - Khóa dev đã từng bị lộ, nên không dùng lại cho production.
 - Chỉ Hạo chạy `db push`, và chỉ chạy từ `main`.
 - Không đổi trạng thái form trong Table Editor; dùng `fn_review_survey`.
+
+---
+
+## 9. Sửa theo review của Hạo (04/12)
+
+| # | Hạo yêu cầu | Đã sửa | Kiểm thử |
+|---|---|---|---|
+| 1 | Tự duyệt 72 giờ không được duyệt lượt chỉ bấm "Tôi đã gửi" | `fn_auto_accept_due` chỉ duyệt lượt có `matched_at`, không `flag_speed`, không `flag_over_daily`. Robot và điền trong app nay ghi `matched_at` khi thấy câu trả lời. | R8: chưa khớp mã → 0; có cờ → 0; đủ điều kiện → 1 |
+| 2 | Thưởng bằng xu cơ bản, tối đa bằng số lượt đã mua | `fn__boost_bonus(points)` = points × 1 (Ngắn +1, Vừa +2, Dài +3 → người điền nhận 2/4/6). `fn__boost_left(survey)` = tổng lượt đã mua − số lượt đã thưởng; hết thì dừng thưởng và form hết nhãn ⚡. Đổi hệ số: sửa `fn__boost_bonus` và `BOOST_MULTIPLIER` trong `lib/cqcl.ts`. | G7b |
+| 3 | Chỉ tạo đơn khi form chờ duyệt, đang chạy, tạm dừng | `fn_create_purchase_request` chặn mọi trạng thái khác (PT002). Trang Gói chỉ liệt kê form hợp lệ. Thiếu xu khi đăng form: gợi ý "Gửi duyệt với N lượt vừa đủ xu", mua thêm sau khi đã gửi duyệt. | G8 (form nháp → PT002) |
+| 4 | Cờ bật/tắt mua gói | Hai lớp: biến `NEXT_PUBLIC_PAID_ENABLED=true` (giao diện; trống thì nút mua hiện "Sắp mở", ẩn gợi ý mua) và bảng `app_settings.paid_enabled` (database chặn tạo đơn, mặc định `false`). Paid GO: bật cả hai. | G7 (cờ tắt → PT002) |
+| 5 | Ẩn robot khi chưa đặt `NEXT_PUBLIC_ROBOT_EMAIL` | Ẩn mục kết nối robot ở trang đăng form và trang Quản lý lượt. Google Form bắt đăng nhập hoặc có câu tải tệp: báo "tắt cài đặt đó rồi bấm Kiểm tra lại", và **cho dùng mã lượt** như form ngoài Google (thêm câu "Mã Fillback", dán cột mã từ Sheet). `fn_submit_survey` không còn bắt link điền sẵn với Google Form mở ngoài. Nhờ vậy nếu cách điền trong app hỏng, Google Form vẫn đăng được. | R9 |
+| 6 | Khám phá xen kẽ 1 form có gói, 1 form Free | `fn_list_surveys_for_me` đánh số trong từng nhóm rồi xếp xen kẽ. "Có gói" = còn lượt mua chưa thưởng. | Các test đọc danh sách vẫn đạt |
+| 9 | Câu trả lời có bị lưu/log không | **Không.** Route `/api/form/relay` không có `console.*`, không ghi database nội dung câu trả lời; chỉ gửi mã lượt và số câu bẫy sai cho database. `plugin_events.detail` chỉ chứa kết quả của `fn_report_submitted`/`fn_accept_turns` (id lượt, trạng thái) hoặc thông báo lỗi SQL. Lỗi mạng khi gửi tới Google được bắt lại, không in nội dung. Bộ nhớ tạm 3 phút chỉ giữ cấu trúc form công khai, không giữ câu trả lời. | Rà code |
+
+Kiểm thử: 8 file đều đạt sau khi sửa.

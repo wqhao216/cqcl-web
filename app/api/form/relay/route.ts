@@ -92,7 +92,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ result: (data as { result?: string } | null)?.result ?? "rejected", reason: "attention_check_failed" });
   }
 
-  const sent = await submitToGoogle(schema, answers, other, pages, r.fbzx);
+  // Không ghi log câu trả lời ở bất kỳ đâu: chỉ chuyển tiếp tới Google. Lỗi mạng cũng không in nội dung.
+  let sent: { ok: boolean; status: number };
+  try {
+    sent = await submitToGoogle(schema, answers, other, pages, r.fbzx);
+  } catch {
+    sent = { ok: false, status: 0 };
+  }
   if (!sent.ok) {
     return NextResponse.json(
       { error: "Google Form chưa nhận câu trả lời. Vui lòng kiểm tra các câu bắt buộc rồi gửi lại.", status: sent.status },

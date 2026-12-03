@@ -15,7 +15,7 @@ import { TrapPicker } from "@/components/poster/trap-picker";
 import { isGoogleFormUrl, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { LENGTH_TIERS, PACK_PRICE, REJECT_REASON, lengthTier, packTurns, pointsFor, rpc, vnd, type MySurvey, type Option } from "@/lib/cqcl";
+import { LENGTH_TIERS, PAID_ENABLED, REJECT_REASON, ROBOT_ENABLED, lengthTier, pointsFor, rpc, type MySurvey, type Option } from "@/lib/cqcl";
 
 type Question = { id: string; text: string; pass_answer: boolean };
 type SubmitResult =
@@ -142,8 +142,8 @@ export function SurveyForm({
     if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push("Chưa có link form");
     else if (inspect.kind === "idle" || inspect.kind === "checking") p.push("Bấm Kiểm tra link form ở bước 1");
     else if (inspect.kind === "error") p.push("Link form chưa kiểm tra được");
-    else if (inspect.kind === "blocked" && !(robotOn && PREFILL_RE.test(prefillUrl.trim())))
-      p.push("Form chưa điền trên Fillback được: sửa cài đặt form hoặc kết nối robot");
+    else if (inspect.kind === "blocked" && robotOn && !PREFILL_RE.test(prefillUrl.trim()))
+      p.push("Robot chưa tạo được link điền sẵn");
     if (!title.trim()) p.push("Thiếu tiêu đề");
     if (!(turns >= 1 && turns <= 500)) p.push("Số lượt cần từ 1 đến 500");
     if (!deadline || new Date(deadline) <= new Date()) p.push("Hạn chót phải sau hiện tại");
@@ -297,30 +297,22 @@ export function SurveyForm({
         {inspect.kind === "blocked" && (
           <div className="space-y-4">
             {!robotOn && (
-              <div className="rounded-2xl bg-warning-soft px-4 py-3.5">
-                <p className="text-[15px] font-bold">Form này chưa điền trên Fillback được</p>
-                <p className="t-foot">
-                  {inspect.reasonText || "Fillback chưa đọc được form."} Bạn tắt cài đặt đó rồi bấm Kiểm tra lại, hoặc kết nối robot bên dưới: người
-                  điền mở form của bạn, robot tự đối soát.
-                </p>
-              </div>
+              <>
+                <div className="rounded-2xl bg-warning-soft px-4 py-3.5">
+                  <p className="text-[15px] font-bold">Form này chưa điền ngay trên Fillback được</p>
+                  <p className="t-foot">
+                    {inspect.reasonText || "Fillback chưa đọc được form."} Bạn tắt cài đặt đó rồi bấm Kiểm tra lại để người điền làm ngay trong app,
+                    hoặc dùng mã lượt như bên dưới.
+                  </p>
+                </div>
+                <CodeSteps google />
+              </>
             )}
-            <RobotConnect ensureSurveyId={async () => surveyId ?? (await save())} connected={robotOn} onConnected={onConnected} />
+            {ROBOT_ENABLED && <RobotConnect ensureSurveyId={async () => surveyId ?? (await save())} connected={robotOn} onConnected={onConnected} />}
           </div>
         )}
 
-        {inspect.kind === "other" && (
-          <div className="space-y-3 rounded-2xl bg-peri-soft px-4 py-3.5">
-            <p className="text-[15px] font-bold">Form ngoài Google: dùng mã lượt</p>
-            <ol className="t-foot list-decimal space-y-1 pl-4">
-              <li>
-                Thêm 1 câu hỏi <b>Mã Fillback</b> (trả lời ngắn, bắt buộc) vào cuối form.
-              </li>
-              <li>Người điền thấy mã của họ trên Fillback và dán vào câu đó.</li>
-              <li>Khi có câu trả lời, bạn tải file kết quả (Excel/CSV), chép cột Mã Fillback dán vào trang Quản lý lượt để duyệt.</li>
-            </ol>
-          </div>
-        )}
+        {inspect.kind === "other" && <CodeSteps />}
 
         {inspect.kind === "legacy" && (
           <p className="t-foot rounded-2xl bg-muted/60 px-4 py-3">Form đang dùng link điền sẵn có mã. Bấm Kiểm tra để chuyển sang điền ngay trên Fillback.</p>
@@ -521,7 +513,7 @@ export function SurveyForm({
       )}
       {shortage && (() => {
         const missingTurns = Math.ceil(shortage.shortfall / Math.max(1, points));
-        const packs = Math.ceil(missingTurns / packTurns(points));
+        const affordable = Math.floor(shortage.available / Math.max(1, points));
         return (
           <div className="card-soft space-y-4 p-5">
             <div className="space-y-1">
@@ -535,15 +527,22 @@ export function SurveyForm({
                 <span className="block text-[15px] font-bold">Điền thêm form</span>
                 <span className="t-foot c2 block">Khoảng {shortage.shortfall} form Ngắn, mỗi form 3–5 phút. Miễn phí.</span>
               </Link>
-              <Link
-                href={surveyId ? `/pricing?survey=${surveyId}&packs=${packs}` : "/pricing"}
-                className="press rounded-2xl bg-butter-soft p-4 ring-2 ring-foreground"
-              >
-                <span className="block text-[15px] font-bold">Gói Tăng tốc · {vnd(packs * PACK_PRICE)}</span>
-                <span className="t-foot c2 block">
-                  {packs} gói = {packs * packTurns(points)} lượt, có người điền ngay hôm nay.
-                </span>
-              </Link>
+              {affordable >= 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTurns(affordable);
+                    setShortage(null);
+                  }}
+                  className="press rounded-2xl bg-butter-soft p-4 text-left ring-2 ring-foreground"
+                >
+                  <span className="block text-[15px] font-bold">Gửi duyệt với {affordable} lượt</span>
+                  <span className="t-foot c2 block">
+                    Vừa đủ xu bạn đang có.
+                    {PAID_ENABLED ? " Khi form đã gửi duyệt, bạn có thể mua Gói Tăng tốc cho phần còn lại." : " Điền thêm form để tăng số lượt sau."}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         );
@@ -603,6 +602,26 @@ function Chips({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Hướng dẫn dùng mã lượt: form ngoài Google, hoặc Google Form chưa điền trong app được. */
+function CodeSteps({ google }: { google?: boolean }) {
+  return (
+    <div className="space-y-3 rounded-2xl bg-peri-soft px-4 py-3.5">
+      <p className="text-[15px] font-bold">{google ? "Dùng mã lượt" : "Form ngoài Google: dùng mã lượt"}</p>
+      <ol className="t-foot list-decimal space-y-1 pl-4">
+        <li>
+          Thêm 1 câu hỏi <b>Mã Fillback</b> (trả lời ngắn, bắt buộc) vào cuối form.
+        </li>
+        <li>Người điền thấy mã của họ trên Fillback và dán vào câu đó.</li>
+        <li>
+          {google
+            ? "Khi có câu trả lời, mở Sheet câu trả lời, chép cột Mã Fillback dán vào trang Quản lý lượt để duyệt."
+            : "Khi có câu trả lời, bạn tải file kết quả (Excel/CSV), chép cột Mã Fillback dán vào trang Quản lý lượt để duyệt."}
+        </li>
+      </ol>
     </div>
   );
 }

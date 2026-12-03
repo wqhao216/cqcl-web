@@ -137,6 +137,12 @@ begin
   update public.turns set submitted_at = now() - interval '73 hours' where id = v_t[4];
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
+  -- Chưa khớp mã (chỉ bấm "Tôi đã gửi") hoặc có cờ: không tự duyệt
+  update public.turns set matched_at = null where id = v_t[4];
+  assert (public.fn_auto_accept_due(v_secret) ->> 'accepted')::int = 0, 'R8: chưa khớp mã thì không tự duyệt';
+  update public.turns set matched_at = now() - interval '73 hours', flag_speed = true where id = v_t[4];
+  assert (public.fn_auto_accept_due(v_secret) ->> 'accepted')::int = 0, 'R8: có cờ điền nhanh thì không tự duyệt';
+  update public.turns set flag_speed = false where id = v_t[4];
   v_r := public.fn_auto_accept_due(v_secret);
   assert (v_r ->> 'accepted')::int = 1, 'R8: phải tự duyệt 1 lượt, nhận ' || v_r::text;
   assert (select status = 'accepted' and decided_by = 'auto_72h' from public.turns where id = v_t[4]), 'R8: decided_by auto_72h';
@@ -162,11 +168,9 @@ begin
     'title', 'gg no prefill', 'form_url', 'https://forms.gle/abc123',
     'declared_minutes', 5, 'turns_needed', 2, 'deadline', (now() + interval '7 days')::text,
     'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
-  begin
-    perform public.fn_submit_survey(v_s3);
-    raise exception 'R9: Google Form mở ngoài thiếu prefill phải PT004';
-  exception when sqlstate 'PT004' then null;
-  end;
+  -- Google Form không điền trong app được: người điền dán mã như form ngoài Google, không bắt link điền sẵn
+  v_r := public.fn_submit_survey(v_s3);
+  assert v_r ->> 'result' in ('pending_review', 'insufficient_points'), 'R9: Google Form dán mã gửi duyệt được, nhận ' || v_r::text;
 
   -- R11. Người mới chưa điền lượt nào: 10 xu khởi đầu dùng được ngay, đăng được form 10 lượt Ngắn
   perform set_config('request.jwt.claims', json_build_object('sub', v_new)::text, true);

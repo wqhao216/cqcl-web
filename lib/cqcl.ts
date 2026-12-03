@@ -128,9 +128,21 @@ export const PACK_PRICE = 45000;
 export function packTurns(points: number | null | undefined): number {
   return points === 3 ? 10 : points === 2 ? 15 : 30;
 }
-/** Mỗi form tối đa 5 gói. Người điền form đang chạy gói được thưởng thêm 1 xu mỗi lượt. */
+/** Mỗi form tối đa 5 gói. */
 export const MAX_PACKS = 5;
-export const BOOST_BONUS = 1;
+export const BOOST_MULTIPLIER = 1;
+/** Xu thưởng cho người điền lượt trả phí: bằng xu cơ bản (Ngắn +1, Vừa +2, Dài +3). Khớp fn__boost_bonus trong DB.
+ *  Bảng giá nhóm chưa duyệt chính thức: muốn đổi thì sửa BOOST_MULTIPLIER và fn__boost_bonus. */
+export function boostBonus(points: number | null | undefined): number {
+  return Math.max(0, points ?? 1) * BOOST_MULTIPLIER;
+}
+/** Bật phần mua Gói Tăng tốc (Paid GO). Pilot Free GO để trống: nút mua hiện thẻ "Sắp mở".
+ *  Database cũng chặn riêng bằng app_settings.paid_enabled. */
+export const PAID_ENABLED = process.env.NEXT_PUBLIC_PAID_ENABLED === "true";
+/** Robot Google Form chỉ hiện khi đã cấu hình email robot. Pilot không bật robot. */
+export const ROBOT_ENABLED = !!process.env.NEXT_PUBLIC_ROBOT_EMAIL;
+/** Trạng thái form được mua gói: lượt mua đi thẳng vào quỹ form. Khớp fn_create_purchase_request. */
+export const BUYABLE_STATUS = ["pending_review", "open", "paused"];
 
 export type MySurvey = {
   id: string;

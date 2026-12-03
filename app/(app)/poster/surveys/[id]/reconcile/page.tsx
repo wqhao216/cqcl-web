@@ -9,7 +9,7 @@ import { PendingTurns } from "@/components/poster/pending-turns";
 import { ReconcilePanel } from "@/components/poster/reconcile-panel";
 import { RobotConnectInline } from "@/components/poster/robot-connect-inline";
 import { SyncNowButton } from "@/components/poster/sync-now-button";
-import { SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
+import { ROBOT_ENABLED, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import { isGoogleFormUrl } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/server";
 
@@ -67,7 +67,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
             </p>
           </div>
         </section>
-      ) : google ? (
+      ) : google && (ROBOT_ENABLED || s.form_connected) ? (
         <section className="card-soft space-y-4 p-6">
           <div className="flex items-start gap-3">
             <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full ${s.form_connected ? "bg-success-soft text-success" : "bg-muted"}`}>

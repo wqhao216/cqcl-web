@@ -1,13 +1,14 @@
 // Điểm chạm bán hàng: chỉ hiện khi người đăng THẬT SỰ cần (sắp tới hạn mà thiếu lượt, hoặc form dừng vì hết xu).
 import Link from "next/link";
-import { PACK_PRICE, packTurns, vnd, type MySurvey } from "@/lib/cqcl";
+import { MAX_PACKS, PACK_PRICE, PAID_ENABLED, packTurns, vnd, type MySurvey } from "@/lib/cqcl";
 
 export function boostNeed(s: MySurvey): { title: string; note: string; packs: number } | null {
+  if (!PAID_ENABLED) return null;
   if (s.status !== "open" && s.status !== "paused") return null;
   const needed = s.turns_needed ?? 0;
   const missing = Math.max(0, needed - s.accepted);
   if (!missing) return null;
-  const packs = Math.max(1, Math.ceil(missing / packTurns(s.points)));
+  const packs = Math.min(MAX_PACKS, Math.max(1, Math.ceil(missing / packTurns(s.points))));
   if (s.status === "paused" && s.paused_reason === "insufficient_fund") {
     return { title: "Form tạm dừng vì hết xu", note: `Còn thiếu ${missing} lượt. Điền thêm form để có xu, hoặc mua lượt để chạy tiếp ngay.`, packs };
   }

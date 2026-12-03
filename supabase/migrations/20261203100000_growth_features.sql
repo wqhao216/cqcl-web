@@ -86,6 +86,15 @@ returns integer language sql immutable set search_path = '' as $$
   select case coalesce(p_points_per_turn, 1) when 1 then 30 when 2 then 15 else 10 end
 $$;
 
+-- Cài đặt bật/tắt tính năng (không phải bí mật, nhưng chỉ server/SQL đổi được)
+create table public.app_settings (
+  name  text primary key,
+  value text not null
+);
+alter table public.app_settings enable row level security;
+revoke all on public.app_settings from public, anon, authenticated;
+insert into public.app_settings (name, value) values ('paid_enabled', 'false') on conflict (name) do nothing;
+
 create or replace function public.fn_create_purchase_request(p_survey_id uuid, p_packs integer default 1, p_note text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -106,8 +115,14 @@ begin
   if not found or s.poster_id <> v_uid then
     raise exception 'NOT_OWNER: không phải form của bạn' using errcode = 'PT003';
   end if;
-  if s.status in ('closed', 'rejected') then
-    raise exception 'INVALID_STATE: form đã đóng' using errcode = 'PT002';
+  -- Pilot Free GO chưa thu tiền: bật bằng  update public.app_settings set value = 'true' where name = 'paid_enabled';
+  if coalesce((select a.value from public.app_settings a where a.name = 'paid_enabled'), 'false') <> 'true' then
+    raise exception 'INVALID_STATE: Gói Tăng tốc sắp mở' using errcode = 'PT002';
+  end if;
+  -- Chỉ mua cho form đã gửi duyệt, đang chạy hoặc tạm dừng: lượt mua đi thẳng vào quỹ form,
+  -- không nằm trong ví để dùng vào việc khác
+  if s.status not in ('pending_review', 'open', 'paused') then
+    raise exception 'INVALID_STATE: chỉ mua gói cho form đang chờ duyệt, đang chạy hoặc tạm dừng' using errcode = 'PT002';
   end if;
   v_ppt := coalesce(s.points_per_turn, s.expected_points, 1);
 
@@ -197,22 +212,43 @@ create trigger lock_returned_purchase before update of remaining on public.point
   for each row execute function public.tg_lock_returned_purchase();
 
 -- Form trả phí được ưu tiên hiển thị (vẫn giữ đúng mọi điều kiện lọc cũ)
--- Thưởng +1 xu cho người điền form đang chạy Gói Tăng tốc, mỗi lượt được duyệt. Chống trùng theo bonus:<turn>.
+-- Thưởng cho người điền lượt trả phí. Hằng số dễ đổi: hiện thưởng BẰNG xu cơ bản (Ngắn +1, Vừa +2, Dài +3),
+-- tức người điền nhận 2/4/6 xu. Bảng giá của Khánh Linh, nhóm chưa duyệt chính thức: muốn đổi chỉ sửa hàm này.
+create or replace function public.fn__boost_bonus(p_points integer)
+returns integer language sql immutable set search_path = '' as $$
+  select greatest(coalesce(p_points, 1), 0) * 1
+$$;
+
+-- Số lượt còn được thưởng của một form = tổng lượt đã mua (đơn đã thanh toán) − số lượt đã thưởng
+create or replace function public.fn__boost_left(p_survey_id uuid)
+returns integer language sql stable security definer set search_path = '' as $$
+  select greatest(
+    coalesce((select sum(r.turns) from public.purchase_requests r where r.survey_id = p_survey_id and r.status = 'paid'), 0)
+    - (select count(*) from public.point_transactions pt
+       where pt.survey_id = p_survey_id and pt.type = 'earn' and pt.reference_code like 'bonus:%'), 0)::integer
+$$;
+
+-- Cộng thưởng khi lượt được duyệt, chỉ khi form còn lượt mua chưa thưởng. fn_accept_turns đã khóa dòng surveys
+-- nên các lượt cùng form được xử lý lần lượt, không thưởng vượt. Chống trùng theo bonus:<turn>.
 create or replace function public.tg_boost_bonus()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   v_batch uuid;
+  v_bonus integer;
 begin
   if new.status = 'accepted' and old.status is distinct from 'accepted'
-     and exists (select 1 from public.purchase_requests r where r.survey_id = new.survey_id and r.status = 'paid')
+     and public.fn__boost_left(new.survey_id) > 0
      and not exists (select 1 from public.point_transactions pt
                      where pt.reference_code = 'bonus:' || new.id::text and pt.type = 'earn' and pt.user_id = new.filler_id) then
-    insert into public.point_batches (user_id, source, amount_original, remaining, is_locked, expires_at, source_ref)
-    values (new.filler_id, 'earned', 1, 1, false, now() + interval '24 months', 'bonus:' || new.id::text)
-    returning id into v_batch;
-    perform public.ledger_post(new.filler_id, 'earn', 1, 'bonus:' || new.id::text,
-            jsonb_build_array(jsonb_build_object('batch', v_batch, 'points', 1)),
-            new.survey_id, new.id, 'Thưởng lượt Tăng tốc');
+    v_bonus := public.fn__boost_bonus(new.points);
+    if v_bonus > 0 then
+      insert into public.point_batches (user_id, source, amount_original, remaining, is_locked, expires_at, source_ref)
+      values (new.filler_id, 'earned', v_bonus, v_bonus, false, now() + interval '24 months', 'bonus:' || new.id::text)
+      returning id into v_batch;
+      perform public.ledger_post(new.filler_id, 'earn', v_bonus, 'bonus:' || new.id::text,
+              jsonb_build_array(jsonb_build_object('batch', v_batch, 'points', v_bonus)),
+              new.survey_id, new.id, 'Thưởng lượt Tăng tốc');
+    end if;
   end if;
   return new;
 end;
@@ -232,12 +268,15 @@ begin
   end if;
 
   return (
-    select coalesce(jsonb_agg(to_jsonb(x) - 'rank_score' order by x.boosted desc, x.rank_score desc, x.deadline), '[]'::jsonb)
+    -- Xen kẽ 1 form có gói, 1 form Free (tài liệu sản phẩm). Trong mỗi nhóm: người đăng hay điền giúp người khác lên trước.
+    select coalesce(jsonb_agg(to_jsonb(y) - 'rank_score' - 'slot' order by y.slot, y.boosted desc), '[]'::jsonb)
+    from (
+    select x.*, row_number() over (partition by x.boosted order by x.rank_score desc, x.deadline nulls last) as slot
     from (
       select s.id, s.share_slug, s.title, s.objective, s.approved_minutes as minutes,
              s.points_per_turn as points, s.target_criteria, s.deadline,
              s.has_attention_check, s.allowed_reject_reasons,
-             exists (select 1 from public.purchase_requests r where r.survey_id = s.id and r.status = 'paid') as boosted,
+             public.fn__boost_left(s.id) > 0 as boosted,
              s.fill_mode,
              (select count(*) from public.turns t2
                where t2.filler_id = s.poster_id and t2.status = 'accepted'
@@ -258,6 +297,7 @@ begin
         and (jsonb_array_length(coalesce(s.target_criteria -> 'major_groups', '[]'::jsonb)) = 0
              or (s.target_criteria -> 'major_groups') ? coalesce(p.major_group, ''))
     ) x
+    ) y
   );
 end;
 $$;
@@ -508,6 +548,10 @@ begin
         end if;
       end if;
     end if;
+
+    -- Robot hoặc điền trong app đã thấy câu trả lời: đánh dấu khớp mã
+    update public.turns set matched_at = coalesce(matched_at, now())
+     where id = v_t.id and status = 'pending_review';
 
     -- 2. Không có cờ thì thay chủ form duyệt. Form có câu kiểm tra sự tập trung mà robot chưa chấm
     --    (p_graded = false) thì để chủ form tự xem, không tự duyệt.
@@ -816,6 +860,7 @@ revoke all on function public.fn__pack_price() from public, anon, authenticated;
 revoke all on function public.fn__pack_turns(integer) from public, anon, authenticated;
 revoke all on function public.tg_lock_returned_purchase() from public, anon, authenticated;
 revoke all on function public.tg_boost_bonus() from public, anon, authenticated;
+revoke all on function public.fn__boost_left(uuid) from public, anon, authenticated;
 revoke all on function public.fn_list_surveys_for_me() from public, anon, authenticated;
 revoke all on function public.fn_create_purchase_request(uuid, integer, text) from public, anon, authenticated;
 revoke all on function public.fn_admin_list_refunds() from public, anon, authenticated;
@@ -1088,7 +1133,8 @@ begin
 end;
 $$;
 
--- Lượt Chờ duyệt quá 72 giờ mà chủ form chưa xem: tự duyệt (đúng lời hứa với người điền).
+-- Lượt Chờ duyệt quá 72 giờ mà chủ form chưa xem: tự duyệt (đúng lời hứa với người điền),
+-- chỉ với lượt đã khớp mã và không bị gắn cờ.
 -- Server gọi mỗi 5 phút cùng lần robot đồng bộ.
 create or replace function public.fn_auto_accept_due(p_secret text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -1105,6 +1151,9 @@ begin
     from public.turns tt join public.surveys sv on sv.id = tt.survey_id
     where tt.status = 'pending_review' and tt.submitted_at < now() - interval '72 hours'
       and sv.status in ('open', 'paused')
+      -- Chỉ lượt đã khớp mã (người đăng dán mã, robot hoặc điền trong app thấy câu trả lời) và không bị gắn cờ.
+      -- Lượt chỉ bấm "Tôi đã gửi" mà không có câu trả lời thì không bao giờ tự được xu.
+      and tt.matched_at is not null and not tt.flag_speed and not tt.flag_over_daily
     order by tt.submitted_at
     limit 200
   loop
@@ -1186,13 +1235,10 @@ begin
     raise exception 'MISSING_FIELDS: thiếu link form, tiêu đề, thời lượng, số lượt hoặc hạn chót'
       using errcode = 'PT004';
   end if;
-  -- Google Form mở ngoài (robot hoặc làm tay) cần link điền sẵn; điền trên Fillback cần mã form;
-  -- nền tảng khác chỉ cần link (người điền tự dán mã vào câu Mã Fillback)
+  -- Điền trên Fillback cần mã form. Mở form ngoài (Google Form không điền trong app được, MS Forms, Tally…):
+  -- có link điền sẵn thì mã tự điền, không có thì người điền dán mã vào câu "Mã Fillback".
   if s.fill_mode = 'relay' and s.relay_form_id is null then
     raise exception 'MISSING_FIELDS: chưa đọc được Google Form để điền trên Fillback' using errcode = 'PT004';
-  end if;
-  if s.fill_mode = 'link' and s.form_url ~* '^https://(docs\.google\.com/forms/|forms\.gle/)' and s.prefill_url is null then
-    raise exception 'MISSING_FIELDS: thiếu link điền sẵn (hoặc kết nối robot)' using errcode = 'PT004';
   end if;
 
   if s.deadline <= now() then

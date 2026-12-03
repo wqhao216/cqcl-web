@@ -5,7 +5,7 @@ import { Formi } from "@/components/brand/formi";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
-import { BOOST_BONUS, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
+import { boostBonus, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Khám phá form" };
@@ -162,7 +162,7 @@ function SurveyRow({ s, i }: { s: Item; i: number }) {
       </span>
       <span className="flex flex-none flex-col items-end gap-2">
         <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>
-          +{s.points + (s.boosted ? BOOST_BONUS : 0)} xu{s.boosted ? " ⚡" : ""}
+          +{s.points + (s.boosted ? boostBonus(s.points) : 0)} xu{s.boosted ? " ⚡" : ""}
         </span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
           <path d="M7 17L17 7M9 7h8v8" />

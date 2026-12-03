@@ -1,10 +1,10 @@
 // Gói Premium. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
-// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền được thưởng +1 xu mỗi lượt.
+// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền nhận gấp đôi xu (thưởng bằng xu cơ bản).
 import { Suspense } from "react";
 import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
-import { LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { BUYABLE_STATUS, LENGTH_TIERS, PACK_PRICE, boostBonus, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Premium" };
@@ -62,7 +62,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
       ])
     : [[] as MySurvey[], [] as Req[]];
   const forms: BuyForm[] = mine
-    .filter((s) => ["draft", "returned", "pending_review", "open", "paused"].includes(s.status))
+    .filter((s) => BUYABLE_STATUS.includes(s.status))
     .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1 }));
 
   return (
@@ -100,12 +100,15 @@ async function Body({ searchParams }: { searchParams: Search }) {
                 <p className="text-2xl font-extrabold leading-none">{packTurns(t.points)}</p>
                 <p className="t-cap mt-1">lượt form {t.name}</p>
                 <p className="t-cap c2">{t.range}</p>
+                <p className="t-cap mt-1.5 font-semibold">
+                  {vnd(Math.round(PACK_PRICE / packTurns(t.points)))}/lượt · người điền {t.points + boostBonus(t.points)} xu ⚡
+                </p>
               </div>
             ))}
           </div>
           <ul className="flex-1 space-y-2.5">
             <Feature>Người thật, đúng đối tượng, chỉ tính lượt được duyệt</Feature>
-            <Feature>Người điền được thưởng thêm 1 xu mỗi lượt ⚡ nên form được điền nhanh hơn</Feature>
+            <Feature>Người điền nhận gấp đôi xu mỗi lượt ⚡ nên form được điền nhanh hơn</Feature>
             <Feature>Form được ưu tiên hiển thị đầu danh sách</Feature>
             <Feature>Không cần đủ xu vẫn đăng được form · tối đa 5 gói một form</Feature>
             <Feature>Thiếu lượt thì hoàn tiền phần thiếu trong 7 ngày</Feature>

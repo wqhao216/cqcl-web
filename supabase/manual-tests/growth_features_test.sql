@@ -113,6 +113,13 @@ begin
   --     người thường không duyệt được; quản trị duyệt: +30 lượt cần, +30 điểm vào quỹ, ví không giữ điểm mua
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_n := (select turns_needed from public.surveys where id = v_s);
+  -- Cờ mua gói đang tắt (pilot Free GO): không tạo được đơn
+  begin
+    perform public.fn_create_purchase_request(v_s, 1);
+    raise exception 'G7: cờ tắt phải PT002';
+  exception when sqlstate 'PT002' then null;
+  end;
+  update public.app_settings set value = 'true' where name = 'paid_enabled';
   v_p := public.fn_create_purchase_request(v_s, 1);
   assert (v_p ->> 'amount_vnd')::int = 45000 and (v_p ->> 'turns')::int = 30 and v_p ->> 'transfer_code' ~ '^FB[A-Z2-9]{6}$',
     'G7: 1 gói form Ngắn = 30 lượt, 45.000đ, mã FBxxxxxx';
@@ -143,7 +150,7 @@ begin
   assert (v_r ->> 'duplicate')::boolean, 'G7: duyệt lại không cộng thêm';
   assert jsonb_array_length(public.fn_admin_list_purchases()) >= 1, 'G7: quản trị thấy đơn';
 
-  -- G7b. Form đang chạy gói: duyệt lượt thì người điền được thưởng thêm 1 xu (chỉ 1 lần)
+  -- G7b. Form có gói: duyệt lượt thì người điền được thưởng bằng xu cơ bản (form Ngắn +1), tối đa bằng số lượt đã mua
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_r := public.fn_accept_turns(array[v_t2]);
   assert jsonb_array_length(v_r -> 'accepted') = 1, 'G7b: chủ form duyệt được lượt 2';
@@ -151,21 +158,34 @@ begin
                  and reference_code = 'bonus:' || v_t2::text), 'G7b: phải có thưởng +1 xu';
   assert (select count(*) from public.point_transactions where user_id = v_f1 and reference_code like 'bonus:%') = 0,
          'G7b: lượt duyệt trước khi mua gói không được thưởng';
+  assert public.fn__boost_left(v_s) = 29, 'G7b: còn 29 lượt được thưởng';
+  assert public.fn__boost_bonus(1) = 1 and public.fn__boost_bonus(2) = 2 and public.fn__boost_bonus(3) = 3,
+         'G7b: thưởng bằng xu cơ bản 1/2/3';
+  update public.purchase_requests set turns = 1 where id = (v_p ->> 'id')::uuid;
+  assert public.fn__boost_left(v_s) = 0, 'G7b: thưởng đủ số lượt đã mua thì dừng';
+  update public.purchase_requests set turns = 30 where id = (v_p ->> 'id')::uuid;
+  -- Tối đa 5 gói một form: đã có 1 gói, mua thêm 5 là quá
+  begin
+    perform public.fn_create_purchase_request(v_s, 5);
+    raise exception 'G7b: quá 5 gói một form phải PT004';
+  exception when sqlstate 'PT004' then null;
+  end;
 
   -- G8. Điểm theo độ dài: 7 phút = 2 điểm (1 gói = 15 lượt), 12 phút = 3 điểm (1 gói = 10 lượt), 16 phút bị chặn
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   insert into public.surveys (poster_id, status, title, declared_minutes, turns_needed, deadline)
   values (v_poster, 'draft', 'form vừa', 7, 5, now() + interval '7 days') returning id into u;
   assert (select expected_points from public.surveys where id = u) = 2, 'G8: 7 phút phải 2 điểm';
-  assert (public.fn_create_purchase_request(u, 2) ->> 'turns')::int = 30, 'G8: 2 gói form Vừa = 30 lượt';
+  assert public.fn__pack_turns(2) = 15 and public.fn__pack_turns(3) = 10 and public.fn__pack_turns(1) = 30,
+         'G8: 1 gói = 30 lượt Ngắn / 15 Vừa / 10 Dài';
+  -- Form nháp không mua được: xu mua sẽ nằm trong ví, dùng vào việc khác
+  begin
+    perform public.fn_create_purchase_request(u, 1);
+    raise exception 'G8: form nháp phải PT002';
+  exception when sqlstate 'PT002' then null;
+  end;
   update public.surveys set declared_minutes = 12 where id = u;
   assert (select expected_points from public.surveys where id = u) = 3, 'G8: 12 phút phải 3 điểm';
-  assert (public.fn_create_purchase_request(u, 1) ->> 'turns')::int = 10, 'G8: 1 gói form Dài = 10 lượt';
-  begin
-    perform public.fn_create_purchase_request(u, 3);
-    raise exception 'G8: quá 5 gói một form phải PT004';
-  exception when sqlstate 'PT004' then null;
-  end;
   begin
     update public.surveys set declared_minutes = 16 where id = u;
     raise exception 'G8: 16 phút phải bị chặn';

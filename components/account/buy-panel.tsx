@@ -2,12 +2,13 @@
 
 // Mua Gói Tăng tốc cho MỘT form: chọn form → chọn số gói → hiện mã QR và nội dung chuyển khoản → "Tôi đã chuyển khoản".
 // Người mua chỉ thấy LƯỢT, không thấy xu. 1 gói = 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài. Tối đa 5 gói cho một form.
+// Chỉ mua cho form đang chờ duyệt, đang chạy hoặc tạm dừng. NEXT_PUBLIC_PAID_ENABLED khác "true" thì hiện "Sắp mở".
 // Thông tin ngân hàng đặt trong biến môi trường NEXT_PUBLIC_BANK_* (xem docs/design.md mục Premium).
 import Link from "next/link";
 import { useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { createClient } from "@/lib/supabase/client";
-import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, packTurns, rpc, vnd } from "@/lib/cqcl";
+import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
 
 export type BuyForm = { id: string; title: string | null; points: number; status: string };
@@ -78,6 +79,18 @@ export function BuyPanel({
     primary ? "bg-primary text-primary-foreground" : "border border-border bg-card",
   );
 
+  // Pilot Free GO chưa thu tiền: chỉ hiện thẻ "Sắp mở"
+  if (!PAID_ENABLED) {
+    return (
+      <div className="space-y-1.5">
+        <button type="button" disabled className={cn(btn, "cursor-not-allowed")} aria-disabled="true">
+          Sắp mở
+        </button>
+        <p className="t-cap c2 text-center">Gói Tăng tốc mở sau giai đoạn thử nghiệm miễn phí.</p>
+      </div>
+    );
+  }
+
   if (!loggedIn) {
     return (
       <Link href="/login?next=/pricing" className={btn}>
@@ -89,7 +102,6 @@ export function BuyPanel({
   const form = forms.find((f) => f.id === formId);
   const tier = LENGTH_TIERS[Math.max(0, (form?.points ?? 1) - 1)];
   const perPack = packTurns(form?.points);
-  const running = form ? ["pending_review", "open", "paused"].includes(form.status) : false;
 
   async function create() {
     setBusy(true);
@@ -134,8 +146,10 @@ export function BuyPanel({
               forms.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-2 text-center">
                   <Formi state="idle" size={96} />
-                  <p className="t-hl">Bạn chưa có form nào</p>
-                  <p className="t-sub c2">Gói Tăng tốc mua lượt cho một form cụ thể. Vui lòng đăng form trước rồi quay lại mua.</p>
+                  <p className="t-hl">Chưa có form để mua gói</p>
+                  <p className="t-sub c2">
+                    Gói Tăng tốc mua lượt cho một form đang chờ duyệt, đang chạy hoặc tạm dừng. Vui lòng gửi duyệt form trước rồi quay lại mua.
+                  </p>
                   <Link href="/poster/surveys/new" className="press inline-flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground">
                     Đăng form
                   </Link>
@@ -176,10 +190,8 @@ export function BuyPanel({
                       <b className="text-xl font-extrabold">{vnd(packs * PACK_PRICE)}</b>
                     </p>
                     <p className="t-cap c2">
-                      {running
-                        ? "Form đang chạy: cộng thêm số lượt này và được ưu tiên hiển thị."
-                        : "Form chưa gửi duyệt: gói trả cho số lượt bạn đã nhập, không cần đủ xu."}{" "}
-                      Người điền được thưởng thêm 1 xu mỗi lượt nên form của bạn được điền nhanh hơn. Tối đa {MAX_PACKS} gói một form. Lượt nào
+                      Số lượt này được cộng thêm vào form và form được ưu tiên hiển thị.
+                      Người điền nhận gấp đôi xu mỗi lượt nên form của bạn được điền nhanh hơn. Tối đa {MAX_PACKS} gói một form. Lượt nào
                       không có người, Fillback hoàn tiền phần đó.
                     </p>
                   </div>

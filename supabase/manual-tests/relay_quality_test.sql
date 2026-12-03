@@ -9,6 +9,7 @@ declare
   v_f2     uuid := gen_random_uuid();
   v_f3     uuid := gen_random_uuid();
   v_f4     uuid := gen_random_uuid();
+  v_new    uuid := gen_random_uuid();
   v_secret text;
   v_s      uuid;
   v_s2     uuid;
@@ -20,7 +21,7 @@ declare
                       {"entry":"222","title":"Chọn A và B","kind":"many","answers":["A","B"]}]';
   u        uuid;
 begin
-  foreach u in array array[v_poster, v_f1, v_f2, v_f3, v_f4] loop
+  foreach u in array array[v_poster, v_f1, v_f2, v_f3, v_f4, v_new] loop
     insert into auth.users (id, email, aud, role) values (u, 'r-' || u::text || '@fb.local', 'authenticated', 'authenticated');
     update public.profiles set school = 'UEH', year_of_study = 3, major_group = 'CNTT' where id = u;
     perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
@@ -166,6 +167,19 @@ begin
     raise exception 'R9: Google Form mở ngoài thiếu prefill phải PT004';
   exception when sqlstate 'PT004' then null;
   end;
+
+  -- R11. Người mới chưa điền lượt nào: gửi form đầu tiên thì 10 xu khởi đầu mở ngay, đăng được 10 lượt Ngắn
+  perform set_config('request.jwt.claims', json_build_object('sub', v_new)::text, true);
+  assert exists (select 1 from public.point_batches where user_id = v_new and source = 'starter' and is_locked), 'R11: 10 xu ban đầu đang khóa';
+  u := public.fn_save_survey_draft(null, jsonb_build_object(
+    'title', 'form đầu tiên', 'form_url', 'https://forms.office.com/r/NewUser1',
+    'declared_minutes', 4, 'turns_needed', 10, 'deadline', (now() + interval '7 days')::text,
+    'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
+  v_r := public.fn_submit_survey(u);
+  assert v_r ->> 'result' = 'pending_review', 'R11: người mới phải gửi duyệt được, nhận ' || v_r::text;
+  assert (select not is_locked and expires_at > now() + interval '29 days' from public.point_batches
+          where user_id = v_new and source = 'starter'), 'R11: 10 xu phải mở, hạn 30 ngày';
+  assert (select count(*) from public.point_transactions where user_id = v_new and type = 'starter_unlock') = 1, 'R11: chỉ mở 1 lần';
 
   -- R10. Quyền
   assert has_function_privilege('anon', 'public.fn_relay_context(text, uuid, uuid)', 'execute'), 'R10: server gọi được ngữ cảnh';

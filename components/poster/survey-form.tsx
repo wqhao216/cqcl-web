@@ -15,7 +15,7 @@ import { TrapPicker } from "@/components/poster/trap-picker";
 import { isGoogleFormUrl, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { LENGTH_TIERS, PACK_PRICE, REJECT_REASON, packTurns, pointsFor, rpc, vnd, type MySurvey, type Option } from "@/lib/cqcl";
+import { LENGTH_TIERS, PACK_PRICE, REJECT_REASON, lengthTier, packTurns, pointsFor, rpc, vnd, type MySurvey, type Option } from "@/lib/cqcl";
 
 type Question = { id: string; text: string; pass_answer: boolean };
 type SubmitResult =
@@ -60,6 +60,7 @@ export function SurveyForm({
   const [objective, setObjective] = useState(initial?.objective ?? "");
   const [minutes, setMinutes] = useState<number>(initial?.declared_minutes ?? 5);
   const [estimate, setEstimate] = useState<{ minutes: number; questions: number } | null>(null);
+  const [editMinutes, setEditMinutes] = useState(false);
   const [turns, setTurns] = useState<number>(initial?.turns_needed ?? 20);
   const [deadline, setDeadline] = useState(toLocalInput(initial?.deadline ?? null));
   const [selSchools, setSelSchools] = useState<string[]>(initial?.target_criteria?.schools ?? []);
@@ -344,39 +345,52 @@ export function SurveyForm({
         </label>
         <div className="space-y-2">
           <span className="text-[15px] font-bold">Thời lượng ước tính</span>
-          <p className="t-cap c2">Tính cả thời gian đọc câu hỏi. Nhóm Fillback duyệt lại trước khi mở form. Xu tính theo độ dài, không theo thời gian người điền ngồi máy.</p>
-          {estimate && (
-            <p className="t-foot rounded-2xl bg-peri-soft px-4 py-2.5">
-              Fillback đếm được <b>{estimate.questions} câu hỏi</b>, ước tính khoảng <b>{estimate.minutes} phút</b>. Bạn chỉnh lại nếu form có câu khó hơn bình thường.
-            </p>
+          {estimate && !editMinutes ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-peri-soft px-4 py-3">
+              <p className="t-foot">
+                Fillback đếm được <b>{estimate.questions} câu hỏi</b>, ước tính <b>{minutes} phút</b> → Form <b>{lengthTier(minutes).name}</b>, người điền nhận{" "}
+                <b>{points} xu</b>. Nhóm Fillback duyệt lại trước khi mở form, bạn không cần nhập.
+              </p>
+              <button type="button" onClick={() => setEditMinutes(true)} className="t-foot flex-none font-semibold underline underline-offset-4">
+                Chỉnh lại
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="t-cap c2">
+                {estimate
+                  ? `Fillback ước tính ${estimate.minutes} phút từ ${estimate.questions} câu hỏi. Bạn chỉnh nếu form có câu khó hơn bình thường.`
+                  : "Fillback không đọc được form ở nền tảng này nên bạn chọn giúp. Tính cả thời gian đọc câu hỏi; nhóm Fillback duyệt lại trước khi mở form."}
+              </p>
+            <div className="grid grid-cols-3 gap-2">
+              {LENGTH_TIERS.map((t) => {
+                const active = pointsFor(minutes) === t.points;
+                return (
+                  <button
+                    key={t.name}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMinutes(t.points === 1 ? 5 : t.points === 2 ? 8 : 12)}
+                    className={cn("press rounded-2xl border p-3 text-left", active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
+                  >
+                    <span className="block text-[15px] font-bold">{t.name}</span>
+                    <span className={cn("t-cap block", active ? "text-primary-foreground/80" : "c2")}>{t.range}</span>
+                    <span className="t-cap block font-bold">{t.points} xu / lượt</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center gap-3 pt-1">
+              <button type="button" aria-label="Bớt 1 phút" disabled={minutes <= 3} onClick={() => setMinutes(minutes - 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
+                −
+              </button>
+              <span className="min-w-[72px] text-center text-lg font-extrabold">{minutes} phút</span>
+              <button type="button" aria-label="Thêm 1 phút" disabled={minutes >= 15} onClick={() => setMinutes(minutes + 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
+                +
+              </button>
+            </div>
+            </>
           )}
-          <div className="grid grid-cols-3 gap-2">
-            {LENGTH_TIERS.map((t) => {
-              const active = pointsFor(minutes) === t.points;
-              return (
-                <button
-                  key={t.name}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setMinutes(t.points === 1 ? 5 : t.points === 2 ? 8 : 12)}
-                  className={cn("press rounded-2xl border p-3 text-left", active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
-                >
-                  <span className="block text-[15px] font-bold">{t.name}</span>
-                  <span className={cn("t-cap block", active ? "text-primary-foreground/80" : "c2")}>{t.range}</span>
-                  <span className="t-cap block font-bold">{t.points} xu / lượt</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-3 pt-1">
-            <button type="button" aria-label="Bớt 1 phút" disabled={minutes <= 3} onClick={() => setMinutes(minutes - 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
-              −
-            </button>
-            <span className="min-w-[72px] text-center text-lg font-extrabold">{minutes} phút</span>
-            <button type="button" aria-label="Thêm 1 phút" disabled={minutes >= 15} onClick={() => setMinutes(minutes + 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
-              +
-            </button>
-          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">

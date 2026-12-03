@@ -109,7 +109,7 @@ async function Body() {
               <p className="t-cap c2">Xu dùng được</p>
               <p className="text-[40px] font-extrabold leading-none tracking-[-0.03em]">{wallet?.available ?? 0}</p>
             </div>
-            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">+{wallet.locked} xu khởi đầu đang chờ mở khóa</p>}
+            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">+{wallet.locked} xu khởi đầu, mở khi bạn đăng form đầu tiên</p>}
           </div>
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm" className="flex-1">

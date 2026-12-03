@@ -7,7 +7,7 @@ import { Formi } from "@/components/brand/formi";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { REJECT_REASON, pointsFor, rpc, type MySurvey, type Option } from "@/lib/cqcl";
+import { LENGTH_TIERS, PACK_PRICE, REJECT_REASON, packTurns, pointsFor, rpc, vnd, type MySurvey, type Option } from "@/lib/cqcl";
 
 type Question = { id: string; text: string; pass_answer: boolean };
 type SubmitResult =
@@ -44,6 +44,7 @@ export function SurveyForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [objective, setObjective] = useState(initial?.objective ?? "");
   const [minutes, setMinutes] = useState<number>(initial?.declared_minutes ?? 5);
+  const [estimate, setEstimate] = useState<{ minutes: number; questions: number } | null>(null);
   const [turns, setTurns] = useState<number>(initial?.turns_needed ?? 20);
   const [deadline, setDeadline] = useState(toLocalInput(initial?.deadline ?? null));
   const [selSchools, setSelSchools] = useState<string[]>(initial?.target_criteria?.schools ?? []);
@@ -149,6 +150,10 @@ export function SurveyForm({
     setPrefillUrl(r.prefillUrl);
     if (!title.trim() && r.title) setTitle(r.title.slice(0, 120));
     if (!objective.trim() && r.objective) setObjective(r.objective.slice(0, 300));
+    if (r.estimatedMinutes) {
+      setEstimate({ minutes: r.estimatedMinutes, questions: r.questionCount ?? 0 });
+      setMinutes(r.estimatedMinutes);
+    }
   }
 
   if (submitted) {
@@ -217,19 +222,39 @@ export function SurveyForm({
           <textarea className={cn(input, "h-auto py-3")} rows={2} value={objective} onChange={(e) => setObjective(e.target.value)} maxLength={300} placeholder="Khảo sát phục vụ khóa luận ngành Tài chính…" />
         </label>
         <div className="space-y-2">
-          <span className="text-[15px] font-bold">Thời lượng</span>
-          <div className="flex flex-wrap gap-2">
-            {[3, 4, 5, 6, 7, 8].map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={minutes === m}
-                onClick={() => setMinutes(m)}
-                className={cn("press h-10 min-w-[64px] rounded-full border px-4 text-sm font-semibold", minutes === m ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
-              >
-                {m} phút
-              </button>
-            ))}
+          <span className="text-[15px] font-bold">Thời lượng ước tính</span>
+          <p className="t-cap c2">Tính cả thời gian đọc câu hỏi. Nhóm Fillback duyệt lại trước khi mở form. Điểm tính theo độ dài, không theo thời gian người điền ngồi máy.</p>
+          {estimate && (
+            <p className="t-foot rounded-2xl bg-peri-soft px-4 py-2.5">
+              Robot đếm được <b>{estimate.questions} câu hỏi</b>, ước tính khoảng <b>{estimate.minutes} phút</b>. Bạn chỉnh lại nếu form có câu khó hơn bình thường.
+            </p>
+          )}
+          <div className="grid grid-cols-3 gap-2">
+            {LENGTH_TIERS.map((t) => {
+              const active = pointsFor(minutes) === t.points;
+              return (
+                <button
+                  key={t.name}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setMinutes(t.points === 1 ? 5 : t.points === 2 ? 8 : 12)}
+                  className={cn("press rounded-2xl border p-3 text-left", active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
+                >
+                  <span className="block text-[15px] font-bold">{t.name}</span>
+                  <span className={cn("t-cap block", active ? "text-primary-foreground/80" : "c2")}>{t.range}</span>
+                  <span className="t-cap block font-bold">{t.points} điểm / lượt</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-3 pt-1">
+            <button type="button" aria-label="Bớt 1 phút" disabled={minutes <= 3} onClick={() => setMinutes(minutes - 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
+              −
+            </button>
+            <span className="min-w-[72px] text-center text-lg font-extrabold">{minutes} phút</span>
+            <button type="button" aria-label="Thêm 1 phút" disabled={minutes >= 15} onClick={() => setMinutes(minutes + 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
+              +
+            </button>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -349,21 +374,35 @@ export function SurveyForm({
           {message.text}
         </p>
       )}
-      {shortage && (
-        <div className="card-soft space-y-3 p-5">
-          <p className="t-sub">
-            Cần {shortage.needed} điểm, bạn đang có {shortage.available} điểm, thiếu <b>{shortage.shortfall}</b> điểm.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/surveys" className="press inline-flex h-11 items-center rounded-full border border-border bg-card px-5 text-sm font-semibold">
-              Điền form khác để kiếm điểm
-            </Link>
-            <Link href="/pricing" className="press inline-flex h-11 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
-              Mua Gói Tăng tốc 100 điểm
-            </Link>
+      {shortage && (() => {
+        const missingTurns = Math.ceil(shortage.shortfall / Math.max(1, points));
+        const packs = Math.ceil(missingTurns / packTurns(points));
+        return (
+          <div className="card-soft space-y-4 p-5">
+            <div className="space-y-1">
+              <p className="t-hl">Bạn còn thiếu {shortage.shortfall} điểm (khoảng {missingTurns} lượt)</p>
+              <p className="t-sub c2">
+                Cần {shortage.needed} điểm cho {turns} lượt, bạn đang có {shortage.available}. Chọn một trong hai cách:
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Link href="/surveys" className="press rounded-2xl border border-border bg-card p-4">
+                <span className="block text-[15px] font-bold">Điền thêm form</span>
+                <span className="t-foot c2 block">Khoảng {shortage.shortfall} form Ngắn, mỗi form 3–5 phút. Miễn phí.</span>
+              </Link>
+              <Link
+                href={surveyId ? `/pricing?survey=${surveyId}&packs=${packs}` : "/pricing"}
+                className="press rounded-2xl bg-butter-soft p-4 ring-2 ring-foreground"
+              >
+                <span className="block text-[15px] font-bold">Gói Tăng tốc · {vnd(packs * PACK_PRICE)}</span>
+                <span className="t-foot c2 block">
+                  {packs} gói = {packs * packTurns(points)} lượt, có người điền ngay hôm nay.
+                </span>
+              </Link>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <div className="glass fixed inset-x-0 bottom-[86px] z-30 flex gap-2 px-4 py-3 lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <button type="button" disabled={busy} onClick={onSaveDraft} className="press h-12 flex-1 rounded-full border border-border bg-card text-[15px] font-semibold disabled:opacity-50 lg:flex-none lg:px-7">

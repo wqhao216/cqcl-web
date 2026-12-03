@@ -116,7 +116,7 @@ async function Body() {
               <Link href="/wallet">Xem ví</Link>
             </Button>
             <Button asChild size="sm" className="flex-1">
-              <Link href="/pricing">Mua điểm</Link>
+              <Link href="/pricing">Mua lượt</Link>
             </Button>
           </div>
         </section>
@@ -124,7 +124,7 @@ async function Body() {
 
       <div className="space-y-4">
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
-          <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Premium" note="Gói Tăng tốc 100 điểm, tuyển thêm người điền" badge="Mới" />
+          <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Premium" note="Gói Tăng tốc: mua thêm lượt cho form khi cần gấp" badge="Mới" />
           <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví điểm" note="Lịch sử điểm cộng, điểm giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />

@@ -105,9 +105,27 @@ export function formatDate(iso: string | null | undefined): string {
 
 export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
+// Điểm mỗi lượt theo độ dài ước tính (được duyệt): Ngắn 3–5 phút = 1, Vừa 6–10 phút = 2, Dài 11–15 phút = 3.
 export function pointsFor(minutes: number | null | undefined): number {
   if (!minutes) return 0;
-  return minutes <= 5 ? 1 : 2;
+  return minutes <= 5 ? 1 : minutes <= 10 ? 2 : 3;
+}
+
+export const LENGTH_TIERS = [
+  { name: "Ngắn", range: "3–5 phút", points: 1 },
+  { name: "Vừa", range: "6–10 phút", points: 2 },
+  { name: "Dài", range: "11–15 phút", points: 3 },
+] as const;
+
+export function lengthTier(minutes: number | null | undefined) {
+  return LENGTH_TIERS[Math.max(0, pointsFor(minutes) - 1)];
+}
+
+// Gói Tăng tốc: 45.000đ = 20 lượt Ngắn · 10 lượt Vừa · 7 lượt Dài (khớp fn__pack_turns trong DB)
+export const PACK_PRICE = 45000;
+export function packTurns(points: number | null | undefined): number {
+  const p = points ?? 1;
+  return p <= 1 ? 20 : p === 2 ? 10 : 7;
 }
 
 export type MySurvey = {

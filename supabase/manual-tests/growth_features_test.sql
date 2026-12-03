@@ -31,6 +31,8 @@ begin
   select value into v_secret from public.app_secrets where name = 'plugin';
 
   perform public.credit_purchase(v_poster, 'GROWTH TEST');
+  -- Lô mua cũ hết hạn sớm hơn để thứ tự hoàn điểm ổn định
+  update public.point_batches set expires_at = now() + interval '11 months' where source_ref = 'payment:GROWTH TEST';
   insert into public.surveys (poster_id, status, title, form_url, prefill_url, declared_minutes,
                               turns_needed, deadline, ack_72h_rule)
   values (v_poster, 'pending_review', 'test growth',
@@ -107,11 +109,14 @@ begin
   perform public.fn_plugin_mark_synced(v_secret, v_s, null);
   assert (select form_synced_at is not null from public.surveys where id = v_s), 'G6: phải ghi form_synced_at';
 
-  -- G7. Mua Gói Tăng tốc: tạo đơn, bấm lại ra đúng đơn cũ, người thường không duyệt được, quản trị duyệt cộng 100 điểm
-  perform set_config('request.jwt.claims', json_build_object('sub', v_f1)::text, true);
-  v_p := public.fn_create_purchase_request('boost100');
-  assert (v_p ->> 'amount_vnd')::int = 45000 and v_p ->> 'transfer_code' ~ '^FB[A-Z2-9]{6}$', 'G7: giá 45.000đ, mã FBxxxxxx';
-  v_p2 := public.fn_create_purchase_request('boost100');
+  -- G7. Gói Tăng tốc mua LƯỢT cho form: form Ngắn 1 gói = 20 lượt, 45.000đ; bấm lại ra đơn cũ;
+  --     người thường không duyệt được; quản trị duyệt: +20 lượt cần, +20 điểm vào quỹ, ví không giữ điểm mua
+  perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
+  v_n := (select turns_needed from public.surveys where id = v_s);
+  v_p := public.fn_create_purchase_request(v_s, 1);
+  assert (v_p ->> 'amount_vnd')::int = 45000 and (v_p ->> 'turns')::int = 20 and v_p ->> 'transfer_code' ~ '^FB[A-Z2-9]{6}$',
+    'G7: 1 gói form Ngắn = 20 lượt, 45.000đ, mã FBxxxxxx';
+  v_p2 := public.fn_create_purchase_request(v_s, 1);
   assert v_p2 ->> 'id' = v_p ->> 'id', 'G7: bấm lại phải trả đơn cũ';
   perform public.fn_mark_purchase_submitted((v_p ->> 'id')::uuid);
   assert jsonb_array_length(public.fn_my_purchase_requests()) = 1, 'G7: người mua thấy 1 đơn';
@@ -120,30 +125,52 @@ begin
     raise exception 'G7: người thường phải bị PT015';
   exception when sqlstate 'PT015' then null;
   end;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_f2)::text, true);
+  begin
+    perform public.fn_create_purchase_request(v_s, 1);
+    raise exception 'G7: form người khác phải PT003';
+  exception when sqlstate 'PT003' then null;
+  end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
   v_r := public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
-  assert v_r ->> 'status' = 'paid', 'G7: phải paid';
-  assert exists (select 1 from public.point_batches where user_id = v_f1 and source = 'purchased' and amount_original = 100),
-    'G7: phải cộng lô 100 điểm mua';
+  assert v_r ->> 'status' = 'paid' and (v_r ->> 'points')::int = 20, 'G7: phải paid, cấp 20 điểm';
+  assert (select turns_needed from public.surveys where id = v_s) = v_n + 20, 'G7: phải cộng 20 lượt cần';
+  assert exists (select 1 from public.point_batches where user_id = v_poster and source = 'purchased'
+                 and amount_original = 20 and remaining = 0), 'G7: lô 20 điểm mua phải vào quỹ hết, ví không giữ';
+  assert (select coalesce(sum(f.points_allocated), 0) from public.fund_allocations f where f.survey_id = v_s
+           and f.hold_reference = 'purchase:' || (v_p ->> 'transfer_code')) = 20, 'G7: phải giữ đúng 20 điểm vào quỹ form';
   v_r := public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
   assert (v_r ->> 'duplicate')::boolean, 'G7: duyệt lại không cộng thêm';
   assert jsonb_array_length(public.fn_admin_list_purchases()) >= 1, 'G7: quản trị thấy đơn';
 
-  -- G8. Tuyển bổ sung: dưới 5 lượt bị chặn, 20 lượt giá 40.000đ
+  -- G8. Điểm theo độ dài: 7 phút = 2 điểm (1 gói = 10 lượt), 12 phút = 3 điểm (1 gói = 7 lượt), 16 phút bị chặn
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
+  insert into public.surveys (poster_id, status, title, declared_minutes, turns_needed, deadline)
+  values (v_poster, 'draft', 'form vừa', 7, 5, now() + interval '7 days') returning id into u;
+  assert (select expected_points from public.surveys where id = u) = 2, 'G8: 7 phút phải 2 điểm';
+  assert (public.fn_create_purchase_request(u, 2) ->> 'turns')::int = 20, 'G8: 2 gói form Vừa = 20 lượt';
+  update public.surveys set declared_minutes = 12 where id = u;
+  assert (select expected_points from public.surveys where id = u) = 3, 'G8: 12 phút phải 3 điểm';
+  assert (public.fn_create_purchase_request(u, 1) ->> 'turns')::int = 7, 'G8: 1 gói form Dài = 7 lượt';
   begin
-    perform public.fn_create_purchase_request('recruit', 3, v_s);
-    raise exception 'G8: dưới 5 lượt phải PT004';
-  exception when sqlstate 'PT004' then null;
+    update public.surveys set declared_minutes = 16 where id = u;
+    raise exception 'G8: 16 phút phải bị chặn';
+  exception when check_violation then null;
   end;
-  v_p := public.fn_create_purchase_request('recruit', 20, v_s, 'cần gấp');
-  assert (v_p ->> 'amount_vnd')::int = 40000, 'G8: 20 lượt phải 40.000đ';
-  perform set_config('request.jwt.claims', json_build_object('sub', v_f2)::text, true);
-  begin
-    perform public.fn_create_purchase_request('recruit', 20, v_s);
-    raise exception 'G8: form người khác phải PT003';
-  exception when sqlstate 'PT003' then null;
-  end;
+
+  -- G8b. Form đóng: điểm mua còn dư quay về ví bị khóa chờ hoàn tiền, quản trị đánh dấu đã hoàn
+  perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
+  perform public.fn_close_survey(v_s, 'owner_closed');
+  assert exists (select 1 from public.point_batches where user_id = v_poster and source = 'purchased'
+                 and is_locked and remaining > 0), 'G8b: điểm mua dư phải bị khóa';
+  perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
+  v_r := public.fn_admin_list_refunds();
+  assert exists (select 1 from jsonb_array_elements(v_r) x(e) where (e ->> 'refund_vnd')::int > 0
+                 and e ->> 'transfer_code' = v_p ->> 'transfer_code'), 'G8b: phải có khoản cần hoàn tiền của đơn vừa mua';
+  for v_n in 0 .. jsonb_array_length(v_r) - 1 loop
+    perform public.fn_admin_mark_refunded((v_r -> v_n ->> 'batch_id')::uuid);
+  end loop;
+  assert jsonb_array_length(public.fn_admin_list_refunds()) = 0, 'G8b: hoàn xong thì danh sách trống';
 
   -- G9. Góp ý: chấm sao lượt của mình (gửi 2 lần vẫn 1 dòng), lượt người khác bị chặn, rỗng bị chặn
   perform set_config('request.jwt.claims', json_build_object('sub', v_f1)::text, true);

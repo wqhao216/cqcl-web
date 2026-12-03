@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   surveyId: string;
-  points: 1 | 2;
+  points: number;
   minutes: number;
   screeningQuestions: { id: string; text: string }[];
   isLoggedIn: boolean;

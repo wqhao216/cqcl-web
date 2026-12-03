@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProgressRing } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
+import { BoostNudge } from "@/components/poster/boost-nudge";
 import { ReconcilePanel } from "@/components/poster/reconcile-panel";
 import { RobotConnectInline } from "@/components/poster/robot-connect-inline";
 import { SyncNowButton } from "@/components/poster/sync-now-button";
@@ -48,6 +49,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </section>
 
+      <BoostNudge s={s} />
       <section className="card-soft space-y-4 p-6">
         <div className="flex items-start gap-3">
           <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full ${s.form_connected ? "bg-success-soft text-success" : "bg-muted"}`}>

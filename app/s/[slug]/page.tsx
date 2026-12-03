@@ -18,7 +18,7 @@ type PublicSurvey = {
   title: string;
   objective: string | null;
   minutes: number;
-  points: 1 | 2;
+  points: number;
   target_criteria: Criteria;
   deadline: string | null;
   has_attention_check: boolean;

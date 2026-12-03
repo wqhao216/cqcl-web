@@ -242,7 +242,7 @@ File: components/participant/start-turn-panel.tsx
 ```
 type StartTurnPanelProps = {
   surveyId: string;
-  points: 1 | 2;
+  points: 1 | 2 | 3; // Ngắn 3–5 phút = 1, Vừa 6–10 = 2, Dài 11–15 = 3 (migration growth_features)
   minutes: number;
   screeningQuestions: { id: string; text: string }[];
   isLoggedIn: boolean;

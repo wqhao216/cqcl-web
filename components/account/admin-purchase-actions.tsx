@@ -35,3 +35,31 @@ export function AdminPurchaseActions({ id }: { id: string }) {
     </span>
   );
 }
+
+// Đánh dấu đã chuyển trả tiền cho phần lượt trả trước chưa dùng.
+export function AdminRefundButton({ batchId }: { batchId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function run() {
+    if (!window.confirm("Xác nhận đã chuyển trả tiền cho người mua?")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc(createClient(), "fn_admin_mark_refunded", { p_batch_id: batchId });
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span className="flex items-center gap-2">
+      <button type="button" disabled={busy} onClick={run} className="press h-9 rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">
+        Đã hoàn tiền
+      </button>
+      {error && <span className="text-sm text-destructive">{error}</span>}
+    </span>
+  );
+}

@@ -1,36 +1,41 @@
-// Gói Premium. Giá khớp bản MVP: Gói Tăng tốc 100 điểm 45.000đ, Tuyển bổ sung 2.000đ/lượt (form tới 5 phút).
+// Gói Premium. Fillback không bán điểm: điểm chỉ kiếm được bằng cách điền form.
+// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 20 lượt Ngắn · 10 Vừa · 7 Dài.
 import { Suspense } from "react";
-import { BuyPanel } from "@/components/account/buy-panel";
+import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
-import { rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Premium" };
 
-type Req = { id: string; kind: string; turns: number | null; amount_vnd: number; transfer_code: string; status: string; created_at: string };
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "fillback.team@gmail.com";
+
+type Req = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; survey_title: string | null };
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending: { label: "Chờ chuyển khoản", cls: "bg-muted" },
   submitted: { label: "Đang kiểm tra", cls: "bg-peri-soft" },
-  paid: { label: "Đã nhận tiền", cls: "bg-success-soft" },
+  paid: { label: "Đã mở lượt", cls: "bg-success-soft" },
   cancelled: { label: "Đã hủy", cls: "bg-destructive/10 text-destructive" },
 };
 
-export default function PricingPage() {
+type Search = Promise<{ survey?: string; packs?: string }>;
+
+export default function PricingPage({ searchParams }: { searchParams: Search }) {
   return (
     <div className="space-y-8">
       <section className="bg-glow shadow-soft relative overflow-hidden rounded-3xl p-6 sm:p-8">
         <Sparkle size={22} className="absolute right-8 top-7" />
         <Sparkle size={12} color="#6F8FE8" className="absolute right-16 top-16" />
         <p className="t-cap c2">Gói Fillback</p>
-        <h1 className="t-lt mt-1 max-w-[560px]">Đủ người điền đúng hạn, không phải năn nỉ trong nhóm lớp.</h1>
-        <p className="t-sub mt-2 max-w-[560px] text-foreground/80">
-          Dùng Fillback miễn phí bằng cách điền form của người khác. Cần nhanh hơn thì mua thêm điểm hoặc để Fillback tuyển giúp.
+        <h1 className="t-lt mt-1 max-w-[600px]">Đủ phiếu trước hạn nộp, không phải năn nỉ trong nhóm lớp.</h1>
+        <p className="t-sub mt-2 max-w-[600px] text-foreground/80">
+          Điền form của người khác để đăng form của bạn miễn phí. Gấp hơn thì mua thêm lượt: người thật, đúng đối tượng, chỉ tính lượt được duyệt.
         </p>
       </section>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
-        <Body />
+        <Body searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -45,7 +50,8 @@ function Feature({ children }: { children: React.ReactNode }) {
   );
 }
 
-async function Body() {
+async function Body({ searchParams }: { searchParams: Search }) {
+  const sp = await searchParams;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const loggedIn = !!auth.user;
@@ -55,7 +61,9 @@ async function Body() {
         rpc<Req[]>(supabase, "fn_my_purchase_requests").catch(() => [] as Req[]),
       ])
     : [[] as MySurvey[], [] as Req[]];
-  const surveys = mine.filter((s) => ["open", "paused", "pending_review", "draft"].includes(s.status)).map((s) => ({ id: s.id, title: s.title }));
+  const forms: BuyForm[] = mine
+    .filter((s) => ["draft", "returned", "pending_review", "open", "paused"].includes(s.status))
+    .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1 }));
 
   return (
     <>
@@ -67,8 +75,8 @@ async function Body() {
             <p className="t-foot c2 mt-1">Điền form để kiếm điểm, dùng điểm để đăng form</p>
           </div>
           <ul className="flex-1 space-y-2.5">
-            <Feature>10 điểm khởi đầu khi hoàn tất hồ sơ</Feature>
-            <Feature>Mỗi form bạn điền được 1–2 điểm</Feature>
+            <Feature>10 điểm khởi đầu, mở khóa sau lượt điền đầu tiên</Feature>
+            <Feature>Form càng dài càng nhiều điểm: Ngắn 1, Vừa 2, Dài 3</Feature>
             <Feature>Chỉ thấy form đúng đối tượng của bạn</Feature>
             <Feature>Robot tự đối soát, không cần dò mã bằng tay</Feature>
           </ul>
@@ -78,39 +86,57 @@ async function Body() {
         </article>
 
         <article className="shadow-soft relative flex flex-col gap-5 rounded-3xl bg-butter-soft p-6 ring-2 ring-foreground">
-          <span className="t-cap absolute -top-3 left-6 rounded-full bg-foreground px-3 py-1 text-white">Phổ biến nhất</span>
+          <span className="t-cap absolute -top-3 left-6 rounded-full bg-foreground px-3 py-1 text-white">Khi cần gấp</span>
           <div>
             <p className="t-hl">Gói Tăng tốc</p>
             <p className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em]">{vnd(45000)}</span>
+              <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em]">{vnd(PACK_PRICE)}</span>
+              <span className="t-sub c2">/ gói</span>
             </p>
-            <p className="t-foot c2 mt-1">100 điểm · 450đ mỗi điểm · dùng trong 12 tháng</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {LENGTH_TIERS.map((t) => (
+              <div key={t.name} className="rounded-2xl bg-white/80 p-3 text-center">
+                <p className="text-2xl font-extrabold leading-none">{packTurns(t.points)}</p>
+                <p className="t-cap mt-1">lượt form {t.name}</p>
+                <p className="t-cap c2">{t.range}</p>
+              </div>
+            ))}
           </div>
           <ul className="flex-1 space-y-2.5">
-            <Feature>Đủ cho khoảng 100 lượt điền form dưới 5 phút</Feature>
-            <Feature>Đăng form ngay, không phải điền đủ điểm trước</Feature>
-            <Feature>Điểm thừa khi form đóng được trả lại ví</Feature>
-            <Feature>Cộng vào ví trong 12 giờ sau khi nhận tiền</Feature>
+            <Feature>Người thật, đúng đối tượng, chỉ tính lượt được duyệt</Feature>
+            <Feature>Form được ưu tiên hiển thị đầu danh sách</Feature>
+            <Feature>Không cần đủ điểm vẫn đăng được form</Feature>
+            <Feature>Thiếu lượt thì hoàn tiền phần thiếu trong 7 ngày</Feature>
           </ul>
-          <BuyPanel kind="boost100" loggedIn={loggedIn} label="Mua Gói Tăng tốc" primary />
+          <BuyPanel
+            loggedIn={loggedIn}
+            forms={forms}
+            primary
+            defaultFormId={sp.survey}
+            defaultPacks={Number(sp.packs) || 1}
+            defaultOpen={!!sp.survey && loggedIn}
+          />
         </article>
 
         <article className="card-soft flex flex-col gap-5 p-6">
           <div>
-            <p className="t-hl">Tuyển bổ sung</p>
-            <p className="mt-2 flex items-baseline gap-1.5">
-              <span className="text-[34px] font-extrabold leading-none tracking-[-0.03em]">{vnd(2000)}</span>
-              <span className="t-sub c2">/ lượt</span>
-            </p>
-            <p className="t-foot c2 mt-1">Form tới 5 phút · form dài hơn báo giá riêng</p>
+            <p className="t-hl">Nhóm, CLB, giảng viên</p>
+            <p className="mt-2 text-[34px] font-extrabold leading-none tracking-[-0.03em]">Báo giá</p>
+            <p className="t-foot c2 mt-1">Từ 10 gói mỗi tháng hoặc nhiều form cùng lúc</p>
           </div>
           <ul className="flex-1 space-y-2.5">
-            <Feature>Fillback tìm thêm người đúng tiêu chí của bạn</Feature>
-            <Feature>Chỉ tính tiền lượt được duyệt</Feature>
-            <Feature>Không đủ lượt thì hoàn tiền phần thiếu</Feature>
-            <Feature>Hợp với khóa luận cần 100–300 phiếu gấp</Feature>
+            <Feature>Gộp nhiều form của cả lớp, cả nhóm nghiên cứu</Feature>
+            <Feature>Tìm người cho đối tượng khó (ngành hẹp, năm cuối)</Feature>
+            <Feature>Báo cáo tiến độ và chất lượng mẫu cho phụ lục</Feature>
+            <Feature>Một đầu mối hỗ trợ trong suốt đợt khảo sát</Feature>
           </ul>
-          <BuyPanel kind="recruit" loggedIn={loggedIn} label="Đặt tuyển bổ sung" surveys={surveys} />
+          <a
+            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Báo giá Fillback cho nhóm")}`}
+            className="press inline-flex h-12 items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold"
+          >
+            Liên hệ báo giá
+          </a>
         </article>
       </div>
 
@@ -124,10 +150,10 @@ async function Body() {
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <span>
                     <span className="block text-[15px] font-semibold">
-                      {r.kind === "boost100" ? "Gói Tăng tốc 100 điểm" : `Tuyển bổ sung ${r.turns} lượt`}
+                      {r.packs} gói Tăng tốc · {r.turns} lượt
                     </span>
                     <span className="t-foot c2">
-                      {vnd(r.amount_vnd)} · nội dung <span className="font-mono">{r.transfer_code}</span>
+                      {r.survey_title ?? "Form"} · {vnd(r.amount_vnd)} · nội dung <span className="font-mono">{r.transfer_code}</span>
                     </span>
                   </span>
                   <span className={`t-cap rounded-full px-2.5 py-1 ${st.cls}`}>{st.label}</span>
@@ -142,10 +168,10 @@ async function Body() {
         <h2 className="t-t2">Câu hỏi thường gặp</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {[
-            ["Điểm mua có hết hạn không?", "Điểm của Gói Tăng tốc dùng trong 12 tháng. Fillback luôn dùng điểm sắp hết hạn trước."],
-            ["Bao lâu thì điểm vào ví?", "Trong vòng 12 giờ sau khi nhóm nhận được tiền. Bạn xem trạng thái ở mục Đơn của bạn."],
-            ["Nếu tuyển không đủ người thì sao?", "Bạn chỉ trả cho lượt được duyệt. Phần chưa tuyển được, Fillback hoàn tiền trong 7 ngày."],
-            ["Có hóa đơn không?", "Trong đợt thử nghiệm, nhóm gửi biên nhận qua email khi bạn cần."],
+            ["Vì sao Fillback không bán điểm?", "Điểm là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau."],
+            ["Form Ngắn, Vừa, Dài là sao?", "Dựa trên thời lượng ước tính của form, nhóm Fillback duyệt lại trước khi mở: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Form dài cần nhiều công hơn nên một gói được ít lượt hơn."],
+            ["Mua xong bao lâu có người điền?", "Trong vòng 12 giờ sau khi nhóm nhận tiền, form được mở thêm lượt và đưa lên đầu danh sách. Bạn theo dõi tiến độ ở Form của tôi."],
+            ["Nếu không đủ lượt thì sao?", "Bạn chỉ trả cho lượt được duyệt. Khi form đóng mà còn lượt chưa có người, Fillback hoàn tiền phần đó trong 7 ngày."],
           ].map(([q, a]) => (
             <details key={q} className="card-soft group p-5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold">

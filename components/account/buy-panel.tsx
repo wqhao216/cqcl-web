@@ -1,15 +1,17 @@
 "use client";
 
-// Mua gói bằng chuyển khoản: tạo đơn → hiện mã QR và nội dung chuyển khoản → "Tôi đã chuyển khoản".
+// Mua Gói Tăng tốc cho MỘT form: chọn form → chọn số gói → hiện mã QR và nội dung chuyển khoản → "Tôi đã chuyển khoản".
+// Người mua chỉ thấy LƯỢT, không thấy điểm. 1 gói = 45.000đ = 20 lượt Ngắn · 10 lượt Vừa · 7 lượt Dài.
 // Thông tin ngân hàng đặt trong biến môi trường NEXT_PUBLIC_BANK_* (xem docs/design.md mục Premium).
 import Link from "next/link";
 import { useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { createClient } from "@/lib/supabase/client";
-import { rpc, vnd } from "@/lib/cqcl";
+import { LENGTH_TIERS, PACK_PRICE, packTurns, rpc, vnd } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
 
-type Request = { id: string; kind: string; turns: number | null; amount_vnd: number; transfer_code: string; status: string };
+export type BuyForm = { id: string; title: string | null; points: number; status: string };
+type Request = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; survey_title: string | null };
 
 const BANK = {
   id: process.env.NEXT_PUBLIC_BANK_ID ?? "",
@@ -48,21 +50,25 @@ function CopyText({ value, label }: { value: string; label: string }) {
 }
 
 export function BuyPanel({
-  kind,
   loggedIn,
-  label,
+  forms,
+  label = "Mua Gói Tăng tốc",
   primary,
-  surveys,
+  defaultFormId,
+  defaultPacks = 1,
+  defaultOpen = false,
 }: {
-  kind: "boost100" | "recruit";
   loggedIn: boolean;
-  label: string;
+  forms: BuyForm[];
+  label?: string;
   primary?: boolean;
-  surveys?: { id: string; title: string | null }[];
+  defaultFormId?: string;
+  defaultPacks?: number;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [turns, setTurns] = useState(20);
-  const [surveyId, setSurveyId] = useState(surveys?.[0]?.id ?? "");
+  const [open, setOpen] = useState(defaultOpen);
+  const [formId, setFormId] = useState(defaultFormId && forms.some((f) => f.id === defaultFormId) ? defaultFormId : forms[0]?.id ?? "");
+  const [packs, setPacks] = useState(Math.min(10, Math.max(1, defaultPacks)));
   const [req, setReq] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,16 +86,16 @@ export function BuyPanel({
     );
   }
 
+  const form = forms.find((f) => f.id === formId);
+  const tier = LENGTH_TIERS[Math.max(0, (form?.points ?? 1) - 1)];
+  const perPack = packTurns(form?.points);
+  const running = form ? ["pending_review", "open", "paused"].includes(form.status) : false;
+
   async function create() {
     setBusy(true);
     setError(null);
     try {
-      const r = await rpc<Request>(createClient(), "fn_create_purchase_request", {
-        p_kind: kind,
-        p_turns: kind === "recruit" ? turns : null,
-        p_survey_id: kind === "recruit" && surveyId ? surveyId : null,
-      });
-      setReq(r);
+      setReq(await rpc<Request>(createClient(), "fn_create_purchase_request", { p_survey_id: formId, p_packs: packs }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -125,62 +131,74 @@ export function BuyPanel({
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-3 sm:items-center" role="dialog" aria-modal="true" onClick={() => setOpen(false)}>
           <div className="card-soft max-h-[92vh] w-full max-w-[460px] space-y-4 overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
             {!req ? (
-              <>
-                <p className="t-t2">{kind === "boost100" ? "Mua Gói Tăng tốc" : "Đặt tuyển bổ sung"}</p>
-                {kind === "boost100" ? (
-                  <p className="t-sub c2">100 điểm, dùng trong 12 tháng. Giá {vnd(45000)}.</p>
-                ) : (
-                  <div className="space-y-4">
-                    <p className="t-sub c2">Fillback tìm thêm người đúng đối tượng cho form của bạn. {vnd(2000)} mỗi lượt được duyệt.</p>
-                    {surveys && surveys.length > 0 && (
-                      <label className="block space-y-1.5">
-                        <span className="text-[15px] font-bold">Form cần thêm người</span>
-                        <select value={surveyId} onChange={(e) => setSurveyId(e.target.value)} className="h-12 w-full rounded-2xl border border-input bg-card px-4 text-[15px]">
-                          {surveys.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.title ?? "Form chưa đặt tên"}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    <label className="block space-y-1.5">
-                      <span className="text-[15px] font-bold">Số lượt cần thêm</span>
-                      <input
-                        type="number"
-                        min={5}
-                        max={500}
-                        value={turns}
-                        onChange={(e) => setTurns(Number(e.target.value))}
-                        className="h-12 w-full rounded-2xl border border-input bg-card px-4 text-[15px]"
-                      />
-                    </label>
-                    <p className="rounded-2xl bg-butter-soft px-4 py-3 text-[15px]">
-                      Tạm tính <b>{vnd(2000 * (turns || 0))}</b>. Lượt nào không tuyển được, Fillback hoàn tiền phần đó.
+              forms.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-2 text-center">
+                  <Formi state="idle" size={96} />
+                  <p className="t-hl">Bạn chưa có form nào</p>
+                  <p className="t-sub c2">Gói Tăng tốc mua lượt cho một form cụ thể. Bạn đăng form trước, rồi quay lại mua nhé.</p>
+                  <Link href="/poster/surveys/new" className="press inline-flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground">
+                    Đăng form
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <p className="t-t2">Mua Gói Tăng tốc</p>
+                  <label className="block space-y-1.5">
+                    <span className="text-[15px] font-bold">Cho form nào?</span>
+                    <select value={formId} onChange={(e) => setFormId(e.target.value)} className="h-12 w-full rounded-2xl border border-input bg-card px-4 text-[15px]">
+                      {forms.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.title ?? "Form chưa đặt tên"}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="t-cap c2 block">
+                      Form {tier.name} ({tier.range}) · mỗi gói được <b>{perPack} lượt</b>
+                    </span>
+                  </label>
+                  <div className="space-y-1.5">
+                    <span className="text-[15px] font-bold">Số gói</span>
+                    <div className="flex items-center gap-3">
+                      <button type="button" aria-label="Bớt một gói" disabled={packs <= 1} onClick={() => setPacks(packs - 1)} className="press h-11 w-11 rounded-full border border-border bg-card text-xl font-bold disabled:opacity-40">
+                        −
+                      </button>
+                      <span className="w-10 text-center text-2xl font-extrabold tabular-nums">{packs}</span>
+                      <button type="button" aria-label="Thêm một gói" disabled={packs >= 10} onClick={() => setPacks(packs + 1)} className="press h-11 w-11 rounded-full border border-border bg-card text-xl font-bold disabled:opacity-40">
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1 rounded-2xl bg-butter-soft px-4 py-3">
+                    <p className="flex items-baseline justify-between">
+                      <span className="text-[15px]">
+                        <b className="text-xl font-extrabold">{packs * perPack} lượt</b> được duyệt
+                      </span>
+                      <b className="text-xl font-extrabold">{vnd(packs * PACK_PRICE)}</b>
+                    </p>
+                    <p className="t-cap c2">
+                      {running
+                        ? "Form đang chạy: cộng thêm số lượt này và được ưu tiên hiển thị."
+                        : "Form chưa gửi duyệt: gói trả cho số lượt bạn đã nhập, không cần đủ điểm."}{" "}
+                      Lượt nào không có người, Fillback hoàn tiền phần đó.
                     </p>
                   </div>
-                )}
-                {error && <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">{error}</p>}
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setOpen(false)} className="press h-12 flex-1 rounded-full border border-border bg-card text-[15px] font-semibold">
-                    Để sau
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy || (kind === "recruit" && !(turns >= 5 && turns <= 500))}
-                    onClick={create}
-                    className="press h-12 flex-1 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
-                  >
-                    {busy ? "Đang tạo..." : "Tiếp tục"}
-                  </button>
-                </div>
-              </>
+                  {error && <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">{error}</p>}
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setOpen(false)} className="press h-12 flex-1 rounded-full border border-border bg-card text-[15px] font-semibold">
+                      Để sau
+                    </button>
+                    <button type="button" disabled={busy || !formId} onClick={create} className="press h-12 flex-1 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50">
+                      {busy ? "Đang tạo..." : "Tiếp tục"}
+                    </button>
+                  </div>
+                </>
+              )
             ) : req.status === "submitted" ? (
               <div className="flex flex-col items-center gap-3 py-2 text-center">
                 <Formi state="wait" size={96} />
                 <p className="t-hl">Đã ghi nhận chuyển khoản</p>
                 <p className="t-sub c2">
-                  Nhóm Fillback kiểm tra tài khoản và {kind === "boost100" ? "cộng 100 điểm vào ví" : "liên hệ bạn để bắt đầu tuyển"} trong vòng 12 giờ. Mã đơn{" "}
+                  Nhóm Fillback kiểm tra tài khoản và mở {req.turns} lượt cho form “{req.survey_title ?? "của bạn"}” trong vòng 12 giờ. Mã đơn{" "}
                   <b className="font-mono text-foreground">{req.transfer_code}</b>.
                 </p>
                 <button type="button" onClick={() => setOpen(false)} className="press h-11 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground">
@@ -190,7 +208,9 @@ export function BuyPanel({
             ) : (
               <>
                 <p className="t-t2">Chuyển khoản {vnd(req.amount_vnd)}</p>
-                <p className="t-sub c2">Quét mã bằng app ngân hàng. Số tiền và nội dung đã điền sẵn.</p>
+                <p className="t-sub c2">
+                  {req.packs} gói · {req.turns} lượt cho form “{req.survey_title ?? "của bạn"}”. Quét mã bằng app ngân hàng, số tiền và nội dung đã điền sẵn.
+                </p>
                 {qr ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={qr} alt={`Mã QR chuyển ${vnd(req.amount_vnd)} nội dung ${req.transfer_code}`} className="mx-auto w-full max-w-[280px] rounded-2xl bg-white" />

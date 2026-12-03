@@ -1,5 +1,6 @@
 -- Fillback · tính năng cho đợt test 10 ngày (Uyên viết, Hạo duyệt rồi db push)
--- Phần 1. Mua gói bằng chuyển khoản (Gói Tăng tốc 100 điểm, Tuyển bổ sung)
+-- Phần 0. Điểm theo độ dài: Ngắn 1, Vừa 2, Dài 3
+-- Phần 1. Gói Tăng tốc: mua lượt cho một form (45.000đ = 20 lượt Ngắn, 10 Vừa, 7 Dài)
 -- Phần 2. Góp ý trong app (chấm sao sau lượt điền, góp ý chung, NPS)
 -- Phần 3. Robot Google Form: kết nối form, tự đối soát
 -- Phần 4. Trang quản trị: số liệu, duyệt thanh toán, đọc góp ý
@@ -9,61 +10,109 @@
 -- đặt tạm auth.uid() thành người điền rồi chủ form (fn__act_as), chỉ sau khi đã kiểm tra mã bí mật.
 
 -- ============================================================================
--- Phần 1. Mua gói bằng chuyển khoản
+-- Phần 0. Điểm theo độ dài ước tính: Ngắn 3–5 phút = 1 điểm, Vừa 6–10 phút = 2 điểm, Dài 11–15 phút = 3 điểm
+-- Điểm tính theo thời lượng ĐƯỢC DUYỆT (không theo thời gian người điền thực tế ngồi máy).
 -- ============================================================================
-create table public.purchase_requests (
-  id            uuid primary key default gen_random_uuid(),
-  user_id       uuid not null references public.profiles (id),
-  kind          text not null check (kind in ('boost100', 'recruit')),
-  turns         integer check (turns between 5 and 500),
-  survey_id     uuid references public.surveys (id),
-  amount_vnd    integer not null check (amount_vnd > 0),
-  transfer_code text not null unique,
-  status        text not null default 'pending' check (status in ('pending', 'submitted', 'paid', 'cancelled')),
-  note          text check (char_length(note) <= 500),
-  created_at    timestamptz not null default now(),
-  submitted_at  timestamptz,
-  paid_at       timestamptz,
-  confirmed_by  uuid references public.profiles (id),
-  constraint purchase_recruit_needs_turns check (kind <> 'recruit' or turns is not null)
-);
-create index purchase_requests_user on public.purchase_requests (user_id, created_at desc);
-alter table public.purchase_requests enable row level security;
+alter table public.surveys drop constraint if exists surveys_declared_minutes_check;
+alter table public.surveys drop constraint if exists surveys_approved_minutes_check;
+alter table public.surveys drop column expected_points;
+alter table public.surveys drop column points_per_turn;
+alter table public.surveys
+  add constraint surveys_declared_minutes_check check (declared_minutes between 3 and 15),
+  add constraint surveys_approved_minutes_check check (approved_minutes between 3 and 15),
+  add column expected_points smallint generated always as (
+    case when declared_minutes is null then null
+         when declared_minutes <= 5 then 1::smallint
+         when declared_minutes <= 10 then 2::smallint
+         else 3::smallint end) stored,
+  add column points_per_turn smallint generated always as (
+    case when approved_minutes is null then null
+         when approved_minutes <= 5 then 1::smallint
+         when approved_minutes <= 10 then 2::smallint
+         else 3::smallint end) stored;
 
--- Giá trong đợt test. Đổi giá: sửa 2 hằng số này trong migration mới.
-create or replace function public.fn__price(p_kind text, p_turns integer)
-returns integer language sql immutable set search_path = '' as $$
-  select case p_kind when 'boost100' then 45000 when 'recruit' then 2000 * coalesce(p_turns, 0) end
+alter table public.turns drop constraint if exists turns_points_check;
+alter table public.turns add constraint turns_points_check check (points between 1 and 3);
+
+create or replace function public.tg_surveys_guard_open()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  v_points integer := case when new.approved_minutes is null then 99
+                           when new.approved_minutes <= 5 then 1
+                           when new.approved_minutes <= 10 then 2 else 3 end;
+begin
+  if new.status = 'open' and old.status is distinct from 'open'
+     and public.fund_free_points(new.id) < v_points then
+    raise exception 'SURVEY_OPEN_NEEDS_FUND: chỉ mở bài qua fn_review_survey sau khi đã giữ trước điểm';
+  end if;
+  return new;
+end;
 $$;
 
-create or replace function public.fn_create_purchase_request(
-  p_kind text, p_turns integer default null, p_survey_id uuid default null, p_note text default null)
+-- ============================================================================
+-- Phần 1. Gói Tăng tốc: mua LƯỢT cho một form, trả bằng chuyển khoản
+-- 1 gói = 45.000đ = 20 lượt form Ngắn · 10 lượt form Vừa · 7 lượt form Dài.
+-- Người mua chỉ thấy lượt. Bên trong, Fillback cấp điểm từ lượt mua (12 tháng, mục 6.6)
+-- vào quỹ của form và cộng thêm số lượt cần. Lượt chưa cung cấp được hoàn tiền (mục 12.2):
+-- điểm mua quay về ví sẽ bị khóa lại để chờ hoàn tiền, không dùng cho form khác.
+-- ============================================================================
+create table public.purchase_requests (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null references public.profiles (id),
+  kind           text not null default 'boost' check (kind = 'boost'),
+  packs          smallint not null default 1 check (packs between 1 and 20),
+  survey_id      uuid not null references public.surveys (id),
+  turns          integer not null check (turns > 0),
+  amount_vnd     integer not null check (amount_vnd > 0),
+  transfer_code  text not null unique,
+  status         text not null default 'pending' check (status in ('pending', 'submitted', 'paid', 'cancelled')),
+  note           text check (char_length(note) <= 500),
+  points_granted integer,
+  created_at     timestamptz not null default now(),
+  submitted_at   timestamptz,
+  paid_at        timestamptz,
+  confirmed_by   uuid references public.profiles (id)
+);
+create index purchase_requests_user on public.purchase_requests (user_id, created_at desc);
+create index purchase_requests_survey on public.purchase_requests (survey_id) where status = 'paid';
+alter table public.purchase_requests enable row level security;
+
+-- Giá và quy đổi trong đợt test. Đổi giá: sửa các hằng số này trong migration mới.
+create or replace function public.fn__pack_price() returns integer language sql immutable set search_path = '' as $$ select 45000 $$;
+create or replace function public.fn__pack_turns(p_points_per_turn integer)
+returns integer language sql immutable set search_path = '' as $$
+  select case coalesce(p_points_per_turn, 1) when 1 then 20 when 2 then 10 else 7 end
+$$;
+
+create or replace function public.fn_create_purchase_request(p_survey_id uuid, p_packs integer default 1, p_note text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_uid  uuid := auth.uid();
-  v_row  public.purchase_requests%rowtype;
-  v_code text;
-  v_try  integer := 0;
+  v_uid   uuid := auth.uid();
+  v_row   public.purchase_requests%rowtype;
+  s       public.surveys%rowtype;
+  v_ppt   integer;
+  v_code  text;
+  v_try   integer := 0;
 begin
   if v_uid is null then
     raise exception 'NOT_OWNER: cần đăng nhập' using errcode = 'PT003';
   end if;
-  if p_kind not in ('boost100', 'recruit') then
-    raise exception 'MISSING_FIELDS: gói không hợp lệ' using errcode = 'PT004';
+  if p_packs is null or p_packs < 1 or p_packs > 20 then
+    raise exception 'MISSING_FIELDS: số gói từ 1 đến 20' using errcode = 'PT004';
   end if;
-  if p_kind = 'recruit' and (p_turns is null or p_turns < 5 or p_turns > 500) then
-    raise exception 'MISSING_FIELDS: số lượt từ 5 đến 500' using errcode = 'PT004';
-  end if;
-  if p_survey_id is not null and not exists (
-       select 1 from public.surveys s where s.id = p_survey_id and s.poster_id = v_uid) then
+  select * into s from public.surveys where id = p_survey_id;
+  if not found or s.poster_id <> v_uid then
     raise exception 'NOT_OWNER: không phải form của bạn' using errcode = 'PT003';
   end if;
+  if s.status in ('closed', 'rejected') then
+    raise exception 'INVALID_STATE: form đã đóng' using errcode = 'PT002';
+  end if;
+  v_ppt := coalesce(s.points_per_turn, s.expected_points, 1);
 
-  -- Bấm lại trong 24 giờ: trả lại đơn đang chờ cùng loại, không tạo mã mới
+  -- Bấm lại trong 24 giờ: trả lại đơn đang chờ cùng form, cùng số gói
   select * into v_row from public.purchase_requests r
-  where r.user_id = v_uid and r.kind = p_kind and r.status in ('pending', 'submitted')
-    and coalesce(r.turns, 0) = coalesce(p_turns, 0)
-    and r.created_at > now() - interval '24 hours'
+  where r.user_id = v_uid and r.survey_id = p_survey_id and r.packs = p_packs
+    and r.status in ('pending', 'submitted') and r.created_at > now() - interval '24 hours'
   order by r.created_at desc limit 1;
 
   if not found then
@@ -77,15 +126,15 @@ begin
       end if;
     end loop;
 
-    insert into public.purchase_requests (user_id, kind, turns, survey_id, amount_vnd, transfer_code, note)
-    values (v_uid, p_kind, case when p_kind = 'recruit' then p_turns end, p_survey_id,
-            public.fn__price(p_kind, p_turns), v_code, nullif(trim(p_note), ''))
+    insert into public.purchase_requests (user_id, packs, survey_id, turns, amount_vnd, transfer_code, note)
+    values (v_uid, p_packs, p_survey_id, p_packs * public.fn__pack_turns(v_ppt),
+            p_packs * public.fn__pack_price(), v_code, nullif(trim(p_note), ''))
     returning * into v_row;
   end if;
 
-  return jsonb_build_object('id', v_row.id, 'kind', v_row.kind, 'turns', v_row.turns,
+  return jsonb_build_object('id', v_row.id, 'packs', v_row.packs, 'turns', v_row.turns,
                             'amount_vnd', v_row.amount_vnd, 'transfer_code', v_row.transfer_code,
-                            'status', v_row.status);
+                            'status', v_row.status, 'survey_title', s.title);
 end;
 $$;
 
@@ -110,12 +159,72 @@ create or replace function public.fn_my_purchase_requests()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
   from (
-    select r.id, r.kind, r.turns, r.amount_vnd, r.transfer_code, r.status, r.created_at, r.paid_at
+    select r.id, r.packs, r.turns, r.amount_vnd, r.transfer_code, r.status, r.created_at, r.paid_at,
+           s.title as survey_title
     from public.purchase_requests r
+    left join public.surveys s on s.id = r.survey_id
     where r.user_id = auth.uid()
     order by r.created_at desc
     limit 20
   ) x;
+$$;
+
+-- Điểm mua quay về ví khi form đóng: khóa lại để chờ hoàn tiền (không dùng cho form khác)
+alter table public.point_batches drop constraint point_batches_only_starter_locked;
+alter table public.point_batches add constraint point_batches_only_starter_locked
+  check (not is_locked or source in ('starter', 'purchased'));
+create or replace function public.tg_lock_returned_purchase()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.source = 'purchased' and new.remaining > old.remaining then
+    new.is_locked := true;
+  end if;
+  return new;
+end;
+$$;
+create trigger lock_returned_purchase before update of remaining on public.point_batches
+  for each row execute function public.tg_lock_returned_purchase();
+
+-- Form trả phí được ưu tiên hiển thị (vẫn giữ đúng mọi điều kiện lọc cũ)
+create or replace function public.fn_list_surveys_for_me()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  p     public.profiles%rowtype;
+begin
+  select * into p from public.profiles where id = v_uid;
+  if v_uid is null or not found or p.onboarded_at is null then
+    return '[]'::jsonb;
+  end if;
+
+  return (
+    select coalesce(jsonb_agg(to_jsonb(x) - 'rank_score' order by x.boosted desc, x.rank_score desc, x.deadline), '[]'::jsonb)
+    from (
+      select s.id, s.share_slug, s.title, s.objective, s.approved_minutes as minutes,
+             s.points_per_turn as points, s.target_criteria, s.deadline,
+             s.has_attention_check, s.allowed_reject_reasons,
+             exists (select 1 from public.purchase_requests r where r.survey_id = s.id and r.status = 'paid') as boosted,
+             (select count(*) from public.turns t2
+               where t2.filler_id = s.poster_id and t2.status = 'accepted'
+                 and t2.decided_at > now() - interval '30 days') as rank_score
+      from public.surveys s
+      where s.status = 'open'
+        and (s.deadline is null or s.deadline > now())
+        and s.poster_id <> v_uid
+        and public.fund_free_points(s.id) >= s.points_per_turn
+        and not exists (select 1 from public.turns t where t.survey_id = s.id and t.filler_id = v_uid)
+        and not exists (select 1 from public.screening_results r
+                         where r.survey_id = s.id and r.user_id = v_uid and not r.passed)
+        and not exists (select 1 from unnest(s.excluded_emails) e where lower(trim(e)) = lower(p.email))
+        and (jsonb_array_length(coalesce(s.target_criteria -> 'schools', '[]'::jsonb)) = 0
+             or (s.target_criteria -> 'schools') ? coalesce(p.school, ''))
+        and (jsonb_array_length(coalesce(s.target_criteria -> 'years', '[]'::jsonb)) = 0
+             or (s.target_criteria -> 'years') @> to_jsonb(coalesce(p.year_of_study, 0)::integer))
+        and (jsonb_array_length(coalesce(s.target_criteria -> 'major_groups', '[]'::jsonb)) = 0
+             or (s.target_criteria -> 'major_groups') ? coalesce(p.major_group, ''))
+    ) x
+  );
+end;
 $$;
 
 -- ============================================================================
@@ -488,7 +597,7 @@ begin
   return (
     select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
     from (
-      select r.id, r.kind, r.turns, r.amount_vnd, r.transfer_code, r.status, r.created_at, r.submitted_at, r.paid_at,
+      select r.id, r.packs, r.turns, r.amount_vnd, r.transfer_code, r.status, r.created_at, r.submitted_at, r.paid_at,
              p.email, s.title as survey_title
       from public.purchase_requests r
       join public.profiles p on p.id = r.user_id
@@ -500,13 +609,18 @@ begin
 end;
 $$;
 
--- Nhóm đã thấy tiền về tài khoản: duyệt đơn. Gói Tăng tốc cộng 100 điểm bằng credit_purchase.
+-- Nhóm đã thấy tiền về tài khoản: duyệt đơn. Cấp điểm từ lượt mua vào quỹ form và cộng thêm số lượt cần.
 create or replace function public.fn_admin_confirm_purchase(p_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin uuid := public.fn__require_admin();
-  v_row   public.purchase_requests%rowtype;
-  v_cred  jsonb;
+  v_admin  uuid := public.fn__require_admin();
+  v_row    public.purchase_requests%rowtype;
+  s        public.surveys%rowtype;
+  v_ppt    integer;
+  v_points integer;
+  v_ref    text;
+  v_batch  uuid;
+  v_hold   jsonb;
 begin
   select * into v_row from public.purchase_requests where id = p_id for update;
   if not found then
@@ -519,20 +633,90 @@ begin
     raise exception 'INVALID_STATE: đơn đã hủy' using errcode = 'PT002';
   end if;
 
-  if v_row.kind = 'boost100' then
-    insert into public.wallets (user_id) values (v_row.user_id) on conflict (user_id) do nothing;
-    v_cred := public.credit_purchase(v_row.user_id, v_row.transfer_code);
+  select * into s from public.surveys where id = v_row.survey_id;
+  v_ppt := coalesce(s.points_per_turn, s.expected_points, 1);
+  v_points := v_row.turns * v_ppt;
+  v_ref := 'payment:' || v_row.transfer_code;
+
+  -- Khóa theo thứ tự chuẩn: bài → ví → lô
+  perform 1 from public.surveys where id = v_row.survey_id for update;
+  insert into public.wallets (user_id) values (v_row.user_id) on conflict (user_id) do nothing;
+  perform 1 from public.wallets w where w.user_id = v_row.user_id for update;
+
+  -- 1. Lô điểm từ lượt mua (12 tháng, mục 6.6)
+  insert into public.point_batches (user_id, source, amount_original, remaining, is_locked, expires_at, source_ref)
+  values (v_row.user_id, 'purchased', v_points, v_points, false, now() + interval '12 months', v_ref)
+  returning id into v_batch;
+  perform public.ledger_post(v_row.user_id, 'purchase', v_points, v_ref,
+          jsonb_build_array(jsonb_build_object('batch', v_batch, 'points', v_points)), v_row.survey_id, null, null);
+
+  -- 2. Form đã gửi duyệt hoặc đang chạy: cộng thêm số lượt cần và chuyển NGUYÊN lô vừa mua vào quỹ form
+  --    (không lấy điểm khác của người mua).
+  --    Form còn nháp: gói dùng để trả cho số lượt đã nhập, lô nằm trong ví và được dùng khi gửi duyệt.
+  if s.status in ('pending_review', 'open', 'paused') then
+    update public.surveys
+       set turns_needed = least(500, coalesce(turns_needed, 0) + v_row.turns)
+     where id = v_row.survey_id;
+    update public.point_batches set remaining = 0 where id = v_batch;
+    insert into public.fund_allocations (survey_id, contributor_id, batch_id, points_allocated, points_remaining, hold_reference)
+    values (v_row.survey_id, v_row.user_id, v_batch, v_points, v_points, 'purchase:' || v_row.transfer_code);
+    perform public.ledger_post(v_row.user_id, 'hold', -v_points, 'purchase:' || v_row.transfer_code,
+            jsonb_build_array(jsonb_build_object('batch', v_batch, 'points', -v_points)), v_row.survey_id, null, null);
+    v_hold := jsonb_build_object('held', v_points);
+    if s.status in ('open', 'paused') then
+      perform public.fn_refresh_survey_status(v_row.survey_id);
+    end if;
   end if;
 
   update public.purchase_requests
-     set status = 'paid', paid_at = now(), confirmed_by = v_admin
+     set status = 'paid', paid_at = now(), confirmed_by = v_admin, points_granted = v_points
    where id = p_id;
 
   insert into public.audit_log (actor_id, action, entity, entity_id, details)
   values (v_admin, 'confirm_purchase', 'purchase_requests', p_id,
-          jsonb_build_object('kind', v_row.kind, 'amount_vnd', v_row.amount_vnd, 'credit', v_cred));
+          jsonb_build_object('packs', v_row.packs, 'turns', v_row.turns, 'amount_vnd', v_row.amount_vnd,
+                             'points', v_points, 'hold', v_hold));
 
-  return jsonb_build_object('id', p_id, 'status', 'paid', 'credit', v_cred);
+  return jsonb_build_object('id', p_id, 'status', 'paid', 'turns', v_row.turns, 'points', v_points, 'hold', v_hold);
+end;
+$$;
+
+-- Lượt trả trước chưa cung cấp (điểm mua đã quay về ví và bị khóa): danh sách cần hoàn tiền
+create or replace function public.fn_admin_list_refunds()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.fn__require_admin();
+  return (
+    select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at), '[]'::jsonb)
+    from (
+      select b.id as batch_id, b.remaining, b.created_at, p.email, r.transfer_code, s.title as survey_title,
+             (b.remaining::numeric * r.amount_vnd / nullif(r.points_granted, 0))::integer as refund_vnd
+      from public.point_batches b
+      join public.profiles p on p.id = b.user_id
+      left join public.purchase_requests r on 'payment:' || r.transfer_code = b.source_ref
+      left join public.surveys s on s.id = r.survey_id
+      where b.source = 'purchased' and b.is_locked and b.remaining > 0
+    ) x
+  );
+end;
+$$;
+
+create or replace function public.fn_admin_mark_refunded(p_batch_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_admin uuid := public.fn__require_admin();
+  b       public.point_batches%rowtype;
+begin
+  select * into b from public.point_batches where id = p_batch_id for update;
+  if not found or b.source <> 'purchased' or not b.is_locked or b.remaining <= 0 then
+    raise exception 'INVALID_STATE: không có lượt chờ hoàn tiền' using errcode = 'PT002';
+  end if;
+  update public.point_batches set remaining = 0 where id = p_batch_id;
+  perform public.ledger_post(b.user_id, 'refund_out', -b.remaining, 'refund:' || p_batch_id::text,
+          jsonb_build_array(jsonb_build_object('batch', p_batch_id, 'points', -b.remaining)), null, null, null);
+  insert into public.audit_log (actor_id, action, entity, entity_id, details)
+  values (v_admin, 'mark_refunded', 'point_batches', p_batch_id, jsonb_build_object('points', b.remaining));
+  return jsonb_build_object('batch_id', p_batch_id, 'refunded_points', b.remaining);
 end;
 $$;
 
@@ -574,8 +758,13 @@ $$;
 -- ============================================================================
 -- Phần 5. Quyền
 -- ============================================================================
-revoke all on function public.fn__price(text, integer) from public, anon, authenticated;
-revoke all on function public.fn_create_purchase_request(text, integer, uuid, text) from public, anon, authenticated;
+revoke all on function public.fn__pack_price() from public, anon, authenticated;
+revoke all on function public.fn__pack_turns(integer) from public, anon, authenticated;
+revoke all on function public.tg_lock_returned_purchase() from public, anon, authenticated;
+revoke all on function public.fn_list_surveys_for_me() from public, anon, authenticated;
+revoke all on function public.fn_create_purchase_request(uuid, integer, text) from public, anon, authenticated;
+revoke all on function public.fn_admin_list_refunds() from public, anon, authenticated;
+revoke all on function public.fn_admin_mark_refunded(uuid) from public, anon, authenticated;
 revoke all on function public.fn_mark_purchase_submitted(uuid) from public, anon, authenticated;
 revoke all on function public.fn_my_purchase_requests() from public, anon, authenticated;
 revoke all on function public.fn_submit_feedback(text, integer, integer, text, uuid, text) from public, anon, authenticated;
@@ -593,7 +782,10 @@ revoke all on function public.fn_admin_confirm_purchase(uuid) from public, anon,
 revoke all on function public.fn_admin_cancel_purchase(uuid) from public, anon, authenticated;
 revoke all on function public.fn_admin_list_feedback(integer) from public, anon, authenticated;
 
-grant execute on function public.fn_create_purchase_request(text, integer, uuid, text) to authenticated;
+grant execute on function public.fn_create_purchase_request(uuid, integer, text) to authenticated;
+grant execute on function public.fn_list_surveys_for_me() to authenticated;
+grant execute on function public.fn_admin_list_refunds() to authenticated;
+grant execute on function public.fn_admin_mark_refunded(uuid) to authenticated;
 grant execute on function public.fn_mark_purchase_submitted(uuid) to authenticated;
 grant execute on function public.fn_my_purchase_requests() to authenticated;
 grant execute on function public.fn_submit_feedback(text, integer, integer, text, uuid, text) to authenticated;

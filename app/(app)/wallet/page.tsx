@@ -26,16 +26,16 @@ const LEDGER: Record<string, Kind> = {
   starter_unlock: { label: "Mở khóa điểm khởi đầu", icon: "unlock", tint: "bg-peri-soft text-peri", amount: "text-foreground" },
   hold: { label: "Giữ điểm cho form của bạn", icon: "forms", tint: "bg-peach-soft", amount: "text-foreground" },
   release: { label: "Hoàn điểm thừa từ form", icon: "return", tint: "bg-success-soft text-success", amount: "text-success" },
-  purchase: { label: "Mua điểm", icon: "coin", tint: "bg-butter", amount: "text-success" },
+  purchase: { label: "Gói Tăng tốc cho form", icon: "coin", tint: "bg-butter", amount: "text-success" },
   admin_adjust: { label: "Điều chỉnh từ Fillback", icon: "spark", tint: "bg-muted", amount: "text-foreground" },
   expire: { label: "Điểm hết hạn", icon: "clock", tint: "bg-muted text-muted-foreground", amount: "text-muted-foreground" },
-  refund_out: { label: "Hoàn tiền", icon: "return", tint: "bg-muted", amount: "text-foreground" },
+  refund_out: { label: "Đã hoàn tiền lượt chưa dùng", icon: "return", tint: "bg-muted", amount: "text-foreground" },
 };
 
 const SOURCE: Record<string, { label: string; icon: IconName; tint: string }> = {
   starter: { label: "Điểm khởi đầu", icon: "gift", tint: "bg-butter-soft" },
   earned: { label: "Điểm kiếm được", icon: "check", tint: "bg-success-soft text-success" },
-  purchased: { label: "Điểm đã mua", icon: "coin", tint: "bg-butter" },
+  purchased: { label: "Lượt trả trước (Gói Tăng tốc)", icon: "coin", tint: "bg-butter" },
   refund_extension: { label: "Điểm hoàn khi gia hạn", icon: "return", tint: "bg-peri-soft text-peri" },
   admin: { label: "Điều chỉnh", icon: "spark", tint: "bg-muted" },
 };
@@ -89,7 +89,7 @@ async function Body() {
               <Link href="/surveys">Kiếm thêm điểm</Link>
             </Button>
             <Button asChild>
-              <Link href="/pricing">Mua điểm</Link>
+              <Link href="/pricing">Mua thêm lượt</Link>
             </Button>
           </div>
         </div>
@@ -158,7 +158,9 @@ async function Body() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-semibold">
                           {src.label}
-                          {b.is_locked && <span className="t-cap ml-1.5 rounded-full bg-peri-soft px-2 py-0.5">Đang khóa</span>}
+                          {b.is_locked && (
+                            <span className="t-cap ml-1.5 rounded-full bg-peri-soft px-2 py-0.5">{b.source === "purchased" ? "Chờ hoàn tiền" : "Đang khóa"}</span>
+                          )}
                         </span>
                         <span className={`t-cap block ${expired ? "text-destructive" : soon ? "text-warning" : "c2"}`}>
                           {expired ? "Đã hết hạn" : b.expires_at ? `Hết hạn ${formatDate(b.expires_at)}` : "Không hết hạn"}

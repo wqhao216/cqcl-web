@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
+import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,8 @@ async function List() {
                 {s.declared_minutes ?? "?"} phút · {s.turns_needed ?? "?"} lượt · hạn {formatDate(s.deadline)}
               </p>
             )}
+
+            <BoostNudge s={s} />
 
             <div className="flex flex-wrap gap-2">
               <span className={`t-cap inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${s.form_connected ? "bg-success-soft" : "bg-muted"}`}>

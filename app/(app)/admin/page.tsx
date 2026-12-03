@@ -1,7 +1,7 @@
 // Trang Quản trị (is_admin): số liệu đợt test, duyệt chuyển khoản, đọc góp ý.
 // Số liệu không tính tài khoản thành viên nhóm (profiles.is_team_member).
 import { Suspense } from "react";
-import { AdminPurchaseActions } from "@/components/account/admin-purchase-actions";
+import { AdminPurchaseActions, AdminRefundButton } from "@/components/account/admin-purchase-actions";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { formatDate, rpc, vnd } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +19,8 @@ type Metrics = {
   feedback: { count: number; avg_rating: number | null; nps: number | null };
   daily: { day: string; signups: number; started: number; accepted: number }[];
 };
-type Purchase = { id: string; kind: string; turns: number | null; amount_vnd: number; transfer_code: string; status: string; created_at: string; email: string; survey_title: string | null };
+type Purchase = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; email: string; survey_title: string | null };
+type Refund = { batch_id: string; remaining: number; refund_vnd: number | null; email: string; transfer_code: string | null; survey_title: string | null };
 type Feedback = { id: number; kind: string; rating: number | null; score: number | null; message: string | null; page: string | null; created_at: string; email: string; survey_title: string | null };
 
 export default function AdminPage() {
@@ -59,9 +60,10 @@ async function Body() {
   } catch (e) {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
-  const [purchases, feedback] = await Promise.all([
+  const [purchases, feedback, refunds] = await Promise.all([
     rpc<Purchase[]>(supabase, "fn_admin_list_purchases").catch(() => [] as Purchase[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
+    rpc<Refund[]>(supabase, "fn_admin_list_refunds").catch(() => [] as Refund[]),
   ]);
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
   const max = Math.max(1, ...m.daily.map((d) => Math.max(d.started, d.signups)));
@@ -102,9 +104,32 @@ async function Body() {
         </div>
       </section>
 
+      {refunds.length > 0 && (
+        <section className="card-soft space-y-2 p-6">
+          <h2 className="t-hl">Cần hoàn tiền</h2>
+          <p className="t-foot c2">Form đã đóng mà còn lượt trả trước chưa có người. Chuyển khoản trả lại số tiền dưới đây rồi bấm “Đã hoàn tiền”.</p>
+          <ul className="divide-y divide-border">
+            {refunds.map((r) => (
+              <li key={r.batch_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block text-[15px] font-semibold">
+                    {r.refund_vnd != null ? vnd(r.refund_vnd) : "Tính tay"} · {r.survey_title ?? "Form"}
+                  </span>
+                  <span className="t-foot c2">
+                    {r.email}
+                    {r.transfer_code ? ` · đơn ${r.transfer_code}` : ""}
+                  </span>
+                </span>
+                <AdminRefundButton batchId={r.batch_id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="card-soft space-y-2 p-6">
         <h2 className="t-hl">Đơn chuyển khoản</h2>
-        <p className="t-foot c2">So nội dung chuyển khoản trong app ngân hàng với mã đơn, đúng thì bấm “Đã nhận tiền”. Gói Tăng tốc được cộng 100 điểm ngay.</p>
+        <p className="t-foot c2">So nội dung chuyển khoản trong app ngân hàng với mã đơn, đúng thì bấm “Đã nhận tiền”. Form được mở thêm số lượt đã mua ngay.</p>
         {purchases.length ? (
           <ul className="divide-y divide-border">
             {purchases.map((p) => (
@@ -112,7 +137,7 @@ async function Body() {
                 <span className="min-w-0">
                   <span className="block text-[15px] font-semibold">
                     <span className="font-mono">{p.transfer_code}</span> · {vnd(p.amount_vnd)} ·{" "}
-                    {p.kind === "boost100" ? "Gói Tăng tốc" : `Tuyển ${p.turns} lượt${p.survey_title ? ` cho “${p.survey_title}”` : ""}`}
+                    {p.packs} gói · {p.turns} lượt{p.survey_title ? ` cho “${p.survey_title}”` : ""}
                   </span>
                   <span className="t-foot c2">
                     {p.email} · {formatDate(p.created_at)}

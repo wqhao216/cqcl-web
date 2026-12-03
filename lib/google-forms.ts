@@ -79,7 +79,44 @@ function findCodeQuestion(form: Form): string | null {
   return item?.questionItem?.question.questionId ?? null;
 }
 
-export type ConnectResult = { formId: string; questionId: string; prefillUrl: string; formUrl: string; title: string; description: string; added: boolean };
+export type ConnectResult = {
+  formId: string;
+  questionId: string;
+  prefillUrl: string;
+  formUrl: string;
+  title: string;
+  description: string;
+  added: boolean;
+  questionCount: number;
+  estimatedMinutes: number;
+};
+
+// Ước tính thời lượng từ loại câu hỏi (giây): trắc nghiệm 10, thang đo 8, trả lời ngắn 20, đoạn văn 45,
+// lưới mỗi hàng 8, đoạn chữ hướng dẫn 5, cộng 30 giây mở đầu. Làm tròn lên, giới hạn 3–15 phút.
+function estimate(form: Form): { questionCount: number; estimatedMinutes: number } {
+  let sec = 30;
+  let n = 0;
+  for (const raw of form.items ?? []) {
+    const i = raw as FormItem & {
+      textItem?: unknown;
+      questionGroupItem?: { questions?: unknown[] };
+      questionItem?: { question?: { choiceQuestion?: unknown; scaleQuestion?: unknown; textQuestion?: { paragraph?: boolean } } };
+    };
+    if (CODE_TITLES.some((re) => re.test((i.title ?? "").trim()))) continue;
+    const q = i.questionItem?.question;
+    if (q) {
+      n += 1;
+      sec += q.textQuestion ? (q.textQuestion.paragraph ? 45 : 20) : q.scaleQuestion ? 8 : 10;
+    } else if (i.questionGroupItem) {
+      const rows = i.questionGroupItem.questions?.length ?? 1;
+      n += rows;
+      sec += rows * 8;
+    } else if (i.textItem) {
+      sec += 5;
+    }
+  }
+  return { questionCount: n, estimatedMinutes: Math.min(15, Math.max(3, Math.ceil(sec / 60))) };
+}
 
 /** Đọc form, thêm câu Mã Fillback nếu chưa có, trả link điền sẵn có chữ CQCLCODE. */
 export async function connectForm(formId: string): Promise<ConnectResult> {
@@ -119,6 +156,7 @@ export async function connectForm(formId: string): Promise<ConnectResult> {
     title: form.info.title ?? form.info.documentTitle ?? "",
     description: form.info.description ?? "",
     added,
+    ...estimate(form),
   };
 }
 

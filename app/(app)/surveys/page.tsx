@@ -5,7 +5,7 @@ import { Formi } from "@/components/brand/formi";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
-import { PAUSE_REASON, criteriaText, formatDate, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
+import { PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Khám phá form" };
@@ -151,7 +151,7 @@ function SurveyRow({ s, i }: { s: Item; i: number }) {
       <span className="min-w-0 flex-1 space-y-0.5">
         <span className="line-clamp-2 block text-[15px] font-bold leading-snug">{s.title}</span>
         <span className="t-foot c2 block truncate">
-          {s.minutes} phút · {criteriaText(s.target_criteria)}
+          Form {lengthTier(s.minutes).name.toLowerCase()} · {s.minutes} phút · {criteriaText(s.target_criteria)}
         </span>
         <span className="t-foot c2 block">Hạn {formatDate(s.deadline)}</span>
       </span>

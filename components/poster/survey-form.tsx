@@ -133,7 +133,7 @@ export function SurveyForm({
         setInspect({ kind: "blocked", reasonText: d.reasonText ?? "" });
       }
     } catch {
-      setInspect({ kind: "error", text: "Mạng chập chờn, bạn bấm Kiểm tra lại nhé." });
+      setInspect({ kind: "error", text: "Kết nối mạng không ổn định. Vui lòng bấm Kiểm tra lại." });
     }
   }
 
@@ -237,7 +237,7 @@ export function SurveyForm({
     return (
       <div className="card-soft flex flex-col items-center gap-3 p-8 text-center">
         <Formi state="happy" size={112} />
-        <p className="t-t2">Đã gửi duyệt!</p>
+        <p className="t-t2">Đã gửi duyệt</p>
         <p className="t-sub c2 max-w-[440px]">
           Nhóm Fillback mở thử form và duyệt, thường trong vài giờ. Khi form được mở, {needed} xu được giữ trước cho các lượt điền.
         </p>
@@ -360,7 +360,7 @@ export function SurveyForm({
               <p className="t-cap c2">
                 {estimate
                   ? `Fillback ước tính ${estimate.minutes} phút từ ${estimate.questions} câu hỏi. Bạn chỉnh nếu form có câu khó hơn bình thường.`
-                  : "Fillback không đọc được form ở nền tảng này nên bạn chọn giúp. Tính cả thời gian đọc câu hỏi; nhóm Fillback duyệt lại trước khi mở form."}
+                  : "Fillback chưa đọc được form ở nền tảng này, vui lòng chọn mức thời lượng. Tính cả thời gian đọc câu hỏi; nhóm Fillback duyệt lại trước khi mở form."}
               </p>
             <div className="grid grid-cols-3 gap-2">
               {LENGTH_TIERS.map((t) => {

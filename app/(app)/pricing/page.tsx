@@ -28,10 +28,10 @@ export default function PricingPage({ searchParams }: { searchParams: Search }) 
       <section className="bg-glow shadow-soft relative overflow-hidden rounded-3xl p-6 sm:p-8">
         <Sparkle size={22} className="absolute right-8 top-7" />
         <Sparkle size={12} color="#6F8FE8" className="absolute right-16 top-16" />
-        <p className="t-cap c2">Gói Fillback</p>
-        <h1 className="t-lt mt-1 max-w-[600px]">Đủ phiếu trước hạn nộp, không phải năn nỉ trong nhóm lớp.</h1>
+        <p className="t-cap c2">Bảng giá</p>
+        <h1 className="t-lt mt-1 max-w-[600px]">Chọn gói phù hợp với tiến độ khảo sát của bạn</h1>
         <p className="t-sub mt-2 max-w-[600px] text-foreground/80">
-          Điền form của người khác để đăng form của bạn miễn phí. Gấp hơn thì mua thêm lượt: người thật, đúng đối tượng, chỉ tính lượt được duyệt.
+          Trao đổi lượt điền trong cộng đồng hoàn toàn miễn phí. Khi cần đủ mẫu trước thời hạn, bạn có thể mua thêm lượt trả lời từ người thật, đúng đối tượng; Fillback chỉ tính phí cho lượt được duyệt.
         </p>
       </section>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>

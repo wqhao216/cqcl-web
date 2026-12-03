@@ -123,7 +123,7 @@ export function RobotConnect({
               )}
             />
             {editUrl && !looksLikeEdit && (
-              <p className="t-foot text-warning">Đây có vẻ là link gửi cho người điền (có /d/e/ hoặc forms.gle). Bạn mở form ở chế độ sửa rồi chép link trên thanh địa chỉ nhé.</p>
+              <p className="t-foot text-warning">Đây có vẻ là link gửi cho người điền (có /d/e/ hoặc forms.gle). Vui lòng mở form ở chế độ chỉnh sửa rồi sao chép link trên thanh địa chỉ.</p>
             )}
           </div>
         </li>

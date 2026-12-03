@@ -95,7 +95,7 @@ export async function POST(request: Request) {
   const sent = await submitToGoogle(schema, answers, other, pages, r.fbzx);
   if (!sent.ok) {
     return NextResponse.json(
-      { error: "Google Form chưa nhận câu trả lời. Bạn kiểm tra lại các câu bắt buộc rồi gửi lại nhé.", status: sent.status },
+      { error: "Google Form chưa nhận câu trả lời. Vui lòng kiểm tra các câu bắt buộc rồi gửi lại.", status: sent.status },
       { status: 502 },
     );
   }

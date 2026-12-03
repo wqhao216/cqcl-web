@@ -96,9 +96,9 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
             <CopyLinkButton slug={s.share_slug} />
           </div>
         ) : s.status === "paused" ? (
-          <Notice title="Form đang tạm dừng" text="Chủ form đang bổ sung xu hoặc đối soát. Bạn quay lại sau nhé." />
+          <Notice title="Form đang tạm dừng" text="Người đăng đang bổ sung xu hoặc đối soát. Vui lòng quay lại sau." />
         ) : !s.has_slot ? (
-          <Notice title="Form vừa hết lượt" text="Các lượt đã có người giữ. Bạn xem thử form khác nhé." />
+          <Notice title="Form vừa hết lượt" text="Các lượt đã có người giữ chỗ. Bạn có thể xem các form khác." />
         ) : !isLoggedIn ? (
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-3">

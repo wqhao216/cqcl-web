@@ -56,7 +56,7 @@ export function FeedbackDialog({ trigger, className }: { trigger?: React.ReactNo
             {done ? (
               <div className="flex flex-col items-center gap-3 py-4 text-center">
                 <Formi state="happy" size={96} />
-                <p className="t-hl">Cảm ơn bạn đã góp ý!</p>
+                <p className="t-hl">Cảm ơn bạn đã góp ý</p>
                 <p className="t-sub c2">Nhóm Fillback đọc từng góp ý và sửa trong tuần này.</p>
                 <button type="button" onClick={close} className="press mt-1 h-11 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground">
                   Đóng

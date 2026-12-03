@@ -135,7 +135,7 @@ export function BuyPanel({
                 <div className="flex flex-col items-center gap-3 py-2 text-center">
                   <Formi state="idle" size={96} />
                   <p className="t-hl">Bạn chưa có form nào</p>
-                  <p className="t-sub c2">Gói Tăng tốc mua lượt cho một form cụ thể. Bạn đăng form trước, rồi quay lại mua nhé.</p>
+                  <p className="t-sub c2">Gói Tăng tốc mua lượt cho một form cụ thể. Vui lòng đăng form trước rồi quay lại mua.</p>
                   <Link href="/poster/surveys/new" className="press inline-flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground">
                     Đăng form
                   </Link>
@@ -216,7 +216,7 @@ export function BuyPanel({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={qr} alt={`Mã QR chuyển ${vnd(req.amount_vnd)} nội dung ${req.transfer_code}`} className="mx-auto w-full max-w-[280px] rounded-2xl bg-white" />
                 ) : (
-                  <p className="t-foot rounded-2xl bg-warning-soft px-4 py-3">Nhóm chưa nhập thông tin ngân hàng. Bạn liên hệ nhóm Fillback để chuyển khoản nhé.</p>
+                  <p className="t-foot rounded-2xl bg-warning-soft px-4 py-3">Chưa có thông tin tài khoản nhận tiền. Vui lòng liên hệ nhóm Fillback để được hướng dẫn chuyển khoản.</p>
                 )}
                 <div className="divide-y divide-border rounded-2xl bg-muted/50 px-4">
                   <CopyText label="Ngân hàng" value={BANK.name} />

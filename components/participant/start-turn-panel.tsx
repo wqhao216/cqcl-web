@@ -127,8 +127,8 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
       <div className="flex items-center gap-4">
         <Formi state="idle" size={72} className="flex-none" />
         <div className="space-y-1">
-          <p className="t-hl">Cảm ơn bạn!</p>
-          <p className="t-sub c2">Form này đang tìm người có điều kiện khác. Bạn xem thử các form khác nhé.</p>
+          <p className="t-hl">Cảm ơn bạn đã quan tâm</p>
+          <p className="t-sub c2">Form này đang tìm người tham gia có điều kiện khác. Bạn có thể xem các form khác.</p>
           <Link href="/surveys" className="t-sub font-semibold underline underline-offset-4">
             Xem form hợp với bạn
           </Link>
@@ -143,7 +143,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
         <div className="flex items-center gap-4">
           <Formi state="sleep" size={72} className="flex-none" />
           <p className="t-sub">
-            Bạn báo sau giờ giữ chỗ và form đã hết lượt, nên lượt này chưa thể ghi nhận. Xin lỗi bạn nhé.
+            Bạn báo sau giờ giữ chỗ và form đã hết lượt, nên lượt này chưa thể ghi nhận. Rất tiếc về sự bất tiện này.
           </p>
         </div>
       );
@@ -157,7 +157,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
               <p className="t-hl">Lượt này chưa được duyệt</p>
               <p className="t-sub c2">
                 Bạn trả lời chưa đúng câu kiểm tra sự tập trung mà người đăng đã báo trước, nên câu trả lời không được gửi
-                và không được cộng xu. Lần sau bạn đọc kỹ từng câu nhé.
+                và không được cộng xu. Vui lòng đọc kỹ từng câu ở các lượt sau.
               </p>
             </div>
           </div>
@@ -178,7 +178,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
           <div className="bg-mesh flex items-center gap-4 rounded-3xl p-4">
             <Formi state="happy" size={92} className="flex-none" />
             <div className="space-y-1">
-              <p className="t-hl">Lượt đã được duyệt!</p>
+              <p className="t-hl">Lượt điền đã được duyệt</p>
               <p className="t-sub c2">
                 {relay ? (
                   "Câu trả lời đã về form của người đăng."
@@ -269,7 +269,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
         <ol className="space-y-3">
           {[
             turn.form_url.includes(turn.code)
-              ? { t: "Mở form", d: "Mã đã được điền sẵn vào form, bạn đừng xóa nhé.", done: opened }
+              ? { t: "Mở form", d: "Mã đã được điền sẵn vào form, vui lòng không xóa.", done: opened }
               : { t: "Mở form và dán mã", d: "Tới câu “Mã Fillback” ở cuối form, dán mã ở trên vào. Thiếu mã thì lượt không được duyệt.", done: opened },
             { t: "Điền và bấm Gửi", d: `Khoảng ${minutes} phút. Chỗ được giữ tới ${formatDate(turn.hold_until)}.`, done: false },
             { t: "Quay lại bấm “Tôi đã gửi form”", d: "Fillback sẽ đối chiếu mã và cộng xu cho bạn.", done: false },

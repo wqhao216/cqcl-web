@@ -75,7 +75,7 @@ async function List() {
       <div className="card-soft flex flex-col items-center gap-3 px-6 py-12 text-center">
         <Formi state="sleep" size={112} />
         <p className="t-hl">Bạn chưa đăng form nào</p>
-        <p className="t-sub c2 max-w-[380px]">Dán link form, Fillback lo phần còn lại. Form đầu tiên dùng luôn 10 xu khởi đầu, đủ 10 lượt form Ngắn.</p>
+        <p className="t-sub c2 max-w-[380px]">Dán link form, Fillback tự động xử lý các bước còn lại. Form đầu tiên được dùng ngay 10 xu khởi đầu, tương đương 10 lượt form Ngắn.</p>
         <Button asChild>
           <Link href="/poster/surveys/new">Đăng form đầu tiên</Link>
         </Button>

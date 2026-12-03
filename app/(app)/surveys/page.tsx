@@ -178,7 +178,7 @@ function EmptyList() {
       <Formi state="sleep" size={104} />
       <div className="space-y-1">
         <p className="t-hl">Chưa có form hợp với bạn</p>
-        <p className="t-sub c2 max-w-[360px]">Hoàn thiện hồ sơ để thấy nhiều form hơn, hoặc quay lại sau ít phút nhé.</p>
+        <p className="t-sub c2 max-w-[360px]">Hoàn thiện hồ sơ để thấy nhiều form phù hợp hơn, hoặc quay lại sau ít phút.</p>
       </div>
       <Button asChild variant="outline" size="sm">
         <Link href="/profile">Xem hồ sơ</Link>

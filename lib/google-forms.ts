@@ -191,7 +191,7 @@ export async function connectForm(formId: string): Promise<ConnectResult> {
             createItem: {
               item: {
                 title: CODE_TITLE,
-                description: "Đến từ Fillback thì mã đã được điền sẵn, bạn đừng xóa nhé. Không đến từ Fillback thì để trống.",
+                description: "Nếu bạn đến từ Fillback, mã đã được điền sẵn, vui lòng không xóa. Nếu không, hãy để trống.",
                 questionItem: { question: { required: false, textQuestion: { paragraph: false } } },
               },
               location: { index: (form.items ?? []).length },

@@ -66,7 +66,7 @@ export function TrapPicker({
       ))}
 
       {limit === 2 && traps.length === 1 && (
-        <p className="t-foot rounded-2xl bg-warning-soft px-4 py-2.5">Mới có 1 câu bẫy: Fillback chỉ loại lượt sai từ 2 câu, nên bạn chọn thêm 1 câu nhé.</p>
+        <p className="t-foot rounded-2xl bg-warning-soft px-4 py-2.5">Hiện có 1 câu bẫy, trong khi Fillback chỉ loại lượt sai từ 2 câu. Vui lòng chọn thêm 1 câu.</p>
       )}
 
       {!items && traps.length === 0 && <p className="t-foot c2">Kiểm tra link form ở bước 1 để chọn câu bẫy.</p>}

@@ -23,7 +23,7 @@ export function TurnRating({ turnId }: { turnId: string }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 px-4 py-3">
-      <span className="text-sm font-semibold">{sent ? "Cảm ơn bạn đã chấm điểm!" : "Điền form này có dễ không?"}</span>
+      <span className="text-sm font-semibold">{sent ? "Cảm ơn bạn đã đánh giá" : "Điền form này có dễ không?"}</span>
       <div className="flex" role="radiogroup" aria-label="Chấm từ 1 đến 5 sao" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((v) => (
           <button

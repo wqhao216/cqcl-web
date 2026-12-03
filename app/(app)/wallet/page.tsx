@@ -138,7 +138,7 @@ async function Body() {
               ))}
             </div>
           ) : (
-            <p className="t-sub c2 mt-2">Chưa có giao dịch nào. Điền form đầu tiên để nhận xu nhé.</p>
+            <p className="t-sub c2 mt-2">Chưa có giao dịch nào. Hãy điền form đầu tiên để nhận xu.</p>
           )}
         </section>
 

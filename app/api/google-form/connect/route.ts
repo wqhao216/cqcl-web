@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Thiếu bài hoặc link chỉnh sửa form." }, { status: 400 });
   }
   if (!robotConfigured()) {
-    return NextResponse.json({ error: "Robot Fillback chưa được bật trên máy chủ. Bạn dùng cách thủ công bên dưới nhé." }, { status: 503 });
+    return NextResponse.json({ error: "Robot Fillback chưa được bật trên máy chủ. Vui lòng dùng cách đối soát bằng mã." }, { status: 503 });
   }
   const formId = parseEditFormId(body.editUrl);
   if (!formId) {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const msg = (e as Error).message;
     if (msg === "NO_ACCESS") {
       return NextResponse.json(
-        { error: "Robot chưa vào được form. Bạn kiểm tra đã thêm email robot làm cộng tác viên (quyền chỉnh sửa) chưa nhé." },
+        { error: "Robot chưa truy cập được form. Vui lòng kiểm tra đã thêm email robot làm cộng tác viên với quyền chỉnh sửa." },
         { status: 403 },
       );
     }

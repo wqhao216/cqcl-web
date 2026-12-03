@@ -97,10 +97,10 @@ export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: 
         body: JSON.stringify({ surveyId, answers, other, pages: history }),
       });
       const d = await res.json();
-      if (!res.ok) setError(d.error ?? "Chưa gửi được, bạn thử lại nhé.");
+      if (!res.ok) setError(d.error ?? "Chưa gửi được câu trả lời. Vui lòng thử lại.");
       else onDone(d as RelayResult);
     } catch {
-      setError("Mạng chập chờn, câu trả lời chưa được gửi. Bạn bấm Gửi lại nhé.");
+      setError("Kết nối mạng không ổn định nên câu trả lời chưa được gửi. Vui lòng bấm gửi lại.");
     } finally {
       setBusy(false);
     }

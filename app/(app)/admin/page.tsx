@@ -28,7 +28,7 @@ export default function AdminPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="t-lt">Quản trị</h1>
-        <p className="t-sub c2">Số liệu thật của đợt test, không tính tài khoản thành viên nhóm. Dùng thẳng cho báo cáo.</p>
+        <p className="t-sub c2">Số liệu thực tế của đợt thử nghiệm, không tính tài khoản thành viên nhóm. Có thể dùng trực tiếp cho báo cáo.</p>
       </div>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
         <Body />

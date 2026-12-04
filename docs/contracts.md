@@ -34,7 +34,7 @@ Khóa chống trùng là unique `(reference_code, type, user_id)` của point_tr
 | Hoàn điểm trống từ quỹ | release | `survey:<id>:release:<release_seq>` |
 | Lượt được chấp nhận | earn | `turn:<turn_id>` |
 | Mua gói | purchase | `payment:<mã chuyển khoản>` |
-| Điều chỉnh tay | admin_adjust | `admin:<audit_log id>` |
+| Điều chỉnh tay | admin_adjust | `admin:<p_request_id>` (mã client sinh cho mỗi lần xác nhận, từ Batch A2) |
 | Hoàn tiền cam kết 7 ngày | refund_out | `refund:<mã chuyển khoản>` |
 | Hết hạn lô (sau pilot) | expire | `expire:<batch_id>` |
 
@@ -236,6 +236,14 @@ fn_run_deadlines() chạy bằng pg_cron, mỗi lần ghi 1 dòng job_runs:
 3. Lượt pending_review đến T0 + 72 giờ: đủ 6 điều kiện → accepted (auto_72h); còn lại → ops_review kèm ops_reasons.
 4. Lượt ops_review đến T0 + 120 giờ, chỉ có lý do unmatched và người đăng chưa dán mã lần nào kể từ T0 → accepted (auto_120h).
 5. Gọi fn_refresh_survey_status cho mọi bài open, paused, và bài closed còn quỹ trống.
+
+## 7b. Nhãn và điều chỉnh xu · Batch A2 · RPC quản trị (dòng đầu gọi fn__require_admin, PT015)
+- Cột nhãn: `profiles.is_test`, `surveys.is_seed`, `surveys.is_test` (mặc định false, client không ghi được). Trigger `surveys_test_title`: tiêu đề bắt đầu `[TEST]` thì `is_test = true` (chỉ bật, không tự tắt).
+- `fn_admin_label_accounts(p_emails text[], p_label text) → text[]`: p_label 'team' (is_team_member) hoặc 'test' (is_test), chỉ bật nhãn; trả về email không tìm thấy; tối đa 500 email; ghi audit_log khi nhãn thật sự đổi. Lỗi: PT004.
+- `fn_admin_set_survey_label(p_survey_id uuid, p_label text, p_on boolean) → jsonb {id, title, is_seed, is_test}`: p_label 'seed' hoặc 'test'; ghi audit_log. Lỗi: PT004, PT002.
+- `fn_admin_find_user(p_email text) → jsonb {id, email, available, is_team_member, is_test, is_admin, is_self}` hoặc null.
+- `fn_admin_adjust(p_user_id uuid, p_amount int, p_reason text, p_request_id uuid) → jsonb {duplicate, transaction_id, user_id, amount, available}`: cộng tạo lô earned hạn 24 tháng; trừ theo lô dùng được hết hạn sớm nhất trước, không đụng quỹ form và lô khóa; lý do ít nhất 5 ký tự; cùng p_request_id gọi lại trả duplicate. Lỗi: PT004, PT016 (tự điều chỉnh cho mình), PT002, PT001 (trừ quá số dư).
+- `fn_admin_metrics()`: người dùng thật = không is_team_member, không is_test; số chính bỏ form test, form seed và lượt của chúng; thêm khóa `seed` (surveys, turns, points_earned) và `excluded` (team_accounts, test_accounts, test_surveys).
 
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
 File: components/participant/start-turn-panel.tsx

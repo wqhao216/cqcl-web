@@ -16,7 +16,20 @@ import { TrapPicker } from "@/components/poster/trap-picker";
 import { countWrong, isGoogleFormUrl, type Answers, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { LENGTH_TIERS, PAID_ENABLED, REJECT_REASON, ROBOT_ENABLED, lengthTier, pointsFor, rpc, type MySurvey, type Option } from "@/lib/cqcl";
+import {
+  LENGTH_TIERS,
+  MAX_DEADLINE,
+  MAX_DEADLINE_INPUT,
+  MAX_DEADLINE_LABEL,
+  PAID_ENABLED,
+  REJECT_REASON,
+  ROBOT_ENABLED,
+  lengthTier,
+  pointsFor,
+  rpc,
+  type MySurvey,
+  type Option,
+} from "@/lib/cqcl";
 
 type Question = { id: string; text: string; pass_answer: boolean };
 type SubmitResult =
@@ -97,6 +110,7 @@ export function SurveyForm({
   const points = pointsFor(minutes);
   const needed = points * (turns || 0);
   const workerWarning = WORKER_RE.test([title, objective, ...questions.map((q) => q.text)].join(" "));
+  const deadlineTooLate = !!deadline && new Date(deadline) > new Date(MAX_DEADLINE);
   // Câu bẫy chỉ dùng khi Fillback đọc được câu trả lời: điền trên Fillback hoặc robot đã kết nối
   const trapItems = inspect.kind === "relay" ? inspect.items : robotOn ? robotItems : null;
   const trapsOn = inspect.kind === "relay" || robotOn;
@@ -151,9 +165,10 @@ export function SurveyForm({
     if (!title.trim()) p.push("Thiếu tiêu đề");
     if (!(turns >= 1 && turns <= 500)) p.push("Số lượt cần từ 1 đến 500");
     if (!deadline || new Date(deadline) <= new Date()) p.push("Hạn chót phải sau hiện tại");
+    else if (deadlineTooLate) p.push(`Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`);
     if (!ack) p.push("Chưa xác nhận cam kết xem lượt trong 72 giờ");
     return p;
-  }, [formUrl, prefillUrl, title, turns, deadline, questions, ack, robotOn, inspect]);
+  }, [formUrl, prefillUrl, title, turns, deadline, deadlineTooLate, ack, robotOn, inspect]);
 
   function fields() {
     return {
@@ -449,7 +464,21 @@ export function SurveyForm({
           </label>
           <label className="block space-y-1.5">
             <span className="text-[15px] font-bold">Hạn chót</span>
-            <input type="datetime-local" className={input} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+            <input
+              type="datetime-local"
+              className={input}
+              value={deadline}
+              max={MAX_DEADLINE_INPUT}
+              aria-invalid={deadlineTooLate}
+              onChange={(e) => setDeadline(e.target.value)}
+            />
+            {deadlineTooLate ? (
+              <span role="alert" className="t-cap block text-destructive">
+                Đợt thử nghiệm kết thúc lúc {MAX_DEADLINE_LABEL}, nên hạn chót không được muộn hơn mốc này. Vui lòng chọn ngày sớm hơn.
+              </span>
+            ) : (
+              <span className="t-cap c2 block">Muộn nhất {MAX_DEADLINE_LABEL} (giờ Việt Nam).</span>
+            )}
           </label>
         </div>
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-butter-soft px-4 py-3">

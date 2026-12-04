@@ -30,7 +30,7 @@ begin
                               deadline, screening_questions, target_criteria)
   values (v_u, 'Test M3', 'https://forms.gle/abc123',
           'https://docs.google.com/forms/d/e/xyz/viewform?entry.1=CQCLCODE',
-          6, 40, now() + interval '7 days',
+          6, 40, least(now() + interval '7 days', public.fn__max_deadline()),
           '[{"id": "q1", "text": "Bạn đang học năm 3 hoặc năm 4?", "pass_answer": true}]',
           '{"schools": ["UEH", "UFM"], "years": [3, 4], "major_groups": ["CNTT"]}')
   returning id into v_s;
@@ -74,7 +74,7 @@ begin
                               deadline, screening_questions, ack_72h_rule)
   values (v_u, 'Test M3 bài 2', 'https://forms.gle/def456',
           'https://docs.google.com/forms/d/e/uvw/viewform?entry.1=CQCLCODE',
-          6, 10, now() + interval '7 days',
+          6, 10, least(now() + interval '7 days', public.fn__max_deadline()),
           '[{"id": "q1", "text": "Bạn có đi làm thêm?", "pass_answer": true}]', true)
   returning id into v_s2;
   begin
@@ -102,6 +102,8 @@ begin
   end;
 
   -- T8. Duyệt bài 2 khi ví chỉ còn 10 mà cần 20: trả về, ghi lý do thiếu điểm
+  -- Đóng bài 1 (không hoàn quỹ) để bài 2 không vướng giới hạn 1 form
+  update public.surveys set status = 'closed', close_reason = 'owner_closed', closed_at = now() where id = v_s;
   update public.surveys set status = 'pending_review' where id = v_s2;
   v_r := public.fn_review_survey(v_s2, 'approve', 6, null);
   assert v_r ->> 'result' = 'returned', 'T8: phải trả về';

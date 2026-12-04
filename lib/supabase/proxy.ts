@@ -15,6 +15,14 @@ import {
   type OnboardingStep,
 } from "../onboarding";
 
+const LEGACY_AUTH_PATHS = [
+  "/auth/login",
+  "/auth/sign-up",
+  "/auth/sign-up-success",
+  "/auth/forgot-password",
+  "/auth/update-password",
+];
+
 /**
  * Điều hướng bắt buộc (M1-03):
  * - chưa đăng nhập, trang riêng  → /login?next=<trang đang mở>
@@ -68,8 +76,8 @@ export async function updateSession(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const here = `${pathname}${search}`;
 
-  // Route đăng nhập cũ của template: giữ cho link cũ không chết.
-  if (pathname === "/auth/login") {
+  // Trang đăng nhập/đăng ký bằng mật khẩu cũ của template (đã xóa): chỉ còn đăng nhập Google.
+  if (LEGACY_AUTH_PATHS.includes(pathname)) {
     const next = safeNext(request.nextUrl.searchParams.get("next"));
     return redirectTo(request, supabaseResponse, loginUrl(next));
   }

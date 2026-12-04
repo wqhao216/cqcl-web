@@ -42,7 +42,7 @@ begin
   values (v_poster, 'pending_review', 'test m6',
           'https://docs.google.com/forms/d/e/TEST/viewform',
           'https://docs.google.com/forms/d/e/TEST/viewform?entry.1=CQCLCODE',
-          6, 3, now() + interval '7 days', true,
+          6, 3, least(now() + interval '7 days', public.fn__max_deadline()), true,
           '{"schools": ["UEH"]}'::jsonb,
           '[{"id": "q1", "text": "Bạn đang đi làm thêm?", "pass_answer": true}]'::jsonb)
   returning id into v_s;

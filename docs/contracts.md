@@ -115,7 +115,7 @@ code_not_found (1, bài nào cũng có) · criteria_mismatch (2) · attention_ch
 
 ### Hàm đọc
 - wallet_available(p_user_id uuid) → int: điểm dùng được, đã trừ điểm khóa và lô quá hạn.
-- has_active_boost(p_user_id uuid) → boolean: còn Gói Tăng tốc trong hạn, quyết định giới hạn 1 hay 3 bài.
+- has_active_boost(p_user_id uuid) → boolean: còn Gói Tăng tốc trong hạn. Từ Batch A1 không còn ảnh hưởng giới hạn số form (luôn là 1).
 - fund_free_points(p_survey_id uuid) → int: điểm trong quỹ trừ điểm đang khóa theo mục 0.3.
 
 ### ledger_post(p_user_id uuid, p_type ledger_type, p_amount int, p_reference text, p_breakdown jsonb default '[]', p_survey_id uuid default null, p_turn_id uuid default null, p_reason text default null) → bigint
@@ -150,7 +150,7 @@ Khóa dòng surveys. Gọi lại nhiều lần không sai lệch. Thứ tự:
 Hạo gọi ở cuối fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns, fn_reject_turn. Tác vụ mỗi giờ gọi cho mọi bài open, paused và bài closed còn quỹ trống.
 
 ### fn_submit_survey(p_survey_id uuid) → jsonb · RPC · M3-02
-- Kiểm tra: đúng chủ bài; bài ở draft hoặc returned; đủ trường bắt buộc; deadline sau hiện tại; ack_72h_rule = true; 1 đến 2 câu sàng lọc; mã trong target_criteria có trong danh mục; số bài pending_review, open, paused hiện có < 1 (3 nếu has_active_boost).
+- Kiểm tra: đúng chủ bài; bài ở draft hoặc returned; đủ trường bắt buộc; deadline sau hiện tại và không muộn hơn app_settings.max_deadline (PT021); ack_72h_rule = true; 0 đến 2 câu sàng lọc; mã trong target_criteria có trong danh mục; số bài pending_review, open, paused hiện có < 1, kể cả khi có Gói Tăng tốc.
 - Số điểm cần = turns_needed × coalesce(points_per_turn, expected_points).
 - Đủ điểm: chuyển pending_review, trả `{"result": "pending_review"}`.
 - Thiếu điểm: bài về hoặc giữ draft, trả `{"result": "insufficient_points", "needed": 80, "available": 32, "shortfall": 48}`.
@@ -162,7 +162,7 @@ Before update trên surveys: form_url, prefill_url hoặc declared_minutes đổ
 ### fn_review_survey(p_survey_id uuid, p_decision text, p_approved_minutes int, p_reason text) → jsonb · M3-03
 - Trước 02/12 chỉ chạy trong SQL Editor (auth.uid() rỗng, ghi tên người làm trong p_reason). Từ M12, người có is_admin gọi; không duyệt bài của chính mình (PT016).
 - (0) Khóa dòng surveys, kiểm tra status = pending_review; sai thì PT002.
-- p_decision approve: p_approved_minutes bắt buộc (3 đến 8). (1) ghi approved_minutes; (2) kiểm tra wallet_available của người đăng; không đủ thì chuyển returned, review_note ghi số điểm cần bổ sung, kết thúc; (3) gọi hold_to_fund(id, turns_needed × points_per_turn, 'survey:<id>:open') trong khối `begin … exception when sqlstate 'PT001'`; bắt được thì xử lý như bước 2, lỗi khác raise lại; (4) chuyển open, tạo share_slug 8 ký tự, ghi opened_at, reviewed_by, reviewed_at; (5) ghi audit_log.
+- p_decision approve: p_approved_minutes bắt buộc (3 đến 15); hạn chót quá max_deadline thì PT021; người đăng còn form khác pending_review, open hoặc paused thì PT005. (1) ghi approved_minutes; (2) kiểm tra wallet_available của người đăng; không đủ thì chuyển returned, review_note ghi số điểm cần bổ sung, kết thúc; (3) gọi hold_to_fund(id, turns_needed × points_per_turn, 'survey:<id>:open') trong khối `begin … exception when sqlstate 'PT001'`; bắt được thì xử lý như bước 2, lỗi khác raise lại; (4) chuyển open, tạo share_slug 8 ký tự, ghi opened_at, reviewed_by, reviewed_at; (5) ghi audit_log.
 - return hoặc reject: bắt buộc p_reason, ghi vào review_note, ghi audit_log.
 
 ### fn_close_survey(p_survey_id uuid, p_reason close_reason) → jsonb · RPC cho owner_closed, nội bộ cho lý do khác · M7-01
@@ -259,7 +259,7 @@ Chưa đăng nhập thì nút Tham gia dẫn tới /login?next=/s/<slug>.
 | INVALID_STATE | PT002 | Bài hoặc lượt không ở trạng thái cho phép thao tác này |
 | NOT_OWNER | PT003 | Bạn không có quyền với mục này |
 | MISSING_FIELDS | PT004 | Còn thiếu thông tin bắt buộc |
-| OPEN_LIMIT_REACHED | PT005 | Bạn đã có bài đang mở hoặc đang chờ duyệt |
+| OPEN_LIMIT_REACHED | PT005 | Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng |
 | PROFILE_INCOMPLETE | PT006 | Bạn cần hoàn tất hồ sơ trước |
 | SURVEY_NOT_OPEN | PT007 | Bài đang tạm dừng hoặc đã đóng |
 | OWN_SURVEY | PT008 | Bạn không thể điền bài của chính mình |
@@ -275,6 +275,7 @@ Chưa đăng nhập thì nút Tham gia dẫn tới /login?next=/s/<slug>.
 | CRITERIA_MISMATCH | PT018 | Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài |
 | SURVEY_OPEN_NEEDS_FUND | PT019 | Lỗi kỹ thuật: mở bài phải qua hàm duyệt |
 | APPEND_ONLY | PT020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
+| DEADLINE_TOO_LATE | PT021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
 
 Bản ghi không tìm thấy: với người dùng trả PT003 để không lộ bản ghi có tồn tại hay không; với quản trị trả PT002.
 

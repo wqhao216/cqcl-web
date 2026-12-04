@@ -33,7 +33,7 @@ begin
   perform public.fn_save_survey_draft(v_s, jsonb_build_object(
     'title', 'Test PC', 'objective', 'Thử', 'form_url', 'https://forms.gle/abc',
     'prefill_url', 'https://docs.google.com/forms/d/e/x/viewform?entry.1=CQCLCODE',
-    'declared_minutes', 4, 'turns_needed', 3, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 4, 'turns_needed', 3, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'target_criteria', '{"schools": ["UEH"]}'::jsonb,
     'screening_questions', '[{"id": "q1", "text": "Bạn là sinh viên?", "pass_answer": true}]'::jsonb,
     'allowed_reject_reasons', '["criteria_mismatch"]'::jsonb, 'ack_72h_rule', true));

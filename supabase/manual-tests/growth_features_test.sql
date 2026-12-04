@@ -38,7 +38,7 @@ begin
   values (v_poster, 'pending_review', 'test growth',
           'https://docs.google.com/forms/d/e/OLD/viewform',
           'https://docs.google.com/forms/d/e/OLD/viewform?entry.1=CQCLCODE',
-          5, 3, now() + interval '7 days', true)
+          5, 3, least(now() + interval '7 days', public.fn__max_deadline()), true)
   returning id into v_s;
   perform public.hold_to_fund(v_s, 3, 'survey:' || v_s::text || ':open');
   update public.surveys set status = 'open', approved_minutes = 5, share_slug = 'G' || substr(v_s::text, 1, 6), opened_at = now()
@@ -174,7 +174,7 @@ begin
   -- G8. Điểm theo độ dài: 7 phút = 2 điểm (1 gói = 15 lượt), 12 phút = 3 điểm (1 gói = 10 lượt), 16 phút bị chặn
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   insert into public.surveys (poster_id, status, title, declared_minutes, turns_needed, deadline)
-  values (v_poster, 'draft', 'form vừa', 7, 5, now() + interval '7 days') returning id into u;
+  values (v_poster, 'draft', 'form vừa', 7, 5, least(now() + interval '7 days', public.fn__max_deadline())) returning id into u;
   assert (select expected_points from public.surveys where id = u) = 2, 'G8: 7 phút phải 2 điểm';
   assert public.fn__pack_turns(2) = 15 and public.fn__pack_turns(3) = 10 and public.fn__pack_turns(1) = 30,
          'G8: 1 gói = 30 lượt Ngắn / 15 Vừa / 10 Dài';

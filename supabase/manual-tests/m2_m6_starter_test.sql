@@ -116,7 +116,7 @@ begin
   values (v_poster, 'pending_review', 'test starter 1',
           'https://docs.google.com/forms/d/e/TESTS1/viewform',
           'https://docs.google.com/forms/d/e/TESTS1/viewform?entry.1=CQCLCODE',
-          6, 3, now() + interval '7 days', true,
+          6, 3, least(now() + interval '7 days', public.fn__max_deadline()), true,
           '{"schools": ["UEH"]}'::jsonb,
           '[{"id": "q1", "text": "Bạn đang đi làm thêm?", "pass_answer": true}]'::jsonb)
   returning id into v_s1;
@@ -177,7 +177,7 @@ begin
   values (v_poster, 'pending_review', 'test starter 2',
           'https://docs.google.com/forms/d/e/TESTS2/viewform',
           'https://docs.google.com/forms/d/e/TESTS2/viewform?entry.1=CQCLCODE',
-          4, 3, now() + interval '7 days', true,
+          4, 3, least(now() + interval '7 days', public.fn__max_deadline()), true,
           '{"schools": ["UEH"]}'::jsonb,
           '[{"id": "q1", "text": "Bạn đang đi làm thêm?", "pass_answer": true}]'::jsonb)
   returning id into v_s2;

@@ -1,4 +1,4 @@
-# Bàn giao cho Hạo · 03/12/2026
+# Bàn giao cho Hạo · 03–04/12/2026
 
 *Uyên làm cùng Claude trong ngày 03/12. Toàn bộ code nằm trên nhánh `design/fillback`, tách từ `main` tại commit `9610c92` (Merge PR #16). `main` chưa có commit mới nên **không có xung đột**. Chưa push, chưa mở PR, chưa đụng database dev và Vercel.*
 
@@ -24,6 +24,8 @@
 6. **Đặt biến môi trường trên Vercel**, xem mục 4.
 7. **Thêm 2 secret GitHub** `FILLBACK_URL` và `CRON_SECRET`, để lịch chạy mỗi 5 phút tự duyệt các lượt chờ quá 72 giờ (và đồng bộ robot nếu sau này bật).
 8. **Chạy kiểm thử**, xem mục 5.
+
+**Bản mới nhất (04/12, sáng):** kết quả 9 mục review ở **mục 9–10**, bảng tổng hợp các trường hợp form ở **mục 11**, các sửa giao diện cuối ở **mục 12**. Trước khi merge, Hạo chạy `npm run build` và `npm run lint`: bên Claude chỉ kiểm được kiểu (tsc) cho các file đã sửa, chưa chạy build đầy đủ.
 
 ---
 
@@ -329,3 +331,20 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 - Người điền **khiếu nại** khi bị từ chối: database có trạng thái `disputed`, `ops_review` nhưng chưa có nút; pilot xử lý qua email hỗ trợ.
 - Lượt có cờ mà người đăng không xem: không tự duyệt, chỉ có tạm dừng 48 giờ thúc người đăng; chưa có hàng chờ cho nhóm vận hành.
 - Đối soát tự động cho nền tảng ngoài Google (webhook Tally, Typeform, API MS Forms).
+
+---
+
+## 12. Sửa giao diện sau khi Uyên xem lại (04/12, 07:40–08:05)
+
+| Thay đổi | File |
+|---|---|
+| Câu hỏi sàng lọc **không bắt buộc** (0–2 câu). Mặc định không có câu nào; câu để trống bị bỏ qua. `fn_submit_survey` đổi điều kiện thành "tối đa 2 câu". Thêm test R12 (0 câu gửi được, 3 câu bị chặn). | `survey-form.tsx`, migration, `relay_quality_test.sql` |
+| Nút **"Xem thử như người điền"** ở bước 1 khi form điền được trong app: hiện form đúng như người điền thấy, bấm "Gửi thử" không gửi gì về Google; kết quả báo người điền sẽ thấy gì, có chấm câu bẫy nếu đã chọn. Route mới `GET /api/form/preview?url=` (cần đăng nhập, chỉ đọc, không cần database). | `relay-form.tsx` (thêm `previewUrl`), `survey-form.tsx`, `app/api/form/preview/route.ts` |
+| Nút **"Đăng bằng mã lượt, không cần kiểm tra"** khi bước Kiểm tra link lỗi, và **"Dùng mã lượt"** khi người đăng không muốn điền trong app. Trước đây kiểm tra lỗi là kẹt, không đăng được. | `survey-form.tsx` |
+| Lỗi "Could not find the function … schema cache" (database chưa chạy migration) hiện câu tiếng Việt dễ hiểu. | `lib/cqcl.ts` (`friendlyError`) |
+| **Bảng giá gọn lại:** mỗi thẻ chỉ tên, giá, một dòng mô tả, 3 lợi ích, nút. Gói Tăng tốc hiện bảng 3 dòng số lượt (30/15/10). Bỏ giá mỗi lượt và xu người điền khỏi thẻ; "gấp đôi xu" và "tối đa 5 gói" chuyển xuống câu hỏi thường gặp. | `app/(app)/pricing/page.tsx` |
+
+Kiểm thử: 8 file đều đạt (thêm R12). Kiểu (tsc) không lỗi ở các file đã sửa.
+
+**Còn chờ nhóm chốt:** tên trên menu "Gói Premium" hay "Gói Tăng tốc" (hiện menu và tiêu đề trang ghi "Gói Premium", trong trang ghi "Gói Tăng tốc").
+

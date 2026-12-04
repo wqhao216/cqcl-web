@@ -49,6 +49,17 @@ export async function POST(request: Request) {
     });
   } catch (e) {
     const msg = (e as Error).message;
+    if (msg === "NOT_PUBLISHED" || msg === "NOT_ACCEPTING") {
+      return NextResponse.json(
+        {
+          error:
+            msg === "NOT_PUBLISHED"
+              ? "Form chưa được xuất bản. Vui lòng bấm Xuất bản trong Google Form rồi bấm Kết nối lại."
+              : "Form đang tắt nhận câu trả lời. Vui lòng bật lại rồi bấm Kết nối lại.",
+        },
+        { status: 400 },
+      );
+    }
     if (msg === "NO_ACCESS") {
       return NextResponse.json(
         { error: "Robot chưa truy cập được form. Vui lòng kiểm tra đã thêm email robot làm cộng tác viên với quyền chỉnh sửa." },

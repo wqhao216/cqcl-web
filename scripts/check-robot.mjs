@@ -46,6 +46,8 @@ const save = () => {
 };
 const explain = (msg) => {
   if (msg === "NO_ACCESS") return "Robot chưa vào được form: thêm email robot làm cộng tác viên với quyền CHỈNH SỬA (nút ⋮ → Thêm cộng tác viên).";
+  if (msg === "NOT_PUBLISHED") return "Form chưa xuất bản: bấm Xuất bản trong Google Form rồi chạy lại.";
+  if (msg === "NOT_ACCEPTING") return "Form đang tắt nhận câu trả lời: bật lại rồi chạy lại.";
   if (/GOOGLE_AUTH/.test(msg)) return `Khóa robot không hợp lệ (${msg}). Tạo khóa JSON mới rồi thử lại.`;
   if (/has not been used|is disabled|SERVICE_DISABLED/i.test(msg)) return "Chưa bật Google Forms API cho dự án Google Cloud. Bật API rồi chờ 1–2 phút.";
   return msg;

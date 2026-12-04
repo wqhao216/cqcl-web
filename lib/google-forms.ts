@@ -71,7 +71,22 @@ export function parseEditFormId(url: string): string | null {
 }
 
 type FormItem = { itemId: string; title?: string; questionItem?: { question: { questionId: string; textQuestion?: object } } };
-type Form = { formId: string; info: { title?: string; documentTitle?: string; description?: string }; responderUri: string; items?: FormItem[] };
+type Form = {
+  formId: string;
+  info: { title?: string; documentTitle?: string; description?: string };
+  responderUri: string;
+  items?: FormItem[];
+  /** Form tạo theo cách xuất bản mới của Google (từ 2025). Không có trường này = form cũ, luôn mở. */
+  publishSettings?: { publishState?: { isPublished?: boolean; isAcceptingResponses?: boolean } };
+};
+
+/** Form chưa xuất bản hoặc đang tắt nhận câu trả lời thì người điền không mở được link điền sẵn. */
+function publishProblem(form: Form): "NOT_PUBLISHED" | "NOT_ACCEPTING" | null {
+  const st = form.publishSettings?.publishState;
+  if (st?.isPublished === false) return "NOT_PUBLISHED";
+  if (st?.isAcceptingResponses === false) return "NOT_ACCEPTING";
+  return null;
+}
 
 function findCodeQuestion(form: Form): string | null {
   const item = (form.items ?? []).find(
@@ -205,6 +220,8 @@ export async function connectForm(formId: string): Promise<ConnectResult> {
     added = true;
   }
   if (!questionId) throw new Error("GOOGLE_API: không thêm được câu Mã Fillback");
+  const problem = publishProblem(form);
+  if (problem) throw new Error(problem);
   const entry = parseInt(questionId, 16);
   const formUrl = form.responderUri.split("?")[0];
   return {

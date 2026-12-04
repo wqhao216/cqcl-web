@@ -65,6 +65,15 @@ export function parseEditFormId(url) {
     const m = url.trim().match(/docs\.google\.com\/forms\/d\/(?!e\/)([a-zA-Z0-9_-]{20,})/);
     return m ? m[1] : null;
 }
+/** Form chưa xuất bản hoặc đang tắt nhận câu trả lời thì người điền không mở được link điền sẵn. */
+function publishProblem(form) {
+    const st = form.publishSettings?.publishState;
+    if (st?.isPublished === false)
+        return "NOT_PUBLISHED";
+    if (st?.isAcceptingResponses === false)
+        return "NOT_ACCEPTING";
+    return null;
+}
 function findCodeQuestion(form) {
     const item = (form.items ?? []).find((i) => i.questionItem?.question?.textQuestion && CODE_TITLES.some((re) => re.test((i.title ?? "").trim())));
     return item?.questionItem?.question.questionId ?? null;
@@ -166,6 +175,9 @@ export async function connectForm(formId) {
     }
     if (!questionId)
         throw new Error("GOOGLE_API: không thêm được câu Mã Fillback");
+    const problem = publishProblem(form);
+    if (problem)
+        throw new Error(problem);
     const entry = parseInt(questionId, 16);
     const formUrl = form.responderUri.split("?")[0];
     return {

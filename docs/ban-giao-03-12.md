@@ -214,7 +214,7 @@ git checkout design/fillback
 | 4 | Cờ bật/tắt mua gói | Hai lớp: biến `NEXT_PUBLIC_PAID_ENABLED=true` (giao diện; trống thì nút mua hiện "Sắp mở", ẩn gợi ý mua) và bảng `app_settings.paid_enabled` (database chặn tạo đơn, mặc định `false`). Paid GO: bật cả hai. | G7 (cờ tắt → PT002) |
 | 5 | Ẩn robot khi chưa đặt `NEXT_PUBLIC_ROBOT_EMAIL` | Ẩn mục kết nối robot ở trang đăng form và trang Quản lý lượt. Google Form bắt đăng nhập hoặc có câu tải tệp: báo "tắt cài đặt đó rồi bấm Kiểm tra lại", và **cho dùng mã lượt** như form ngoài Google (thêm câu "Mã Fillback", dán cột mã từ Sheet). `fn_submit_survey` không còn bắt link điền sẵn với Google Form mở ngoài. Nhờ vậy nếu cách điền trong app hỏng, Google Form vẫn đăng được. | R9 |
 | 6 | Khám phá xen kẽ 1 form có gói, 1 form Free | `fn_list_surveys_for_me` đánh số trong từng nhóm rồi xếp xen kẽ. "Có gói" = còn lượt mua chưa thưởng. | Các test đọc danh sách vẫn đạt |
-| 8 | Thử robot với form Gmail và form UEH | Code robot có sẵn (kết nối, thêm câu "Mã Fillback", đọc câu trả lời, chấm câu bẫy). Thêm `scripts/check-robot.mjs` để thử trọn vòng trên form thật bằng đúng code robot (`scripts/robot-lib.mjs` sinh từ `lib/google-forms.ts`), xem mục 10. Kết quả thử: xem mục 10. | Thử giả lập: kết nối + thêm câu mã + tìm mã + ghép câu trả lời đạt; báo đúng lỗi chưa cấp quyền và lỗi dán nhầm link |
+| 8 | Thử robot với form Gmail và form UEH | Code robot có sẵn (kết nối, thêm câu "Mã Fillback", đọc câu trả lời, chấm câu bẫy). Thêm `scripts/check-robot.mjs` để thử trọn vòng trên form thật bằng đúng code robot (`scripts/robot-lib.mjs` sinh từ `lib/google-forms.ts`), xem mục 10. | ✅ **Đạt trên Google thật** (04/12, 07:36–07:38, form Gmail có "Giới hạn 1 lần trả lời"): kết nối, tự thêm câu mã, link điền sẵn tự điền đúng mã, robot tìm thấy mã sau ~1 phút, ghép đúng 3/3 câu (trắc nghiệm + 2 hàng lưới) |
 | 9 | Câu trả lời có bị lưu/log không | **Không.** Route `/api/form/relay` không có `console.*`, không ghi database nội dung câu trả lời; chỉ gửi mã lượt và số câu bẫy sai cho database. `plugin_events.detail` chỉ chứa kết quả của `fn_report_submitted`/`fn_accept_turns` (id lượt, trạng thái) hoặc thông báo lỗi SQL. Lỗi mạng khi gửi tới Google được bắt lại, không in nội dung. Bộ nhớ tạm 3 phút chỉ giữ cấu trúc form công khai, không giữ câu trả lời. | Rà code |
 
 Kiểm thử: 8 file đều đạt sau khi sửa.
@@ -257,7 +257,22 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 
 **Robot dùng cho:** Google Form bắt đăng nhập (giới hạn 1 câu trả lời, thu email đã xác minh, giới hạn trong trường). Người điền vẫn điền form gốc (đăng nhập Google như bình thường) qua link điền sẵn có mã; robot đọc câu trả lời mỗi 5 phút, khớp mã, chấm câu bẫy, tự duyệt. Người đăng không phải dán cột mã.
 
-**Điều chưa từng kiểm trên Google thật:** link điền sẵn dùng `entry = parseInt(questionId, 16)` (đổi mã câu hỏi của Forms API sang mã `entry.` của link). Sai chỗ này thì ô mã trống và robot không tìm thấy ai. `check-robot.mjs` kiểm đúng chỗ này.
+**Kết quả thử thật (04/12, 07:36–07:38)**, tài khoản robot `fillback-robot@thaouyennnn.iam.gserviceaccount.com` (dự án Google Cloud cá nhân của Uyên), form test bằng Gmail bật "Giới hạn ở 1 lần trả lời":
+
+| Bước | Kết quả |
+|---|---|
+| Đăng nhập bằng khóa robot, gọi Forms API | ✅ |
+| Đọc form (robot là cộng tác viên chỉnh sửa) | ✅ 4 câu, ~3 phút |
+| Tự thêm câu "Mã Fillback" | ✅ |
+| Link điền sẵn `entry = parseInt(questionId, 16)` | ✅ ô mã tự hiện đúng `FBTESTQ47GJ` |
+| Robot đọc câu trả lời, tìm mã | ✅ sau ~1 phút |
+| Ghép câu trả lời với câu hỏi (để chấm câu bẫy) | ✅ 3/3: trắc nghiệm + 2 hàng lưới |
+
+**Phát hiện khi thử và đã sửa:** form chưa bấm **Xuất bản** (cách xuất bản mới của Google) thì robot vẫn kết nối được nhưng người điền không mở được link. `connectForm` nay đọc `publishSettings.publishState`: chưa xuất bản → báo "Form chưa được xuất bản…"; tắt nhận câu trả lời → báo "Form đang tắt nhận câu trả lời…". Form cũ không có trường này thì coi như mở.
+
+**Chưa thử:** thêm email robot làm cộng tác viên cho form tài khoản UEH (trường có thể chặn chia sẻ ra ngoài). Nếu bị chặn, form UEH vẫn đi đường dán mã.
+
+**Gợi ý cho bản chính thức:** tạo dự án Google Cloud riêng `Fillback` (Hạo làm Owner) và tài khoản robot mới trong đó; tài khoản robot hiện tại nằm trong dự án cá nhân của Uyên, chỉ dùng để thử.
 
 ### Tạo tài khoản robot (1 lần, ~10 phút, dùng Gmail cá nhân)
 1. Vào console.cloud.google.com bằng Gmail cá nhân (tài khoản UEH có thể bị trường chặn tạo dự án hoặc tạo khóa).

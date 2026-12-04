@@ -96,7 +96,7 @@ async function Body() {
           }
         />
         <LinkRow href={`mailto:${SUPPORT_EMAIL}`} label="Liên hệ nhóm Fillback" note={SUPPORT_EMAIL} external />
-        <LinkRow href="/pricing" label="Gói Premium và câu hỏi thường gặp" />
+        <LinkRow href="/pricing" label="Gói Tăng tốc và câu hỏi thường gặp" />
       </Group>
 
       <Group title="Pháp lý">

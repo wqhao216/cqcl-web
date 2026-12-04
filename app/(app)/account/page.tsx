@@ -1,4 +1,4 @@
-// Trang Tài khoản: gom Ví xu, Gói Premium, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
+// Trang Tài khoản: gom Ví xu, Gói Tăng tốc, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
 import Link from "next/link";
 import { Suspense } from "react";
 import { FeedbackDialog } from "@/components/account/feedback-dialog";
@@ -124,7 +124,7 @@ async function Body() {
 
       <div className="space-y-4">
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
-          <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Premium" note="Gói Tăng tốc: mua thêm lượt cho form khi cần gấp" badge="Mới" />
+          <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Tăng tốc" note="Mua thêm lượt cho form khi cần gấp" badge="Mới" />
           <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />

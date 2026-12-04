@@ -346,5 +346,5 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 
 Kiểm thử: 8 file đều đạt (thêm R12). Kiểu (tsc) không lỗi ở các file đã sửa.
 
-**Còn chờ nhóm chốt:** tên trên menu "Gói Premium" hay "Gói Tăng tốc" (hiện menu và tiêu đề trang ghi "Gói Premium", trong trang ghi "Gói Tăng tốc").
+**Còn chờ nhóm chốt:** tên trên menu "Gói Tăng tốc" hay "Gói Tăng tốc" (hiện menu và tiêu đề trang ghi "Gói Tăng tốc", trong trang ghi "Gói Tăng tốc").
 

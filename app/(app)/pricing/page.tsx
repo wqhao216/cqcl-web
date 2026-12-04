@@ -1,4 +1,4 @@
-// Gói Premium. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
+// Gói Tăng tốc. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
 // Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền nhận gấp đôi xu (thưởng bằng xu cơ bản).
 import { Suspense } from "react";
 import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
@@ -7,7 +7,7 @@ import { Icon } from "@/components/brand/icons";
 import { BUYABLE_STATUS, LENGTH_TIERS, MAX_PACKS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Gói Premium" };
+export const metadata = { title: "Gói Tăng tốc" };
 
 const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "fillback.team@gmail.com";
 

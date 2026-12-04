@@ -18,7 +18,7 @@ const MAIN: NavItem[] = [
 // Lối tắt phụ trong cột trái trên máy tính
 const SUB: { href: string; label: string; icon: IconName }[] = [
   { href: "/wallet", label: "Ví xu", icon: "wallet" },
-  { href: "/pricing", label: "Gói Premium", icon: "spark" },
+  { href: "/pricing", label: "Gói Tăng tốc", icon: "spark" },
   { href: "/settings", label: "Cài đặt", icon: "gear" },
 ];
 

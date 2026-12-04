@@ -89,6 +89,49 @@ export function toViewUrl(input) {
 export function publicIdFromUrl(url) {
     return url.match(/\/forms\/(?:u\/\d+\/)?d\/e\/([A-Za-z0-9_-]{20,})/)?.[1] ?? null;
 }
+/** Trang trung gian của link rút gọn (forms.gle → proxy.link.app): không có dữ liệu form, chuyển tiếp bằng JavaScript. */
+export function shortlinkNext(html) {
+    if (/FB_PUBLIC_LOAD_DATA_/.test(html))
+        return null;
+    const desk = html.match(/data-desktop-link="([^"]+)"/)?.[1];
+    if (desk)
+        return desk.replace(/&amp;/g, "&");
+    const direct = html.match(/https:\/\/docs\.google\.com\/forms\/(?:u\/\d+\/)?d\/(?:e\/)?[A-Za-z0-9_-]{20,}\/viewform[^"'\s<\\]*/)?.[0];
+    return direct ? direct.replace(/&amp;/g, "&") : null;
+}
+/** Tải trang form. Đi theo tối đa 3 lần chuyển tiếp của trang trung gian forms.gle. */
+export async function fetchFormPage(viewUrl) {
+    let url = viewUrl;
+    for (let hop = 0; hop < 4; hop++) {
+        let res;
+        try {
+            res = await fetch(url, {
+                redirect: "follow",
+                cache: "no-store",
+                headers: { "user-agent": UA, "accept-language": "vi,en;q=0.8" },
+            });
+        }
+        catch {
+            return { ok: false, reason: "network" };
+        }
+        const finalUrl = res.url || url;
+        if (/accounts\.google\.com|ServiceLogin/i.test(finalUrl))
+            return { ok: false, reason: "login", finalUrl };
+        if (/closedform/i.test(finalUrl))
+            return { ok: false, reason: "closed", finalUrl };
+        if (res.status === 404)
+            return { ok: false, reason: "not_found", finalUrl };
+        const html = await res.text();
+        const onGoogleForms = /^https:\/\/docs\.google\.com\//.test(finalUrl);
+        const next = onGoogleForms ? null : shortlinkNext(html);
+        if (!next || next === url) {
+            const stuck = !/FB_PUBLIC_LOAD_DATA_/.test(html) && /proxy\.link\.app|DurableDeepLink/.test(html);
+            return stuck ? { ok: false, reason: "shortlink", finalUrl, html } : { ok: true, html, finalUrl, status: res.status };
+        }
+        url = next;
+    }
+    return { ok: false, reason: "shortlink" };
+}
 const cache = new Map();
 /** Đọc form. Lưu tạm 3 phút theo link để nhiều người mở cùng lúc không gọi Google liên tục. */
 export async function readPublicForm(input, opts = {}) {
@@ -98,29 +141,12 @@ export async function readPublicForm(input, opts = {}) {
     const hit = cache.get(viewUrl);
     if (!opts.fresh && hit && Date.now() - hit.at < 180_000)
         return hit.value;
-    let res;
-    try {
-        res = await fetch(viewUrl, {
-            redirect: "follow",
-            cache: "no-store",
-            headers: { "user-agent": UA, "accept-language": "vi,en;q=0.8" },
-        });
-    }
-    catch {
-        return { ok: false, reason: "network" };
-    }
-    const finalUrl = res.url || viewUrl;
+    const page = await fetchFormPage(viewUrl);
     let value;
-    if (/accounts\.google\.com|ServiceLogin/i.test(finalUrl))
-        value = { ok: false, reason: "login", viewUrl: finalUrl };
-    else if (/closedform/i.test(finalUrl))
-        value = { ok: false, reason: "closed", viewUrl: finalUrl };
-    else if (res.status === 404)
-        value = { ok: false, reason: "not_found" };
-    else {
-        const html = await res.text();
-        value = parseHtml(html, finalUrl);
-    }
+    if (page.ok === true)
+        value = parseHtml(page.html, page.finalUrl);
+    else
+        value = { ok: false, reason: page.reason, viewUrl: page.finalUrl };
     cache.set(viewUrl, { at: Date.now(), value });
     return value;
 }
@@ -337,4 +363,5 @@ export const READ_REASON = {
     not_found: "Link không phải Google Form hoặc form không tồn tại.",
     network: "Không kết nối được tới Google, bạn thử lại sau ít phút.",
     upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
+    shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
 };

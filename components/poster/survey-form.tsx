@@ -27,7 +27,7 @@ const PREFILL_RE = /^https:\/\/docs\.google\.com\/forms\//i;
 type Inspect =
   | { kind: "idle" | "checking" }
   | { kind: "relay"; formId: string; items: FormItem[]; questionCount: number; sections: number }
-  | { kind: "blocked"; reasonText: string }
+  | { kind: "blocked"; reasonText: string; reason?: string }
   | { kind: "other" }
   | { kind: "legacy" }
   | { kind: "error"; text: string };
@@ -130,7 +130,7 @@ export function SurveyForm({
       if (d.relay) {
         setInspect({ kind: "relay", formId: d.formId, items: d.items ?? [], questionCount: d.questionCount ?? 0, sections: d.sections ?? 1 });
       } else {
-        setInspect({ kind: "blocked", reasonText: d.reasonText ?? "" });
+        setInspect({ kind: "blocked", reasonText: d.reasonText ?? "", reason: d.reason });
       }
     } catch {
       setInspect({ kind: "error", text: "Kết nối mạng không ổn định. Vui lòng bấm Kiểm tra lại." });
@@ -301,8 +301,7 @@ export function SurveyForm({
                 <div className="rounded-2xl bg-warning-soft px-4 py-3.5">
                   <p className="text-[15px] font-bold">Form này chưa điền ngay trên Fillback được</p>
                   <p className="t-foot">
-                    {inspect.reasonText || "Fillback chưa đọc được form."} Bạn tắt cài đặt đó rồi bấm Kiểm tra lại để người điền làm ngay trong app,
-                    hoặc dùng mã lượt như bên dưới.
+                    {inspect.reasonText || "Fillback chưa đọc được form."} {blockedHint(inspect.reason)}
                   </p>
                 </div>
                 <CodeSteps google />
@@ -624,4 +623,13 @@ function CodeSteps({ google }: { google?: boolean }) {
       </ol>
     </div>
   );
+}
+
+/** Gợi ý cách gỡ, theo lý do Fillback chưa đọc được form. */
+function blockedHint(reason?: string): string {
+  if (reason === "shortlink") return "Bạn dán link đầy đủ rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
+  if (reason === "closed") return "Bạn mở lại nhận câu trả lời rồi bấm Kiểm tra lại, hoặc dùng mã lượt như bên dưới.";
+  if (reason === "login" || reason === "upload")
+    return "Bạn tắt cài đặt đó rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
+  return "Bạn có thể bấm Kiểm tra lại sau ít phút, hoặc dùng mã lượt như bên dưới.";
 }

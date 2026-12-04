@@ -8,7 +8,7 @@
 // Kết quả lưu trong thư mục kiem-tra-form/: ket-qua.md, form-N.html (trang form), form-N-gui-thu.html (trang Google trả về).
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { looksAccepted, missingRequired, parseHtml, toViewUrl, trapCandidates } from "./relay-lib.mjs";
+import { fetchFormPage, looksAccepted, missingRequired, parseHtml, toViewUrl, trapCandidates } from "./relay-lib.mjs";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const REASON = {
@@ -16,6 +16,8 @@ const REASON = {
   closed: "⚠️ form đang đóng",
   unreadable: "❌ không đọc được dữ liệu form",
   not_found: "❌ không phải link Google Form",
+  shortlink: "❌ không mở được link rút gọn forms.gle (thử dán link đầy đủ docs.google.com/forms/...)",
+  network: "❌ không kết nối được tới Google",
 };
 
 const args = process.argv.slice(2);
@@ -96,16 +98,13 @@ for (let n = 0; n < links.length; n++) {
 
   const view = toViewUrl(link);
   if (!view) { row.read = REASON.not_found; console.log(row.read); continue; }
-  let res;
-  try {
-    res = await fetch(view, { redirect: "follow", headers: { "user-agent": UA, "accept-language": "vi,en;q=0.8" } });
-  } catch (e) { row.read = `❌ lỗi mạng: ${e.message}`; console.log(row.read); continue; }
-  if (/accounts\.google\.com|ServiceLogin/.test(res.url)) { row.read = REASON.login; console.log(row.read); continue; }
-  if (/closedform/.test(res.url)) { row.read = REASON.closed; console.log(row.read); continue; }
-  const html = await res.text();
-  writeFileSync(`kiem-tra-form/${tag}.html`, html);
+  const page = await fetchFormPage(view);
+  if (page.html) writeFileSync(`kiem-tra-form/${tag}.html`, page.html);
+  if (!page.ok) { row.read = REASON[page.reason] ?? page.reason; console.log(row.read); if (page.finalUrl) console.log(`  (dừng ở: ${page.finalUrl})`); continue; }
+  const html = page.html;
+  if (page.finalUrl !== view) console.log(`  (đã mở tới: ${page.finalUrl.slice(0, 110)})`);
 
-  const r = parseHtml(html, res.url);
+  const r = parseHtml(html, page.finalUrl);
   if (!r.ok) { row.read = REASON[r.reason] ?? r.reason; console.log(row.read); continue; }
   const s = r.schema;
   const kinds = {};

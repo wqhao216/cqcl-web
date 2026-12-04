@@ -35,7 +35,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_s := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'relay', 'form_url', 'https://docs.google.com/forms/d/e/1FAIpQLSfRELAYTESTFORMID000/viewform',
-    'declared_minutes', 5, 'turns_needed', 5, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 5, 'turns_needed', 5, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
   perform set_config('request.jwt.claims', json_build_object('sub', v_f1)::text, true);
   begin
@@ -152,7 +152,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_s2 := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'ms forms', 'form_url', 'https://forms.office.com/r/AbCdEf123',
-    'declared_minutes', 5, 'turns_needed', 2, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 5, 'turns_needed', 2, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
   begin
     perform public.fn_set_survey_fill(v_s2, 'link', null, v_traps);
@@ -166,7 +166,7 @@ begin
   update public.surveys set status = 'rejected', review_note = 'test' where id = v_s2;
   v_s3 := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'gg no prefill', 'form_url', 'https://forms.gle/abc123',
-    'declared_minutes', 5, 'turns_needed', 2, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 5, 'turns_needed', 2, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
   -- Google Form không điền trong app được: người điền dán mã như form ngoài Google, không bắt link điền sẵn
   v_r := public.fn_submit_survey(v_s3);
@@ -178,7 +178,7 @@ begin
                  and amount_original = 10), 'R11: 10 xu ban đầu phải dùng được ngay';
   u := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'form đầu tiên', 'form_url', 'https://forms.office.com/r/NewUser1',
-    'declared_minutes', 4, 'turns_needed', 10, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 4, 'turns_needed', 10, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id":"q1","text":"Bạn là sinh viên?","pass_answer":true}]'::jsonb, 'ack_72h_rule', true));
   v_r := public.fn_submit_survey(u);
   assert v_r ->> 'result' = 'pending_review', 'R11: người mới phải gửi duyệt được, nhận ' || v_r::text;
@@ -186,16 +186,18 @@ begin
           where user_id = v_new and source = 'starter'), 'R11: 10 xu hạn 30 ngày';
 
   -- R12. Câu sàng lọc không bắt buộc: 0 câu gửi duyệt được; quá 2 câu bị chặn
+  -- Mỗi tài khoản 1 form chờ duyệt kể cả khi có gói: gỡ form R9 ra trước
+  update public.surveys set status = 'rejected', review_note = 'test' where id = v_s3;
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   u := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'không sàng lọc', 'form_url', 'https://forms.office.com/r/NoScreen1',
-    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[]'::jsonb, 'ack_72h_rule', true));
   v_r := public.fn_submit_survey(u);
   assert v_r ->> 'result' in ('pending_review', 'insufficient_points'), 'R12: 0 câu sàng lọc phải gửi duyệt được, nhận ' || v_r::text;
   u := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'ba câu', 'form_url', 'https://forms.office.com/r/ThreeQ1',
-    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (now() + interval '7 days')::text,
+    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (least(now() + interval '7 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id":"q1","text":"a","pass_answer":true},{"id":"q2","text":"b","pass_answer":true},{"id":"q3","text":"c","pass_answer":true}]'::jsonb,
     'ack_72h_rule', true));
   begin

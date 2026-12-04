@@ -7,7 +7,7 @@ const PT_MESSAGES: Record<string, string> = {
   PT002: "Bài hoặc lượt không ở trạng thái cho phép thao tác này.",
   PT003: "Bạn không có quyền với mục này.",
   PT004: "Còn thiếu thông tin bắt buộc.",
-  PT005: "Bạn đã có bài đang mở hoặc đang chờ duyệt.",
+  PT005: "Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng.",
   PT006: "Bạn cần hoàn tất hồ sơ trước.",
   PT007: "Bài đang tạm dừng hoặc đã đóng.",
   PT008: "Bạn không thể điền bài của chính mình.",
@@ -23,6 +23,7 @@ const PT_MESSAGES: Record<string, string> = {
   PT018: "Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài.",
   PT019: "Lỗi kỹ thuật: mở bài phải qua hàm duyệt.",
   PT020: "Lỗi kỹ thuật: sổ xu không cho sửa.",
+  PT021: "Hạn chót muộn hơn mốc cho phép của đợt thử nghiệm.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

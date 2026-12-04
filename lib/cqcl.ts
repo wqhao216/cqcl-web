@@ -109,6 +109,21 @@ export function formatDate(iso: string | null | undefined): string {
 
 export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
+/** Giờ Việt Nam (UTC+7, không đổi giờ mùa hè) của một thời điểm, dạng "YYYY-MM-DDTHH:mm" của ô datetime-local. */
+export function vnLocalInput(iso: string): string {
+  return new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16);
+}
+
+/** Hạn chót muộn nhất của form trong pilot. Khớp app_settings.max_deadline trong database: sau pilot đổi cả hai. */
+export const MAX_DEADLINE = "2026-12-15T23:59:59+07:00";
+export const MAX_DEADLINE_INPUT = vnLocalInput(MAX_DEADLINE);
+/** "23:59 ngày 15/12/2026" */
+export const MAX_DEADLINE_LABEL = (() => {
+  const [date, time] = MAX_DEADLINE_INPUT.split("T");
+  const [y, m, d] = date.split("-");
+  return `${time} ngày ${d}/${m}/${y}`;
+})();
+
 // Xu mỗi lượt theo độ dài ước tính (được duyệt): Ngắn 3–5 phút = 1, Vừa 6–10 phút = 2, Dài 11–15 phút = 3.
 export function pointsFor(minutes: number | null | undefined): number {
   if (!minutes) return 0;

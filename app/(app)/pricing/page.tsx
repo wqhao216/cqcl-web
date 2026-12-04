@@ -196,6 +196,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
             ["Nếu không đủ lượt thì sao?", "Bạn chỉ trả cho lượt được duyệt. Khi form đóng mà còn lượt chưa có người, Fillback hoàn tiền phần đó trong 7 ngày."],
             ["Vì sao form có gói được điền nhanh hơn?", "Form có gói được đưa lên đầu danh sách Khám phá, và người điền nhận gấp đôi xu cho mỗi lượt nên ưu tiên chọn form của bạn."],
             ["Một form mua được bao nhiêu gói?", `Tối đa ${MAX_PACKS} gói cho mỗi form. Bạn mua được khi form đang chờ duyệt, đang chạy hoặc tạm dừng, không cần đủ xu.`],
+            ["Có gói thì đăng được nhiều form cùng lúc không?", "Không. Mỗi tài khoản chỉ có 1 form chờ duyệt, đang chạy hoặc tạm dừng, dù có gói hay không. Gói Tăng tốc chỉ thêm lượt cho form đó."],
           ].map(([q, a]) => (
             <details key={q} className="card-soft group p-5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold">

@@ -27,7 +27,7 @@ begin
   v_s := public.fn_save_survey_draft(null, jsonb_build_object(
     'title', 'Test Q', 'form_url', 'https://forms.gle/q',
     'prefill_url', 'https://docs.google.com/forms/d/e/q/viewform?entry.1=CQCLCODE',
-    'declared_minutes', 4, 'turns_needed', 3, 'deadline', (now() + interval '3 days')::text,
+    'declared_minutes', 4, 'turns_needed', 3, 'deadline', (least(now() + interval '3 days', public.fn__max_deadline()))::text,
     'screening_questions', '[{"id": "q1", "text": "a", "pass_answer": true}]'::jsonb, 'ack_72h_rule', true));
   perform public.fn_submit_survey(v_s);
   perform set_config('request.jwt.claims', '{}', true);

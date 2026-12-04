@@ -22,7 +22,7 @@
    git checkout main && git pull && supabase db push
    ```
 6. **Đặt biến môi trường trên Vercel**, xem mục 4.
-7. **Thêm 2 secret GitHub** `FILLBACK_URL` và `CRON_SECRET`, để robot chạy mỗi 5 phút và tự duyệt các lượt chờ quá 72 giờ.
+7. **Thêm 2 secret GitHub** `FILLBACK_URL` và `CRON_SECRET`, để lịch chạy mỗi 5 phút tự duyệt các lượt chờ quá 72 giờ (và đồng bộ robot nếu sau này bật).
 8. **Chạy kiểm thử**, xem mục 5.
 
 ---
@@ -42,7 +42,7 @@ Người đăng dán link rồi bấm **Kiểm tra**. Fillback chọn 1 trong 3 
 | Trường hợp | Cách | Người đăng làm gì |
 |---|---|---|
 | Google Form công khai | **Điền ngay trên Fillback**: Fillback hiện lại form trong app, gửi câu trả lời về Google Form gốc, Google nhận xong thì lượt được duyệt | Không làm gì thêm |
-| Google Form bắt đăng nhập hoặc có câu tải tệp | **Robot**: thêm email robot làm cộng tác viên; robot tự thêm câu "Mã Fillback" và đọc câu trả lời mỗi 5 phút | Thêm 1 email cộng tác viên |
+| Google Form bắt đăng nhập (giới hạn trong trường, giới hạn 1 câu trả lời…) hoặc có câu tải tệp | Báo lý do, gợi ý **tắt cài đặt đó rồi bấm Kiểm tra lại**; nếu không tắt được thì **dán mã** như dòng dưới. (Robot chỉ hiện khi đặt `NEXT_PUBLIC_ROBOT_EMAIL`; pilot không bật.) | Tắt cài đặt, hoặc thêm câu "Mã Fillback" |
 | MS Forms, Tally, Typeform… | **Dán mã**: người điền dán mã của mình vào câu "Mã Fillback"; người đăng tải file kết quả rồi dán cột mã vào Fillback | Thêm 1 câu hỏi vào form |
 
 Ngoài ra:
@@ -126,7 +126,7 @@ Hàm nào khóa nhiều bảng đều theo thứ tự `surveys → wallets → b
 
 | File | Việc |
 |---|---|
-| `lib/gform-public.ts` | Đọc Google Form công khai (dữ liệu `FB_PUBLIC_LOAD_DATA_` trong trang viewform) và gửi hộ tới `/formResponse`. **Google không công bố hai cơ chế này**; khi lỗi, app báo rõ và người đăng chuyển sang robot. |
+| `lib/gform-public.ts` | Đọc Google Form công khai (dữ liệu `FB_PUBLIC_LOAD_DATA_` trong trang viewform) và gửi hộ tới `/formResponse`. **Google không công bố hai cơ chế này**; khi lỗi, app báo rõ lý do và người đăng chuyển sang dán mã. Đi theo trang trung gian của link `forms.gle` (`fetchFormPage`). |
 | `lib/form-schema.ts` | Cấu trúc form dùng chung, hàm chấm câu bẫy `countWrong`, hàm ước tính thời lượng. |
 | `lib/google-forms.ts` | Robot: JWT RS256 của tài khoản dịch vụ, gọi Forms API, thêm câu "Mã Fillback", đọc câu trả lời. |
 | `app/api/form/inspect` | Kiểm tra link khi đăng form. |
@@ -214,9 +214,12 @@ git checkout design/fillback
 | 4 | Cờ bật/tắt mua gói | Hai lớp: biến `NEXT_PUBLIC_PAID_ENABLED=true` (giao diện; trống thì nút mua hiện "Sắp mở", ẩn gợi ý mua) và bảng `app_settings.paid_enabled` (database chặn tạo đơn, mặc định `false`). Paid GO: bật cả hai. | G7 (cờ tắt → PT002) |
 | 5 | Ẩn robot khi chưa đặt `NEXT_PUBLIC_ROBOT_EMAIL` | Ẩn mục kết nối robot ở trang đăng form và trang Quản lý lượt. Google Form bắt đăng nhập hoặc có câu tải tệp: báo "tắt cài đặt đó rồi bấm Kiểm tra lại", và **cho dùng mã lượt** như form ngoài Google (thêm câu "Mã Fillback", dán cột mã từ Sheet). `fn_submit_survey` không còn bắt link điền sẵn với Google Form mở ngoài. Nhờ vậy nếu cách điền trong app hỏng, Google Form vẫn đăng được. | R9 |
 | 6 | Khám phá xen kẽ 1 form có gói, 1 form Free | `fn_list_surveys_for_me` đánh số trong từng nhóm rồi xếp xen kẽ. "Có gói" = còn lượt mua chưa thưởng. | Các test đọc danh sách vẫn đạt |
+| 8 | Thử robot với form Gmail và form UEH | **Chưa thử, đề xuất bỏ qua cho pilot.** Robot đã ẩn (mục 5); Google Form bắt đăng nhập nay đi đường dán mã, không cần robot. Muốn bật robot sau pilot: tạo service account, đặt `NEXT_PUBLIC_ROBOT_EMAIL` và `GOOGLE_SA_*`, rồi thử lại mục này. | Không áp dụng |
 | 9 | Câu trả lời có bị lưu/log không | **Không.** Route `/api/form/relay` không có `console.*`, không ghi database nội dung câu trả lời; chỉ gửi mã lượt và số câu bẫy sai cho database. `plugin_events.detail` chỉ chứa kết quả của `fn_report_submitted`/`fn_accept_turns` (id lượt, trạng thái) hoặc thông báo lỗi SQL. Lỗi mạng khi gửi tới Google được bắt lại, không in nội dung. Bộ nhớ tạm 3 phút chỉ giữ cấu trúc form công khai, không giữ câu trả lời. | Rà code |
 
 Kiểm thử: 8 file đều đạt sau khi sửa.
+
+Việc ngoài code (nhóm tự làm): Hạo đề nghị thêm đoạn **"Giá thử nghiệm"** vào phần Market size của Decision Paper (45.000đ/gói = 30/15/10 lượt là giá thử trong pilot, sẽ điều chỉnh theo dữ liệu mua thực tế).
 
 ### Mục 7 · Kết quả thử với Google Form thật (04/12, 06:40–06:49)
 

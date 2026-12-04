@@ -177,7 +177,7 @@ export function SurveyForm({
       p_survey_id: id,
       p_mode: inspect.kind === "relay" ? "relay" : "link",
       p_relay_form_id: inspect.kind === "relay" ? inspect.formId : null,
-      p_traps: trapsOn ? traps : [],
+      p_traps: trapsOn && (inspect.kind === "relay" || robotOn) ? traps : [],
     });
     return id;
   }
@@ -290,6 +290,13 @@ export function SurveyForm({
               <p className="t-cap c2">
                 Fillback đọc được {inspect.questionCount} câu hỏi{inspect.sections > 1 ? `, ${inspect.sections} phần` : ""}. Bạn sửa form thì Fillback cập nhật theo.
               </p>
+              <button
+                type="button"
+                onClick={() => setInspect({ kind: "blocked", reasonText: "Bạn chọn để người điền làm trên form gốc.", reason: "manual" })}
+                className="t-cap c2 underline underline-offset-2"
+              >
+                Muốn người điền làm trên form gốc? Dùng mã lượt
+              </button>
             </div>
           </div>
         )}
@@ -299,7 +306,9 @@ export function SurveyForm({
             {!robotOn && (
               <>
                 <div className="rounded-2xl bg-warning-soft px-4 py-3.5">
-                  <p className="text-[15px] font-bold">Form này chưa điền ngay trên Fillback được</p>
+                  <p className="text-[15px] font-bold">
+                    {inspect.reason === "manual" ? "Đối soát bằng mã lượt" : "Form này chưa điền ngay trên Fillback được"}
+                  </p>
                   <p className="t-foot">
                     {inspect.reasonText || "Fillback chưa đọc được form."} {blockedHint(inspect.reason)}
                   </p>
@@ -318,9 +327,18 @@ export function SurveyForm({
         )}
 
         {inspect.kind === "error" && (
-          <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
-            {inspect.text}
-          </p>
+          <div className="space-y-2">
+            <p role="alert" className="t-sub rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
+              {inspect.text}
+            </p>
+            <button
+              type="button"
+              onClick={() => setInspect({ kind: "blocked", reasonText: "Fillback chưa kiểm tra được link này.", reason: "manual" })}
+              className="t-foot font-semibold text-primary underline underline-offset-2"
+            >
+              Đăng bằng mã lượt, không cần kiểm tra
+            </button>
+          </div>
         )}
       </section>
 
@@ -627,6 +645,8 @@ function CodeSteps({ google }: { google?: boolean }) {
 
 /** Gợi ý cách gỡ, theo lý do Fillback chưa đọc được form. */
 function blockedHint(reason?: string): string {
+  if (reason === "manual")
+    return "Người điền mở form gốc, dán mã của mình vào câu “Mã Fillback”; bạn dán cột mã để đối soát. Bấm Kiểm tra lại nếu muốn quay về điền ngay trên Fillback.";
   if (reason === "shortlink") return "Bạn dán link đầy đủ rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
   if (reason === "closed") return "Bạn mở lại nhận câu trả lời rồi bấm Kiểm tra lại, hoặc dùng mã lượt như bên dưới.";
   if (reason === "login" || reason === "upload")

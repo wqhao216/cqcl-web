@@ -295,3 +295,37 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 - Secret GitHub `FILLBACK_URL`, `CRON_SECRET` cho lịch đồng bộ 5 phút (`.github/workflows/fillback-sync.yml`).
 - Để trống `NEXT_PUBLIC_ROBOT_EMAIL` thì robot ẩn hẳn, form bắt đăng nhập đi đường dán mã như hiện tại.
 
+
+---
+
+## 11. Tổng hợp các trường hợp form (04/12)
+
+### Cách điền theo nền tảng và cài đặt form
+
+| Form | Cách điền | Đối soát | Câu bẫy |
+|---|---|---|---|
+| Google Form công khai (kể cả link `forms.gle`, có chuyển phần, lưới, thu email do người điền nhập) | Điền ngay trên Fillback | Tự động ngay khi Google nhận | Tự chấm |
+| Google Form bắt đăng nhập: giới hạn 1 lần trả lời, thu email đã xác minh, giới hạn trong trường, có câu tải tệp | Robot (nếu bật) → điền form gốc qua link điền sẵn mã | Tự động, mỗi 5 phút | Tự chấm |
+| Như trên, robot không bật hoặc không thêm được robot | Mã lượt: điền form gốc, dán mã vào câu "Mã Fillback" | Người đăng dán cột mã | Người đăng tự xem |
+| Google Form chưa xuất bản / tắt nhận câu trả lời | Chặn, báo người đăng mở lại | | |
+| MS Forms, Tally, Typeform, SurveyMonkey, Qualtrics, Jotform… | Mã lượt | Người đăng dán cột mã | Người đăng tự xem |
+| Kiểm tra link lỗi (Google chập chờn) hoặc người đăng không muốn điền trong app | Nút **"Đăng bằng mã lượt"** / **"Dùng mã lượt"** (mới) | Người đăng dán cột mã | Người đăng tự xem |
+
+### Gắn cờ và xử lý lượt
+
+| Tình huống | Hệ thống làm gì |
+|---|---|
+| Bấm Bắt đầu rồi không gửi | Giữ chỗ 60 phút → hết giờ (`hold_expired`), trả xu giữ chỗ về quỹ form. Nếu sau đó mã vẫn có trong cột dán → ghi nhận bổ sung khi quỹ còn đủ |
+| Bấm "Tôi đã gửi" nhưng không gửi thật | Không khớp mã → không bao giờ tự duyệt (mục 9.1); người đăng từ chối lý do "Không tìm thấy mã" |
+| Điền quá nhanh | Cờ `speed` khi thời gian < 1/3 số phút đã duyệt (điền trong app và robot tính theo giờ gửi thật) → không tự duyệt, người đăng xem |
+| Quá 20 lượt/ngày | Cờ `over_daily` → không tự duyệt, người đăng xem |
+| Sai câu bẫy | Điền trong app: chặn, không gửi về Google, từ chối tự động (`auto_check`). Robot: từ chối tự động. Mã lượt: người đăng từ chối lý do "Sai câu kiểm tra" |
+| Không đúng đối tượng | Người đăng từ chối lý do "Không đúng tiêu chí" (nếu bật khi đăng) |
+| Khớp mã, không cờ | Điền trong app và robot: tự duyệt. Mã lượt: người đăng bấm duyệt sau khi dán; quá 72 giờ tự duyệt |
+| Người đăng bỏ mặc lượt chờ quá 48 giờ | Form tự tạm dừng (`unreconciled_48h`) đến khi đối soát |
+
+### Chưa có (để sau pilot)
+
+- Người điền **khiếu nại** khi bị từ chối: database có trạng thái `disputed`, `ops_review` nhưng chưa có nút; pilot xử lý qua email hỗ trợ.
+- Lượt có cờ mà người đăng không xem: không tự duyệt, chỉ có tạm dừng 48 giờ thúc người đăng; chưa có hàng chờ cho nhóm vận hành.
+- Đối soát tự động cho nền tảng ngoài Google (webhook Tally, Typeform, API MS Forms).

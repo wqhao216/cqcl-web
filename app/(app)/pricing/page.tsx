@@ -107,7 +107,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <div className="grid items-stretch gap-4 lg:grid-cols-3">
+      <div className="mx-auto grid max-w-[880px] items-stretch gap-4 md:grid-cols-2">
         <PlanCard name="Cộng đồng" price="Miễn phí" note="Điền form kiếm xu, dùng xu để đăng form">
           <ul className="flex-1 space-y-3">
             <Feature>Tặng 10 xu khi tạo tài khoản</Feature>
@@ -151,21 +151,16 @@ async function Body({ searchParams }: { searchParams: Search }) {
             defaultOpen={!!sp.survey && loggedIn}
           />
         </PlanCard>
-
-        <PlanCard name="Nhóm, CLB, giảng viên" price="Báo giá" note="Nhiều form cùng lúc hoặc từ 10 gói mỗi tháng">
-          <ul className="flex-1 space-y-3">
-            <Feature>Gộp form của cả lớp, cả nhóm nghiên cứu</Feature>
-            <Feature>Tìm người cho đối tượng khó</Feature>
-            <Feature>Báo cáo chất lượng mẫu cho phụ lục</Feature>
-          </ul>
-          <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Báo giá Fillback cho nhóm")}`}
-            className="press inline-flex h-12 items-center justify-center rounded-full border border-border bg-card text-[15px] font-semibold"
-          >
-            Liên hệ báo giá
-          </a>
-        </PlanCard>
       </div>
+      <p className="t-foot c2 text-center">
+        Cần số lượng lớn cho cả lớp hoặc nhóm nghiên cứu?{" "}
+        <a
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Fillback: cần số lượng lớn")}`}
+          className="font-semibold text-foreground underline underline-offset-2"
+        >
+          Liên hệ nhóm Fillback
+        </a>
+      </p>
 
       {reqs.length > 0 && (
         <section className="card-soft space-y-2 p-6">

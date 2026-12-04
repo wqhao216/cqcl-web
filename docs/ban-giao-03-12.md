@@ -342,7 +342,7 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 | Nút **"Xem thử như người điền"** ở bước 1 khi form điền được trong app: hiện form đúng như người điền thấy, bấm "Gửi thử" không gửi gì về Google; kết quả báo người điền sẽ thấy gì, có chấm câu bẫy nếu đã chọn. Route mới `GET /api/form/preview?url=` (cần đăng nhập, chỉ đọc, không cần database). | `relay-form.tsx` (thêm `previewUrl`), `survey-form.tsx`, `app/api/form/preview/route.ts` |
 | Nút **"Đăng bằng mã lượt, không cần kiểm tra"** khi bước Kiểm tra link lỗi, và **"Dùng mã lượt"** khi người đăng không muốn điền trong app. Trước đây kiểm tra lỗi là kẹt, không đăng được. | `survey-form.tsx` |
 | Lỗi "Could not find the function … schema cache" (database chưa chạy migration) hiện câu tiếng Việt dễ hiểu. | `lib/cqcl.ts` (`friendlyError`) |
-| **Bảng giá gọn lại:** mỗi thẻ chỉ tên, giá, một dòng mô tả, 3 lợi ích, nút. Gói Tăng tốc hiện bảng 3 dòng số lượt (30/15/10). Bỏ giá mỗi lượt và xu người điền khỏi thẻ; "gấp đôi xu" và "tối đa 5 gói" chuyển xuống câu hỏi thường gặp. | `app/(app)/pricing/page.tsx` |
+| **Bảng giá gọn lại:** mỗi thẻ chỉ tên, giá, một dòng mô tả, 3 lợi ích, nút. Gói Tăng tốc hiện bảng 3 dòng số lượt (30/15/10). Bỏ giá mỗi lượt và xu người điền khỏi thẻ; "gấp đôi xu" và "tối đa 5 gói" chuyển xuống câu hỏi thường gặp. **Bỏ thẻ "Nhóm, CLB, giảng viên · Báo giá"**: không có trong Solution (Solution ghi "dịch vụ tuyển mẫu trọn gói: để sau") và hứa các tính năng chưa có; thay bằng một dòng "Cần số lượng lớn? Liên hệ nhóm Fillback". | `app/(app)/pricing/page.tsx` |
 
 Kiểm thử: 8 file đều đạt (thêm R12). Kiểu (tsc) không lỗi ở các file đã sửa.
 

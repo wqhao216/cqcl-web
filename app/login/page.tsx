@@ -1,16 +1,16 @@
 import { Suspense } from "react";
-import { BrandLogo } from "@/components/brand-logo";
+import { Wordmark } from "@/components/brand-logo";
 import { LoginForm } from "@/components/login-form";
 
 export const metadata = { title: "Đăng nhập" };
 
 export default function Page() {
   return (
-    <main className="flex min-h-svh w-full items-center justify-center bg-background p-6">
+    <main className="bg-mesh flex min-h-svh w-full items-center justify-center p-6">
       <div className="flex w-full max-w-[420px] flex-col gap-6">
-        <div className="flex items-center justify-center gap-2">
-          <BrandLogo />
-          <span className="t-hl">Có Qua Có Lại</span>
+        <div className="flex flex-col items-center gap-2">
+          <Wordmark height={40} />
+          <p className="t-foot c2">Có đi, có form.</p>
         </div>
         <Suspense
           fallback={

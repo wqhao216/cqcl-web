@@ -16,6 +16,9 @@ export async function rpc<T>(client: unknown, fn: string, args?: Record<string, 
 
 // "MISSING_FIELDS: thiếu ..." -> "thiếu ..."
 export function friendlyError(message: string): string {
+  // Database chưa chạy migration mới (hàm chưa có): báo dễ hiểu thay vì lỗi kỹ thuật tiếng Anh
+  if (/Could not find the function|schema cache/i.test(message))
+    return "Máy chủ chưa cập nhật phần dữ liệu mới nên chưa lưu được. Vui lòng báo nhóm kỹ thuật chạy cập nhật database.";
   const m = message.match(/^[A-Z_]+:\s*([\s\S]*)$/);
   return m ? m[1] : message;
 }
@@ -43,16 +46,16 @@ export const CLOSE_REASON: Record<string, string> = {
 };
 
 export const REJECT_REASON: Record<string, string> = {
-  code_not_found: "Không thấy mã CQCL trong câu trả lời",
-  criteria_mismatch: "Không đúng tiêu chí đối tượng",
-  attention_check_failed: "Sai câu kiểm tra chú ý",
+  code_not_found: "Câu trả lời không có mã lượt (mã điền sẵn trong form bị xóa hoặc sửa)",
+  criteria_mismatch: "Người điền không đúng đối tượng form cần",
+  attention_check_failed: "Trả lời sai câu kiểm tra sự tập trung",
 };
 
 export const TURN_STATUS: Record<string, string> = {
   filling: "Đang điền",
   hold_expired: "Hết giờ giữ chỗ",
-  pending_review: "Chờ đối soát",
-  accepted: "Được chấp nhận",
+  pending_review: "Chờ duyệt",
+  accepted: "Đã duyệt",
   rejected: "Bị từ chối",
   ops_review: "Chờ nhóm vận hành",
   disputed: "Tranh chấp",
@@ -64,6 +67,7 @@ export const SKIP_REASON: Record<string, string> = {
   INVALID_STATE: "lượt không ở trạng thái chấp nhận được",
   SELF_REVIEW: "không tự duyệt lượt của mình",
   ALREADY_DECIDED: "đã xử lý trước đó",
+  REASON_NOT_ALLOWED: "lý do này chưa được khai báo khi đăng form",
 };
 
 export const FLAG_LABEL: Record<string, string> = {
@@ -103,10 +107,45 @@ export function formatDate(iso: string | null | undefined): string {
   }).format(new Date(iso));
 }
 
+export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
+
+// Xu mỗi lượt theo độ dài ước tính (được duyệt): Ngắn 3–5 phút = 1, Vừa 6–10 phút = 2, Dài 11–15 phút = 3.
 export function pointsFor(minutes: number | null | undefined): number {
   if (!minutes) return 0;
-  return minutes <= 5 ? 1 : 2;
+  return minutes <= 5 ? 1 : minutes <= 10 ? 2 : 3;
 }
+
+export const LENGTH_TIERS = [
+  { name: "Ngắn", range: "3–5 phút", points: 1 },
+  { name: "Vừa", range: "6–10 phút", points: 2 },
+  { name: "Dài", range: "11–15 phút", points: 3 },
+] as const;
+
+export function lengthTier(minutes: number | null | undefined) {
+  return LENGTH_TIERS[Math.max(0, pointsFor(minutes) - 1)];
+}
+
+// Gói Tăng tốc: 45.000đ = 30 lượt Ngắn · 15 lượt Vừa · 10 lượt Dài (khớp fn__pack_turns trong DB)
+export const PACK_PRICE = 45000;
+/** Số lượt của 1 gói theo xu mỗi lượt: Ngắn 30, Vừa 15, Dài 10. Khớp fn__pack_turns trong database. */
+export function packTurns(points: number | null | undefined): number {
+  return points === 3 ? 10 : points === 2 ? 15 : 30;
+}
+/** Mỗi form tối đa 5 gói. */
+export const MAX_PACKS = 5;
+export const BOOST_MULTIPLIER = 1;
+/** Xu thưởng cho người điền lượt trả phí: bằng xu cơ bản (Ngắn +1, Vừa +2, Dài +3). Khớp fn__boost_bonus trong DB.
+ *  Bảng giá nhóm chưa duyệt chính thức: muốn đổi thì sửa BOOST_MULTIPLIER và fn__boost_bonus. */
+export function boostBonus(points: number | null | undefined): number {
+  return Math.max(0, points ?? 1) * BOOST_MULTIPLIER;
+}
+/** Bật phần mua Gói Tăng tốc (Paid GO). Pilot Free GO để trống: nút mua hiện thẻ "Sắp mở".
+ *  Database cũng chặn riêng bằng app_settings.paid_enabled. */
+export const PAID_ENABLED = process.env.NEXT_PUBLIC_PAID_ENABLED === "true";
+/** Robot Google Form chỉ hiện khi đã cấu hình email robot. Pilot không bật robot. */
+export const ROBOT_ENABLED = !!process.env.NEXT_PUBLIC_ROBOT_EMAIL;
+/** Trạng thái form được mua gói: lượt mua đi thẳng vào quỹ form. Khớp fn_create_purchase_request. */
+export const BUYABLE_STATUS = ["pending_review", "open", "paused"];
 
 export type MySurvey = {
   id: string;
@@ -132,4 +171,12 @@ export type MySurvey = {
   accepted: number;
   pending: number;
   fund: number;
+  // Có từ migration growth_features (robot Google Form)
+  form_connected?: boolean;
+  form_connected_at?: string | null;
+  form_synced_at?: string | null;
+  form_sync_error?: string | null;
+  // Phần 6: điền ngay trên Fillback
+  fill_mode?: "link" | "relay";
+  relay_form_id?: string | null;
 };

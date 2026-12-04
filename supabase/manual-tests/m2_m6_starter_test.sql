@@ -1,5 +1,13 @@
 begin;
 
+-- Từ bản growth_features, 10 xu khởi đầu không còn khóa (trigger starter_unlocked mở ngay khi cấp).
+-- File này kiểm thử cơ chế khóa cũ (vẫn dùng cho lô mua bị khóa chờ hoàn tiền), nên tắt trigger trong giao dịch thử.
+do $$ begin
+  if exists (select 1 from pg_trigger where tgname = 'starter_unlocked') then
+    execute 'alter table public.point_batches disable trigger starter_unlocked';
+  end if;
+end $$;
+
 -- Kiểm thử M2-02 (ví + 10 điểm khởi đầu bị khóa) và M6-03 (cộng điểm, mở khóa điểm khởi đầu).
 -- Chỉ gọi các hàm đã có sẵn trong migration 4, 5, 6 và migration đọc của Uyên, không viết lại logic.
 -- File tự bọc begin/rollback: chạy thẳng trên SQL Editor của database thật, không để lại dữ liệu.

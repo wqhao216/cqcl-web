@@ -2,33 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Fillback design tokens (bản 5 · "Bơ và xanh dịu").
+ * Nguồn: docs/design.md. Đổi màu cả app chỉ cần sửa khối :root này.
+ *   Ink      #1B2340  chữ, nút chính
+ *   Butter   #FFD45C  điểm thưởng, tiến độ, logo
+ *   Peri     #6F8FE8  icon, nhãn, chấm màu
+ *   Mist     #F8F7F4  nền trang
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --background: 45 20% 96%;          /* Mist #F8F7F4 */
+    --foreground: 228 41% 18%;         /* Ink #1B2340 */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 228 41% 18%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    --popover-foreground: 228 41% 18%;
+    --primary: 228 41% 18%;            /* nút chính xanh than */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 225 100% 95%;         /* Peri soft #E3E9FF: mục đang chọn */
+    --secondary-foreground: 228 41% 18%;
+    --muted: 45 14% 93%;               /* #F0EEE9 */
+    --muted-foreground: 228 13% 47%;   /* #6A7088 */
+    --accent: 46 100% 90%;             /* Butter soft #FFF3CC */
+    --accent-foreground: 228 41% 18%;
+    --destructive: 358 75% 59%;        /* #E5484D */
+    --destructive-foreground: 0 0% 100%;
+    --border: 45 15% 91%;              /* #ECEAE4 */
+    --input: 43 13% 86%;               /* #E2DFD8 */
+    --ring: 225 73% 67%;               /* Peri #6F8FE8 */
+    --radius: 1rem;
+
+    --butter: 44 100% 68%;             /* #FFD45C */
+    --butter-soft: 46 100% 90%;        /* #FFF3CC */
+    --peri: 225 73% 67%;               /* #6F8FE8 */
+    --peri-soft: 225 100% 95%;         /* #E3E9FF */
+    --peach-soft: 21 100% 91%;         /* #FFE2D3 */
+    --success: 157 57% 42%;            /* #2FA97A */
+    --success-soft: 154 52% 91%;       /* #DDF4EA */
+    --warning: 26 86% 59%;             /* #F08A3C */
+    --warning-soft: 28 100% 92%;       /* #FFE9D6 */
+
+    --chart-1: 44 100% 68%;
+    --chart-2: 225 73% 67%;
+    --chart-3: 21 100% 76%;
+    --chart-4: 157 57% 42%;
+    --chart-5: 228 41% 18%;
   }
   .dark {
     --background: 0 0% 3.9%;
@@ -50,11 +69,6 @@
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
   }
 }
 
@@ -67,35 +81,74 @@
   }
 }
 
-:root {
-  --background: 240 24% 96%;
-  --foreground: 0 0% 0%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 0%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 0%;
-  --primary: 172 83% 34%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 169 47% 93%;
-  --secondary-foreground: 172 83% 26%;
-  --muted: 240 5% 92%;
-  --muted-foreground: 240 3% 46%;
-  --accent: 169 47% 93%;
-  --accent-foreground: 172 83% 26%;
-  --destructive: 3 100% 59%;
-  --destructive-foreground: 0 0% 100%;
-  --border: 240 2% 89%;
-  --input: 240 3% 82%;
-  --ring: 172 83% 34%;
-  --radius: 0.75rem;
-}
-.t-lt { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.022em; }
-.t-t2 { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.t-hl { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
-.t-sub { font-size: 15px; line-height: 20px; }
-.t-foot { font-size: 13px; line-height: 18px; letter-spacing: 0.01em; }
-.t-cap { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.02em; }
-.c2 { color: rgba(60, 60, 67, 0.6); }
-.glass { background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
-.press { transition: transform 0.1s ease-out; -webkit-tap-highlight-color: transparent; }
+/* ---------- Chữ (giữ tên lớp cũ của Hạo để các trang không phải sửa) ---------- */
+.t-lt { font-size: 32px; line-height: 1.2; font-weight: 800; letter-spacing: -0.025em; }
+.t-t2 { font-size: 22px; line-height: 1.3; font-weight: 700; letter-spacing: -0.02em; }
+.t-hl { font-size: 17px; line-height: 1.4; font-weight: 700; letter-spacing: -0.01em; }
+.t-sub { font-size: 15px; line-height: 1.6; }
+.t-foot { font-size: 13px; line-height: 1.5; letter-spacing: 0.005em; }
+.t-cap { font-size: 12px; line-height: 1.4; font-weight: 600; letter-spacing: 0.01em; }
+.c2 { color: hsl(var(--muted-foreground)); }
+/* Các trang cũ dùng "c2" trên khối div hoặc link như một thẻ: hiển thị thành thẻ trắng, chữ đậm màu. */
+div.c2, a.c2 { color: hsl(var(--foreground)); background: hsl(var(--card)); border-radius: 24px; box-shadow: 0 1px 2px rgba(27, 35, 64, 0.04), 0 8px 24px rgba(27, 35, 64, 0.06); }
+
+/* ---------- Bề mặt ---------- */
+.glass { background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); }
+.shadow-soft { box-shadow: 0 1px 2px rgba(27, 35, 64, 0.04), 0 8px 24px rgba(27, 35, 64, 0.06); }
+.card-soft { background: rgba(255, 255, 255, 0.92); border-radius: 24px; box-shadow: 0 1px 2px rgba(27, 35, 64, 0.04), 0 8px 24px rgba(27, 35, 64, 0.06); }
+.press { transition: transform 0.12s ease-out; -webkit-tap-highlight-color: transparent; }
 .press:active { transform: scale(0.97); }
+
+/*
+ * Quầng màu loang. Chỉ dùng cho màn hình cảm xúc: trang chào, đăng nhập, onboarding,
+ * lượt được duyệt, 404. Màn hình làm việc (đăng form, đối soát, ví) dùng nền Mist trơn.
+ */
+.bg-mesh {
+  background:
+    radial-gradient(120% 70% at 0% 0%, #FFEDB3 0%, rgba(255, 237, 179, 0) 55%),
+    radial-gradient(90% 60% at 100% 10%, #D6DFFF 0%, rgba(214, 223, 255, 0) 60%),
+    radial-gradient(80% 50% at 60% 40%, #FFE6DA 0%, rgba(255, 230, 218, 0) 60%),
+    #F8F7F4;
+}
+/* Dải chuyển màu cho đúng MỘT thẻ nổi bật mỗi màn hình */
+.bg-glow { background: linear-gradient(135deg, #FFF0C2 0%, #FFE3D6 45%, #DCE4FF 100%); }
+.bg-glow-cool { background: linear-gradient(160deg, #DCE4FF 0%, #FFE3D6 60%, #FFF0C2 100%); }
+.bg-fab { background: linear-gradient(135deg, #FFD45C 0%, #FFB98F 50%, #8FA8F0 100%); }
+
+/* Vé mã lượt: hai khuyết tròn hai bên */
+.ticket { position: relative; }
+.ticket::before, .ticket::after { content: ""; position: absolute; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 9999px; background: hsl(var(--background)); }
+.ticket::before { left: -10px; }
+.ticket::after { right: -10px; }
+
+/* ---------- Chuyển động của Formi và nút ---------- */
+.fm-bob { animation: fmBob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes fmBob { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-4px) rotate(2deg); } }
+.fm-blink { animation: fmBlink 4s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes fmBlink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+.fm-look { animation: fmLook 2.6s ease-in-out infinite; }
+@keyframes fmLook { 0%, 100% { transform: translateX(-2.5px); } 50% { transform: translateX(2.5px); } }
+.fm-check { stroke-dasharray: 22; animation: fmCheck 2.8s ease-in-out infinite; }
+@keyframes fmCheck { 0% { stroke-dashoffset: 22; } 25%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 22; } }
+.fm-pop { animation: fmPop 2.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes fmPop { 0%, 20% { transform: scale(0); opacity: 0; } 40% { transform: scale(1.15); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.6); opacity: 0; } }
+.fm-z { animation: fmZ 3s ease-in infinite; opacity: 0; }
+@keyframes fmZ { 0% { transform: translate(0, 6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(6px, -10px); opacity: 0; } }
+.fm-dot { animation: fmDot 1.4s ease-in-out infinite; }
+@keyframes fmDot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.fm-wave { animation: fmWave 2.4s ease-in-out infinite; transform-box: view-box; transform-origin: 102px 64px; }
+@keyframes fmWave { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg); } 80% { transform: rotate(6deg); } 90% { transform: rotate(-10deg); } }
+.fm-jump { animation: fmJump 1.4s cubic-bezier(.3, 0, .3, 1) infinite; }
+@keyframes fmJump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-7px); } 55% { transform: translateY(0); } }
+.fm-cheer-l { animation: fmCheerL 1.4s ease-in-out infinite; transform-box: view-box; transform-origin: 38px 62px; }
+.fm-cheer-r { animation: fmCheerR 1.4s ease-in-out infinite; transform-box: view-box; transform-origin: 102px 62px; }
+@keyframes fmCheerL { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(10deg); } }
+@keyframes fmCheerR { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(-10deg); } }
+.fm-flip { animation: fmFlip 2.4s ease-in-out infinite; transform-box: view-box; transform-origin: 70px 90px; }
+@keyframes fmFlip { 0%, 70% { transform: rotate(0); } 90%, 100% { transform: rotate(180deg); } }
+.fb-spin { animation: fbSpin 3.6s cubic-bezier(.6, 0, .3, 1) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes fbSpin { 0%, 55% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fm-bob, .fm-blink, .fm-look, .fm-check, .fm-pop, .fm-z, .fm-dot, .fb-spin, .fm-wave, .fm-jump, .fm-cheer-l, .fm-cheer-r, .fm-flip { animation: none; opacity: 1; stroke-dashoffset: 0; }
+}

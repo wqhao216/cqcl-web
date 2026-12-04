@@ -1,44 +1,47 @@
+// Form của tôi: danh sách form đã đăng, trạng thái, tiến độ và việc cần làm tiếp.
 import Link from "next/link";
 import { Suspense } from "react";
+import { Formi } from "@/components/brand/formi";
+import { Icon } from "@/components/brand/icons";
+import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
+import { Button } from "@/components/ui/button";
 import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Bài của tôi" };
+export const metadata = { title: "Form của tôi" };
 
-const STATUS_STYLE: Record<string, string> = {
-  draft: "bg-muted text-muted-foreground",
-  pending_review: "bg-amber-50 text-amber-800",
-  returned: "bg-amber-50 text-amber-800",
-  rejected: "bg-red-50 text-red-700",
-  open: "bg-secondary text-secondary-foreground",
-  paused: "bg-amber-50 text-amber-800",
-  closed: "bg-muted text-muted-foreground",
+const STATUS_STYLE: Record<string, { chip: string; dot: string }> = {
+  draft: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+  pending_review: { chip: "bg-peri-soft", dot: "bg-peri" },
+  returned: { chip: "bg-warning-soft", dot: "bg-warning" },
+  rejected: { chip: "bg-destructive/10 text-destructive", dot: "bg-destructive" },
+  open: { chip: "bg-success-soft", dot: "bg-success" },
+  paused: { chip: "bg-warning-soft", dot: "bg-warning" },
+  closed: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
-// Một dòng hướng dẫn: bài đang ở đâu và người đăng nên làm gì tiếp.
 function hint(s: MySurvey): string {
   switch (s.status) {
     case "draft":
-      return "Bài còn ở Nháp. Bấm Sửa và gửi duyệt khi đã điền đủ thông tin.";
+      return s.form_connected ? "Robot đã kết nối form. Bấm Sửa để điền nốt thông tin rồi gửi duyệt." : "Form còn ở Nháp. Bấm Sửa để kết nối Google Form và gửi duyệt.";
     case "pending_review":
-      return "Nhóm vận hành đang duyệt bài, thường trong vài giờ. Chưa cần làm gì.";
+      return "Nhóm Fillback đang duyệt, thường trong vài giờ. Bạn chưa cần làm gì.";
     case "returned":
-      return "Bài bị trả về. Đọc lý do bên trên, sửa lại rồi gửi duyệt lần nữa.";
+      return "Form bị trả về. Đọc lý do bên trên, sửa lại rồi gửi duyệt lần nữa.";
     case "rejected":
-      return "Bài không được duyệt. Đọc lý do bên trên.";
+      return "Form không được duyệt. Đọc lý do bên trên.";
     case "open":
     case "paused":
       if (s.pending > 0)
-        return `Có ${s.pending} lượt đang chờ bạn đối soát. Mở Google Sheet, copy cột Mã CQCL rồi bấm Đối soát mã. Hạn 72 giờ.`;
-      if (s.accepted === 0)
-        return "Chưa có ai điền. Bấm Sao chép link rồi gửi cho bạn bè hoặc đăng lên nhóm để có người điền.";
-      return "Chưa có lượt mới cần đối soát. Tiếp tục chia sẻ link để đủ lượt.";
+        return s.form_connected
+          ? `Có ${s.pending} lượt robot đánh dấu cần bạn xem (ví dụ điền quá nhanh). Bấm Quản lý lượt để duyệt.`
+          : `Có ${s.pending} lượt chờ đối soát. Bấm Quản lý lượt, dán cột Mã Fillback từ Sheet. Hạn 72 giờ.`;
+      if (s.accepted === 0) return "Chưa có ai điền. Bấm Sao chép link rồi gửi vào nhóm lớp, Zalo, Facebook.";
+      return s.form_connected ? "Robot đang tự đối soát. Tiếp tục chia sẻ link để đủ lượt." : "Chưa có lượt mới. Kết nối robot để không phải đối soát tay.";
     case "closed":
-      return s.pending > 0
-        ? `Bài đã đóng nhưng còn ${s.pending} lượt chờ đối soát. Bấm Đối soát mã để xử lý nốt.`
-        : "Bài đã đóng. Điểm còn thừa trong quỹ đã trả về ví của bạn.";
+      return s.pending > 0 ? `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.` : "Form đã đóng. Xu còn thừa đã trả về ví của bạn.";
     default:
       return "";
   }
@@ -46,14 +49,17 @@ function hint(s: MySurvey): string {
 
 export default function MySurveysPage() {
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="t-lt">Bài của tôi</h1>
-        <Link href="/poster/surveys/new" className="press rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">
-          + Đăng bài
-        </Link>
+    <div className="space-y-6">
+      <div className="flex items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="t-lt">Form của tôi</h1>
+          <p className="t-sub c2">Theo dõi tiến độ và lượt điền của các form bạn đăng.</p>
+        </div>
+        <Button asChild className="hidden sm:inline-flex">
+          <Link href="/poster/surveys/new">+ Đăng form</Link>
+        </Button>
       </div>
-      <Suspense fallback={<p className="t-sub text-muted-foreground">Đang tải...</p>}>
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
         <List />
       </Suspense>
     </div>
@@ -66,81 +72,87 @@ async function List() {
 
   if (!surveys.length) {
     return (
-      <div className="c2 space-y-2 p-6 text-center">
-        <p className="t-sub text-muted-foreground">Bạn chưa có bài nào.</p>
-        <Link href="/poster/surveys/new" className="t-sub text-primary">
-          Đăng bài đầu tiên
-        </Link>
+      <div className="card-soft flex flex-col items-center gap-3 px-6 py-12 text-center">
+        <Formi state="sleep" size={112} />
+        <p className="t-hl">Bạn chưa đăng form nào</p>
+        <p className="t-sub c2 max-w-[380px]">Dán link form, Fillback tự động xử lý các bước còn lại. Bạn có sẵn 10 xu khởi đầu, tương đương 10 lượt form Ngắn.</p>
+        <Button asChild>
+          <Link href="/poster/surveys/new">Đăng form đầu tiên</Link>
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid gap-3 lg:grid-cols-2">
       {surveys.map((s) => {
         const live = ["open", "paused", "closed"].includes(s.status);
         const editable = ["draft", "returned"].includes(s.status);
         const needed = s.turns_needed ?? 0;
         const pct = needed ? Math.min(100, Math.round((s.accepted / needed) * 100)) : 0;
+        const st = STATUS_STYLE[s.status] ?? STATUS_STYLE.draft;
         return (
-          <div key={s.id} className="c2 space-y-3 p-5 text-foreground">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="text-base font-semibold text-foreground">{s.title || "(chưa có tiêu đề)"}</p>
-              <span className={`t-cap rounded-full px-2.5 py-1 ${STATUS_STYLE[s.status] ?? "bg-muted"}`}>
+          <article key={s.id} className="card-soft flex flex-col gap-4 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <p className="line-clamp-2 text-[16px] font-bold leading-snug">{s.title || "Form chưa có tiêu đề"}</p>
+              <span className={`t-cap inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 ${st.chip}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                 {SURVEY_STATUS[s.status] ?? s.status}
               </span>
             </div>
 
-            {s.status === "returned" && s.review_note && <p className="t-sub text-amber-700">Lý do trả về: {s.review_note}</p>}
-            {s.status === "rejected" && s.review_note && <p className="t-sub text-red-700">Lý do từ chối: {s.review_note}</p>}
-            {s.status === "paused" && s.paused_reason && (
-              <p className="t-sub text-amber-700">Tạm dừng vì {PAUSE_REASON[s.paused_reason]}</p>
-            )}
-            {s.status === "closed" && s.close_reason && (
-              <p className="t-sub text-muted-foreground">Đã đóng vì {CLOSE_REASON[s.close_reason]}</p>
-            )}
+            {s.status === "returned" && s.review_note && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Lý do trả về: {s.review_note}</p>}
+            {s.status === "rejected" && s.review_note && <p className="t-sub rounded-2xl bg-destructive/10 px-4 py-2.5 text-destructive">Lý do: {s.review_note}</p>}
+            {s.status === "paused" && s.paused_reason && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {PAUSE_REASON[s.paused_reason]}</p>}
+            {s.status === "closed" && s.close_reason && <p className="t-foot c2">Đã đóng vì {CLOSE_REASON[s.close_reason]}</p>}
 
             {live ? (
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-sm">
-                  <span>
-                    <b>{s.accepted}</b>/{needed} lượt được chấp nhận
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm">
+                    <b className="text-lg font-extrabold">{s.accepted}</b>
+                    <span className="c2">/{needed} lượt được duyệt</span>
                   </span>
-                  <span className="text-muted-foreground">Quỹ còn {s.fund} điểm · Hạn {formatDate(s.deadline)}</span>
+                  <span className="t-cap c2">Hạn {formatDate(s.deadline)}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full bg-butter" style={{ width: `${pct}%` }} />
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {s.declared_minutes ?? "?"} phút · {s.turns_needed ?? "?"} lượt · Hạn {formatDate(s.deadline)}
+              <p className="t-foot c2">
+                {s.declared_minutes ?? "?"} phút · {s.turns_needed ?? "?"} lượt · hạn {formatDate(s.deadline)}
               </p>
             )}
 
-            <p className="rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{hint(s)}</p>
+            <BoostNudge s={s} />
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-2">
+              <span className={`t-cap inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${s.form_connected ? "bg-success-soft" : "bg-muted"}`}>
+                <Icon name="robot" size={14} />
+                {s.form_connected ? (s.form_sync_error ? `Robot lỗi: ${s.form_sync_error}` : "Robot tự đối soát") : "Đối soát thủ công"}
+              </span>
+              {live && <span className="t-cap rounded-full bg-muted px-2.5 py-1">Quỹ còn {s.fund} xu</span>}
+            </div>
+
+            <p className="t-foot c2">{hint(s)}</p>
+
+            <div className="mt-auto flex flex-wrap items-center gap-2">
               {editable && (
-                <Link href={`/poster/surveys/${s.id}`} className="press rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground">
+                <Link href={`/poster/surveys/${s.id}`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
                   Sửa và gửi duyệt
                 </Link>
               )}
               {live && (
-                <Link
-                  href={`/poster/surveys/${s.id}/reconcile`}
-                  className="press rounded-lg bg-primary px-3 py-1.5 text-sm text-primary-foreground"
-                >
-                  Đối soát mã{s.pending ? ` (${s.pending} chờ)` : ""}
+                <Link href={`/poster/surveys/${s.id}/reconcile`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                  Quản lý lượt{s.pending ? ` (${s.pending})` : ""}
                 </Link>
               )}
+              {s.share_slug && s.status !== "closed" && <CopyLinkButton slug={s.share_slug} className="h-10" />}
               {s.share_slug && s.status !== "closed" && (
-                <>
-                  <CopyLinkButton slug={s.share_slug} />
-                  <Link href={`/s/${s.share_slug}`} className="text-sm text-primary underline-offset-2 hover:underline">
-                    Xem trang chia sẻ
-                  </Link>
-                </>
+                <Link href={`/s/${s.share_slug}`} className="t-foot font-semibold underline-offset-4 hover:underline">
+                  Xem trang chia sẻ
+                </Link>
               )}
               {(s.status === "open" || s.status === "paused") && (
                 <span className="ml-auto">
@@ -148,7 +160,7 @@ async function List() {
                 </span>
               )}
             </div>
-          </div>
+          </article>
         );
       })}
     </div>

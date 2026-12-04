@@ -19,7 +19,7 @@ export default function Page() {
         <li>
           Dữ liệu thu thập: email từ Google; trường học, năm học, nhóm ngành; các trường không
           bắt buộc (giới tính, độ tuổi, tình trạng đi làm, nhu cầu, đồng ý nhận lời mời khảo sát);
-          lịch sử lượt điền và sổ điểm.
+          lịch sử lượt điền và sổ xu.
         </li>
         <li>Mục đích: nhận ra người dùng, ghép bài khớp tiêu chí, đối soát lượt, chống gian lận.</li>
         <li>Cơ sở xử lý: sự đồng ý của người dùng tại bước này.</li>

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BrandLogo } from "@/components/brand-logo";
+import { Wordmark } from "@/components/brand-logo";
 import { ConsentStep } from "@/components/onboarding/consent-step";
 import { ProfileStep, type Option } from "@/components/onboarding/profile-step";
 import { createClient } from "@/lib/supabase/server";
@@ -67,11 +67,10 @@ export default function Page({
   searchParams: Promise<{ next?: string }>;
 }) {
   return (
-    <main className="min-h-svh bg-background px-4 py-6">
+    <main className="bg-mesh min-h-svh px-4 py-8">
       <div className="mx-auto flex w-full max-w-[520px] flex-col gap-6">
-        <div className="flex items-center justify-center gap-2">
-          <BrandLogo />
-          <span className="t-hl">Có Qua Có Lại</span>
+        <div className="flex justify-center">
+          <Wordmark height={32} />
         </div>
         <Suspense
           fallback={<div className="h-[320px] animate-pulse rounded-2xl bg-card" aria-hidden />}

@@ -1,6 +1,6 @@
 "use client";
 
-// M5-05: trang Đối soát. Dán cột Mã CQCL -> fn_reconcile -> chấp nhận bằng fn_accept_turns.
+// M5-05: trang Đối soát. Dán cột Mã Fillback -> fn_reconcile -> chấp nhận bằng fn_accept_turns.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -73,9 +73,9 @@ export function ReconcilePanel({ surveyId }: { surveyId: string }) {
   return (
     <div className="space-y-5">
       <div className="c2 space-y-3 p-5">
-        <p className="t-hl">Dán cột Mã CQCL từ Sheet câu trả lời</p>
+        <p className="t-hl">Dán cột Mã Fillback từ Sheet hoặc file kết quả</p>
         <p className="t-foot text-muted-foreground">
-          Mở Sheet, bấm vào tiêu đề cột Mã CQCL để chọn cả cột, Cmd+C rồi dán vào đây. Chữ thường và khoảng trắng vẫn khớp.
+          Bấm vào tiêu đề cột Mã Fillback để chọn cả cột, Cmd+C rồi dán vào đây. Chữ thường và khoảng trắng vẫn khớp.
         </p>
         <textarea
           className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm"
@@ -204,7 +204,7 @@ function Group({
               <input type="checkbox" checked={selected?.includes(t.turn_id) ?? false} onChange={() => onToggle(t.turn_id)} />
             )}
             <span className="font-mono">{t.code}</span>
-            {t.points !== undefined && <span>{t.points} điểm</span>}
+            {t.points !== undefined && <span>{t.points} xu</span>}
             {t.submitted_at && <span className="text-muted-foreground">báo gửi {formatDate(t.submitted_at)}</span>}
             {t.flags?.map((f) => (
               <span key={f} className="t-cap rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">

@@ -77,7 +77,7 @@ function Field({
  * Bắt buộc: trường học, năm học, nhóm ngành (và tên trường khi chọn "Trường khác").
  * Không bắt buộc: giới tính, độ tuổi, tình trạng đi làm, nhu cầu, nhận lời mời khảo sát.
  * Lưu 9 trường mà client được sửa, rồi gọi fn_complete_onboarding. Hàm đó tự tạo ví và
- * lô 10 điểm khởi đầu bị khoá (M2-02), nên ở đây không làm lại việc đó.
+ * lô 10 xu khởi đầu (M2-02, từ bản growth_features dùng được ngay), nên ở đây không làm lại việc đó.
  */
 export function ProfileStep({
   userId,

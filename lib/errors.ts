@@ -3,7 +3,7 @@
  * Hàm SQL raise kèm `errcode = 'PTxxx'`; supabase-js trả mã đó ở `error.code`.
  */
 const PT_MESSAGES: Record<string, string> = {
-  PT001: "Không đủ điểm để giữ trước cho bài.",
+  PT001: "Không đủ xu để giữ trước cho bài.",
   PT002: "Bài hoặc lượt không ở trạng thái cho phép thao tác này.",
   PT003: "Bạn không có quyền với mục này.",
   PT004: "Còn thiếu thông tin bắt buộc.",
@@ -22,7 +22,7 @@ const PT_MESSAGES: Record<string, string> = {
   PT017: "Đã hết hạn khiếu nại.",
   PT018: "Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài.",
   PT019: "Lỗi kỹ thuật: mở bài phải qua hàm duyệt.",
-  PT020: "Lỗi kỹ thuật: sổ điểm không cho sửa.",
+  PT020: "Lỗi kỹ thuật: sổ xu không cho sửa.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

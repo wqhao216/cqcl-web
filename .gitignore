@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# file kiểm tra form
+form-dump.json
+form-page.html
+kiem-tra-form/
+
+# khóa tài khoản robot Google (KHÔNG BAO GIỜ commit)
+fillback-robot*.json
+*.iam.gserviceaccount.com.json

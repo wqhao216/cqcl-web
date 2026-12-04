@@ -24,6 +24,8 @@ import {
   PAID_ENABLED,
   REJECT_REASON,
   ROBOT_ENABLED,
+  SURVEY_STATUS,
+  activeSurveyOf,
   lengthTier,
   pointsFor,
   rpc,
@@ -58,14 +60,21 @@ function toggle<T>(list: T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
+type ActiveForm = { id: string; title: string | null; status: string };
+
+const ONE_FORM_RULE = "Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng.";
+
 export function SurveyForm({
   initial,
   schools,
   majorGroups,
+  activeForm: activeAtLoad = null,
 }: {
   initial?: MySurvey | null;
   schools: Option[];
   majorGroups: Option[];
+  /** Form khác đang chiếm suất 1 form của tài khoản (đọc lúc mở trang). */
+  activeForm?: ActiveForm | null;
 }) {
   const [surveyId, setSurveyId] = useState<string | null>(initial?.id ?? null);
   const [formUrl, setFormUrl] = useState(initial?.form_url ?? "");
@@ -106,6 +115,7 @@ export function SurveyForm({
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [shortage, setShortage] = useState<{ needed: number; available: number; shortfall: number } | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [activeForm, setActiveForm] = useState<ActiveForm | null>(activeAtLoad);
 
   const points = pointsFor(minutes);
   const needed = points * (turns || 0);
@@ -157,6 +167,7 @@ export function SurveyForm({
 
   const problems = useMemo(() => {
     const p: string[] = [];
+    if (activeForm) p.push(`Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được`);
     if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push("Chưa có link form");
     else if (inspect.kind === "idle" || inspect.kind === "checking") p.push("Bấm Kiểm tra link form ở bước 1");
     else if (inspect.kind === "error") p.push("Link form chưa kiểm tra được");
@@ -168,7 +179,7 @@ export function SurveyForm({
     else if (deadlineTooLate) p.push(`Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`);
     if (!ack) p.push("Chưa xác nhận cam kết xem lượt trong 72 giờ");
     return p;
-  }, [formUrl, prefillUrl, title, turns, deadline, deadlineTooLate, ack, robotOn, inspect]);
+  }, [activeForm, formUrl, prefillUrl, title, turns, deadline, deadlineTooLate, ack, robotOn, inspect]);
 
   function fields() {
     return {
@@ -227,6 +238,14 @@ export function SurveyForm({
     try {
       const id = await save();
       const supabase = createClient();
+      // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
+      // Database vẫn chặn bằng PT005, nhưng hiện câu báo lỗi đó chưa tới được trình duyệt (xem lib/errors.ts).
+      const other = activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
+      if (other) {
+        setActiveForm({ id: other.id, title: other.title, status: other.status });
+        setMessage({ kind: "error", text: `Đã lưu nháp. ${ONE_FORM_RULE} Khi form “${other.title || "Chưa đặt tên"}” đóng, bạn quay lại gửi duyệt form này.` });
+        return;
+      }
       const r = await rpc<SubmitResult>(supabase, "fn_submit_survey", { p_survey_id: id });
       if (r.result === "insufficient_points") {
         setShortage({ needed: r.needed, available: r.available, shortfall: r.shortfall });
@@ -274,6 +293,20 @@ export function SurveyForm({
 
   return (
     <div className="space-y-4 pb-28 lg:pb-0">
+      {activeForm && (
+        <div role="status" className="t-sub space-y-1 rounded-2xl bg-warning-soft px-4 py-3">
+          <p>
+            Bạn đang có form <b>“{activeForm.title || "Chưa đặt tên"}”</b> ở trạng thái{" "}
+            {(SURVEY_STATUS[activeForm.status] ?? activeForm.status).toLowerCase()}. {ONE_FORM_RULE}
+          </p>
+          <p>
+            Form này lưu nháp được, khi form kia đóng thì bạn gửi duyệt.{" "}
+            <Link href="/poster/surveys" className="font-semibold underline underline-offset-2">
+              Xem form của tôi
+            </Link>
+          </p>
+        </div>
+      )}
       <section className={box}>
         <Head n={1} title="Link form" note="Dán link form gửi cho người điền: Google Form, MS Forms, Tally, Typeform… Fillback tự chọn cách điền phù hợp." />
         <div className="flex flex-col gap-2 sm:flex-row">

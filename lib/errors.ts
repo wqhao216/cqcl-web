@@ -28,6 +28,19 @@ const PT_MESSAGES: Record<string, string> = {
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";
 
+/**
+ * Cổng mạng của Supabase cắt kết nối (502, "upstream connect error ... protocol error").
+ * Hiện tại chuyện này xảy ra mỗi khi hàm SQL báo lỗi bằng mã PTxxx: PostgREST đọc
+ * "PT005" thành HTTP status 5, không hợp lệ, nên câu báo lỗi thật bị mất. Sẽ sửa tận gốc ở Batch A2.
+ */
+export const GATEWAY_ERROR_MESSAGE =
+  "Thao tác chưa thực hiện được. Bạn tải lại trang để xem tình trạng mới nhất, nếu vẫn lỗi thì báo nhóm Fillback.";
+
+/** Câu báo lỗi là của cổng mạng Supabase chứ không phải của hàm SQL. */
+export function isGatewayError(message: string): boolean {
+  return /upstream connect error|disconnect\/reset before headers|reset reason: protocol error/i.test(message);
+}
+
 /** Đổi lỗi của supabase-js thành một câu tiếng Việt cho người dùng. */
 export function ptMessage(
   error: { code?: string | null; message?: string } | null | undefined,

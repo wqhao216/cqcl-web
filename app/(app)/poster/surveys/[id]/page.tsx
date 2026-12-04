@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { loadCatalogs } from "@/lib/catalogs";
-import { SURVEY_STATUS, rpc, type MySurvey } from "@/lib/cqcl";
+import { SURVEY_STATUS, activeSurveyOf, rpc, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Sửa form" };
@@ -50,7 +50,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       {survey.status === "returned" && survey.review_note && (
         <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">Lý do trả về: {survey.review_note}</p>
       )}
-      <SurveyForm initial={survey} schools={schools} majorGroups={majorGroups} />
+      <SurveyForm initial={survey} schools={schools} majorGroups={majorGroups} activeForm={activeSurveyOf(list, survey.id)} />
     </div>
   );
 }

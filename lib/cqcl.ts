@@ -1,4 +1,5 @@
 // Tiện ích dùng chung cho phần người đăng: gọi RPC, nhãn tiếng Việt, định dạng ngày.
+import { GATEWAY_ERROR_MESSAGE, isGatewayError } from "./errors";
 
 type RpcClient = {
   rpc: (
@@ -19,6 +20,8 @@ export function friendlyError(message: string): string {
   // Database chưa chạy migration mới (hàm chưa có): báo dễ hiểu thay vì lỗi kỹ thuật tiếng Anh
   if (/Could not find the function|schema cache/i.test(message))
     return "Máy chủ chưa cập nhật phần dữ liệu mới nên chưa lưu được. Vui lòng báo nhóm kỹ thuật chạy cập nhật database.";
+  // Cổng mạng Supabase cắt kết nối: không hiện câu kỹ thuật tiếng Anh.
+  if (isGatewayError(message)) return GATEWAY_ERROR_MESSAGE;
   const m = message.match(/^[A-Z_]+:\s*([\s\S]*)$/);
   return m ? m[1] : message;
 }
@@ -161,6 +164,13 @@ export const PAID_ENABLED = process.env.NEXT_PUBLIC_PAID_ENABLED === "true";
 export const ROBOT_ENABLED = !!process.env.NEXT_PUBLIC_ROBOT_EMAIL;
 /** Trạng thái form được mua gói: lượt mua đi thẳng vào quỹ form. Khớp fn_create_purchase_request. */
 export const BUYABLE_STATUS = ["pending_review", "open", "paused"];
+/** Trạng thái tính vào giới hạn 1 form mỗi tài khoản. Khớp public.fn__active_survey_count. */
+export const ACTIVE_STATUS = ["pending_review", "open", "paused"];
+
+/** Form khác (không phải exceptId) đang chiếm suất 1 form của tài khoản, nếu có. */
+export function activeSurveyOf<T extends { id: string; status: string }>(list: T[], exceptId?: string | null): T | null {
+  return list.find((s) => ACTIVE_STATUS.includes(s.status) && s.id !== exceptId) ?? null;
+}
 
 export type MySurvey = {
   id: string;

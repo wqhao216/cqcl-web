@@ -11,8 +11,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
+import { RelayForm } from "@/components/participant/relay-form";
 import { TrapPicker } from "@/components/poster/trap-picker";
-import { isGoogleFormUrl, type FormItem, type Trap } from "@/lib/form-schema";
+import { countWrong, isGoogleFormUrl, type Answers, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { LENGTH_TIERS, PAID_ENABLED, REJECT_REASON, ROBOT_ENABLED, lengthTier, pointsFor, rpc, type MySurvey, type Option } from "@/lib/cqcl";
@@ -67,7 +68,7 @@ export function SurveyForm({
   const [years, setYears] = useState<number[]>(initial?.target_criteria?.years ?? []);
   const [selMajors, setSelMajors] = useState<string[]>(initial?.target_criteria?.major_groups ?? []);
   const [questions, setQuestions] = useState<Question[]>(
-    initial?.screening_questions?.length ? initial.screening_questions : [{ id: "q1", text: "", pass_answer: true }],
+    initial?.screening_questions?.length ? initial.screening_questions : [],
   );
   const [attention, setAttention] = useState(initial?.has_attention_check ?? false);
   const [reasons, setReasons] = useState<string[]>(
@@ -77,6 +78,9 @@ export function SurveyForm({
   const [robotOn, setRobotOn] = useState(!!initial?.form_connected);
   const [robotItems, setRobotItems] = useState<FormItem[] | null>(null);
   const [traps, setTraps] = useState<Trap[]>([]);
+  // Xem thử như người điền: "off" | "on" | kết quả sau khi bấm Gửi thử
+  const [preview, setPreview] = useState<"off" | "on" | { answers: Answers }>("off");
+  const [previewKey, setPreviewKey] = useState(0);
   const [inspect, setInspect] = useState<Inspect>(() => {
     if (!initial?.form_url) return { kind: "idle" };
     if (initial.fill_mode === "relay") return { kind: "checking" };
@@ -147,7 +151,6 @@ export function SurveyForm({
     if (!title.trim()) p.push("Thiếu tiêu đề");
     if (!(turns >= 1 && turns <= 500)) p.push("Số lượt cần từ 1 đến 500");
     if (!deadline || new Date(deadline) <= new Date()) p.push("Hạn chót phải sau hiện tại");
-    if (questions.some((q) => !q.text.trim())) p.push("Câu sàng lọc chưa có nội dung");
     if (!ack) p.push("Chưa xác nhận cam kết xem lượt trong 72 giờ");
     return p;
   }, [formUrl, prefillUrl, title, turns, deadline, questions, ack, robotOn, inspect]);
@@ -162,7 +165,10 @@ export function SurveyForm({
       turns_needed: turns,
       deadline: deadline ? new Date(deadline).toISOString() : "",
       target_criteria: { schools: selSchools, years, major_groups: selMajors },
-      screening_questions: questions.map((q, i) => ({ id: `q${i + 1}`, text: q.text.trim(), pass_answer: q.pass_answer })),
+      // Câu sàng lọc không bắt buộc: bỏ câu để trống
+      screening_questions: questions
+        .filter((q) => q.text.trim())
+        .map((q, i) => ({ id: `q${i + 1}`, text: q.text.trim(), pass_answer: q.pass_answer })),
       has_attention_check: attentionOn,
       allowed_reject_reasons: reasons.filter((r) => r !== "attention_check_failed" || attentionOn),
       ack_72h_rule: ack,
@@ -278,6 +284,7 @@ export function SurveyForm({
         </div>
 
         {inspect.kind === "relay" && (
+          <div className="space-y-3">
           <div className="flex items-start gap-3 rounded-2xl bg-success-soft px-4 py-3.5">
             <Icon name="check" size={22} className="mt-0.5 flex-none text-success" />
             <div className="space-y-1">
@@ -298,6 +305,40 @@ export function SurveyForm({
                 Muốn người điền làm trên form gốc? Dùng mã lượt
               </button>
             </div>
+          </div>
+          {preview === "off" ? (
+            <button
+              type="button"
+              onClick={() => setPreview("on")}
+              className="press flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card text-[15px] font-semibold"
+            >
+              <Icon name="forms" size={18} />
+              Xem thử như người điền
+            </button>
+          ) : (
+            <div className="space-y-3 rounded-3xl border-2 border-dashed border-border p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="t-cap c2">Bản xem thử: câu trả lời không được gửi về form.</p>
+                <button type="button" onClick={() => setPreview("off")} className="t-foot font-semibold">
+                  Đóng
+                </button>
+              </div>
+              {preview === "on" ? (
+                <RelayForm key={previewKey} previewUrl={formUrl.trim()} onDone={(r) => setPreview({ answers: r.answers ?? {} })} />
+              ) : (
+                <PreviewResult
+                  answers={preview.answers}
+                  traps={traps}
+                  limit={pointsFor(minutes) === 1 ? 1 : 2}
+                  points={pointsFor(minutes)}
+                  onAgain={() => {
+                    setPreviewKey((k) => k + 1);
+                    setPreview("on");
+                  }}
+                />
+              )}
+            </div>
+          )}
           </div>
         )}
 
@@ -438,8 +479,8 @@ export function SurveyForm({
         )}
         <div className="space-y-3">
           <div>
-            <p className="text-[15px] font-bold">Câu hỏi sàng lọc</p>
-            <p className="t-foot c2">1–2 câu Có/Không hỏi trước khi bắt đầu. Ai trả lời khác đáp án đạt sẽ không vào được form.</p>
+            <p className="text-[15px] font-bold">Câu hỏi sàng lọc (không bắt buộc)</p>
+            <p className="t-foot c2">Tối đa 2 câu Có/Không hỏi trước khi bắt đầu. Ai trả lời khác đáp án đạt sẽ không vào được form. Bỏ trống nếu form không cần sàng lọc.</p>
           </div>
           {questions.map((q, i) => (
             <div key={i} className="space-y-3 rounded-2xl bg-muted/60 p-4">
@@ -462,7 +503,7 @@ export function SurveyForm({
                     {v ? "Có" : "Không"}
                   </button>
                 ))}
-                {questions.length > 1 && (
+                {questions.length > 0 && (
                   <button type="button" className="t-foot ml-auto font-semibold text-destructive" onClick={() => setQuestions(questions.filter((_, j) => j !== i))}>
                     Xóa câu
                   </button>
@@ -471,8 +512,12 @@ export function SurveyForm({
             </div>
           ))}
           {questions.length < 2 && (
-            <button type="button" className="t-sub font-semibold" onClick={() => setQuestions([...questions, { id: "q2", text: "", pass_answer: true }])}>
-              + Thêm câu thứ 2
+            <button
+              type="button"
+              className="t-sub font-semibold"
+              onClick={() => setQuestions([...questions, { id: `q${questions.length + 1}`, text: "", pass_answer: true }])}
+            >
+              {questions.length === 0 ? "+ Thêm câu sàng lọc" : "+ Thêm câu thứ 2"}
             </button>
           )}
         </div>
@@ -652,4 +697,42 @@ function blockedHint(reason?: string): string {
   if (reason === "login" || reason === "upload")
     return "Bạn tắt cài đặt đó rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
   return "Bạn có thể bấm Kiểm tra lại sau ít phút, hoặc dùng mã lượt như bên dưới.";
+}
+
+/** Kết quả của bản xem thử: người điền thật sẽ thấy gì, kèm chấm câu bẫy nếu người đăng đã chọn. */
+function PreviewResult({
+  answers,
+  traps,
+  limit,
+  points,
+  onAgain,
+}: {
+  answers: Answers;
+  traps: Trap[];
+  limit: number;
+  points: number;
+  onAgain: () => void;
+}) {
+  const wrong = traps.length ? countWrong(traps, answers) : 0;
+  const failed = traps.length > 0 && wrong >= limit;
+  return (
+    <div className="space-y-3">
+      <div className={cn("flex items-center gap-4 rounded-3xl p-4", failed ? "bg-destructive/10" : "bg-success-soft")}>
+        <Formi state={failed ? "sleep" : "happy"} size={64} className="flex-none" />
+        <div className="space-y-1">
+          <p className="text-[15px] font-bold">{failed ? "Người điền sẽ thấy: lượt không được ghi nhận" : "Người điền sẽ thấy: đã gửi, lượt được duyệt"}</p>
+          <p className="t-foot c2">
+            {failed
+              ? `Sai ${wrong}/${traps.length} câu bẫy. Câu trả lời này sẽ không được gửi về form và bạn không mất xu.`
+              : `Câu trả lời được gửi thẳng về Google Form của bạn, người điền nhận ${points} xu.`}
+            {traps.length > 0 && !failed ? ` Câu bẫy: sai ${wrong}/${traps.length}.` : ""}
+            {traps.length === 0 ? " Bạn chưa chọn câu bẫy ở bước 4." : ""}
+          </p>
+        </div>
+      </div>
+      <button type="button" onClick={onAgain} className="t-foot font-semibold underline underline-offset-2">
+        Xem thử lại từ đầu
+      </button>
+    </div>
+  );
 }

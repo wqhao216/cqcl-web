@@ -8,12 +8,21 @@ import { Formi } from "@/components/brand/formi";
 import type { Answers, FormItem, FormSchema } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 
-export type RelayResult = { result: string; reason?: string };
+export type RelayResult = { result: string; reason?: string; answers?: Answers };
 
 const input =
   "w-full rounded-2xl border border-input bg-card px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: RelayResult) => void }) {
+/** previewUrl: chế độ xem thử của người đăng — đọc form từ link, không gửi gì, trả câu trả lời qua onDone. */
+export function RelayForm({
+  surveyId,
+  previewUrl,
+  onDone,
+}: {
+  surveyId?: string;
+  previewUrl?: string;
+  onDone: (r: RelayResult) => void;
+}) {
   const [schema, setSchema] = useState<FormSchema | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
@@ -25,7 +34,10 @@ export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: 
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/form/relay?surveyId=${encodeURIComponent(surveyId)}`)
+    const src = previewUrl
+      ? `/api/form/preview?url=${encodeURIComponent(previewUrl)}`
+      : `/api/form/relay?surveyId=${encodeURIComponent(surveyId ?? "")}`;
+    fetch(src)
       .then(async (r) => {
         const d = await r.json();
         if (!alive) return;
@@ -36,7 +48,7 @@ export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: 
     return () => {
       alive = false;
     };
-  }, [surveyId]);
+  }, [surveyId, previewUrl]);
 
   const cur = history[history.length - 1];
   const items = useMemo(() => (schema ? schema.items.filter((i) => i.section === cur) : []), [schema, cur]);
@@ -88,6 +100,10 @@ export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: 
   const next = nextSection();
 
   async function submit() {
+    if (previewUrl) {
+      onDone({ result: "preview", answers });
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -197,7 +213,7 @@ export function RelayForm({ surveyId, onDone }: { surveyId: string; onDone: (r: 
           onClick={goNext}
           className="press inline-flex h-12 items-center rounded-full bg-primary px-7 text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {busy ? "Đang gửi..." : next === -1 ? "Gửi câu trả lời" : "Tiếp"}
+          {busy ? "Đang gửi..." : next === -1 ? (previewUrl ? "Gửi thử" : "Gửi câu trả lời") : "Tiếp"}
         </button>
         {showErrors && missing.size > 0 && <span className="t-foot text-destructive">Còn {missing.size} câu bắt buộc</span>}
       </div>

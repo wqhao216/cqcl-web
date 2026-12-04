@@ -16,6 +16,9 @@ export async function rpc<T>(client: unknown, fn: string, args?: Record<string, 
 
 // "MISSING_FIELDS: thiếu ..." -> "thiếu ..."
 export function friendlyError(message: string): string {
+  // Database chưa chạy migration mới (hàm chưa có): báo dễ hiểu thay vì lỗi kỹ thuật tiếng Anh
+  if (/Could not find the function|schema cache/i.test(message))
+    return "Máy chủ chưa cập nhật phần dữ liệu mới nên chưa lưu được. Vui lòng báo nhóm kỹ thuật chạy cập nhật database.";
   const m = message.match(/^[A-Z_]+:\s*([\s\S]*)$/);
   return m ? m[1] : message;
 }

@@ -185,6 +185,25 @@ begin
   assert (select not is_locked and expires_at > now() + interval '29 days' from public.point_batches
           where user_id = v_new and source = 'starter'), 'R11: 10 xu hạn 30 ngày';
 
+  -- R12. Câu sàng lọc không bắt buộc: 0 câu gửi duyệt được; quá 2 câu bị chặn
+  perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
+  u := public.fn_save_survey_draft(null, jsonb_build_object(
+    'title', 'không sàng lọc', 'form_url', 'https://forms.office.com/r/NoScreen1',
+    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (now() + interval '7 days')::text,
+    'screening_questions', '[]'::jsonb, 'ack_72h_rule', true));
+  v_r := public.fn_submit_survey(u);
+  assert v_r ->> 'result' in ('pending_review', 'insufficient_points'), 'R12: 0 câu sàng lọc phải gửi duyệt được, nhận ' || v_r::text;
+  u := public.fn_save_survey_draft(null, jsonb_build_object(
+    'title', 'ba câu', 'form_url', 'https://forms.office.com/r/ThreeQ1',
+    'declared_minutes', 4, 'turns_needed', 1, 'deadline', (now() + interval '7 days')::text,
+    'screening_questions', '[{"id":"q1","text":"a","pass_answer":true},{"id":"q2","text":"b","pass_answer":true},{"id":"q3","text":"c","pass_answer":true}]'::jsonb,
+    'ack_72h_rule', true));
+  begin
+    perform public.fn_submit_survey(u);
+    raise exception 'R12: 3 câu sàng lọc phải bị chặn';
+  exception when sqlstate 'PT004' then null;
+  end;
+
   -- R10. Quyền
   assert has_function_privilege('anon', 'public.fn_relay_context(text, uuid, uuid)', 'execute'), 'R10: server gọi được ngữ cảnh';
   assert not has_function_privilege('anon', 'public.fn_reject_turns(uuid[], public.reject_reason, text)', 'execute'), 'R10: anon không từ chối được';

@@ -1249,10 +1249,10 @@ begin
     raise exception 'MISSING_FIELDS: cần xác nhận đã hiểu quy tắc 72 giờ' using errcode = 'PT004';
   end if;
 
-  -- 1 đến 2 câu sàng lọc; mỗi câu có id, nội dung và pass_answer kiểu true/false
-  v_n_q := jsonb_array_length(s.screening_questions);
-  if v_n_q < 1 or v_n_q > 2 then
-    raise exception 'MISSING_FIELDS: cần 1 đến 2 câu sàng lọc' using errcode = 'PT004';
+  -- Câu sàng lọc không bắt buộc, tối đa 2 câu; mỗi câu có id, nội dung và pass_answer kiểu true/false
+  v_n_q := jsonb_array_length(coalesce(s.screening_questions, '[]'::jsonb));
+  if v_n_q > 2 then
+    raise exception 'MISSING_FIELDS: tối đa 2 câu sàng lọc' using errcode = 'PT004';
   end if;
   for v_q in select q from jsonb_array_elements(s.screening_questions) q loop
     if jsonb_typeof(v_q) <> 'object'

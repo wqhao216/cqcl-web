@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { loadCatalogs } from "@/lib/catalogs";
+import { activeSurveyOf, rpc, type MySurvey } from "@/lib/cqcl";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Đăng form" };
 
@@ -19,6 +21,11 @@ export default function NewSurveyPage() {
 }
 
 async function Body() {
-  const { schools, majorGroups } = await loadCatalogs();
-  return <SurveyForm schools={schools} majorGroups={majorGroups} />;
+  const supabase = await createClient();
+  const [{ schools, majorGroups }, mine] = await Promise.all([
+    loadCatalogs(),
+    // Đọc lỗi thì bỏ qua: lúc bấm Gửi duyệt form vẫn kiểm tra lại.
+    rpc<MySurvey[]>(supabase, "fn_my_surveys").catch(() => [] as MySurvey[]),
+  ]);
+  return <SurveyForm schools={schools} majorGroups={majorGroups} activeForm={activeSurveyOf(mine)} />;
 }

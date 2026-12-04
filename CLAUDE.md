@@ -1,0 +1,96 @@
+# Fillback (repo cqcl-web) · Bối cảnh cho Claude Code
+
+## Dự án
+Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12, Paid GO sớm nhất 09/12). Người dùng thật, xu thật, sau này có tiền thật.
+
+Stack: Next.js (App Router) + Supabase (Postgres, RLS, hàm security definer) + Vercel. Tác vụ định kỳ: GitHub Actions `.github/workflows/fillback-sync.yml` gọi `/api/google-form/sync` mỗi 5 phút (thay cho pg_cron; giữ cách này).
+
+Người làm việc với em là Hạo (sinh viên năm 3, nền tảng code chưa vững). Sau mỗi batch, giải thích ngắn bằng tiếng Việt: mỗi thay đổi làm gì, vì sao đặt ở đó.
+
+## Nguồn sự thật
+1. Mục "Quy tắc sản phẩm" bên dưới (rút từ Product Document 1.0) là cao nhất.
+2. Code hiện có trên main.
+3. docs/contracts.md, docs/co-che-diem-va-goi.md, docs/ban-giao-03-12.md chỉ để tham khảo. Khi khác mục 1 thì theo mục 1.
+Gặp chỗ quy tắc tự mâu thuẫn hoặc thiếu, mà chỗ đó đụng tới xu, tiền hay trạng thái lượt: DỪNG và hỏi, không tự đoán.
+
+## Luật làm việc (bắt buộc)
+- Không sửa file migration cũ. Mỗi batch đúng 1 file mới `supabase/migrations/<YYYYMMDDHHMMSS>_<ten>.sql`, dùng `create or replace`, `if not exists` để chạy lại không lỗi.
+- Hàm mới: `security definer set search_path = ''`, ghi tên schema đầy đủ (`public.`), `revoke all ... from public, anon, authenticated` rồi chỉ `grant execute` đúng vai trò cần. Hàm quản trị gọi `public.fn__require_admin()` ở dòng đầu. Không mở quyền ghi bảng trực tiếp từ client; RLS luôn bật.
+- Sổ xu: mọi thay đổi số dư chỉ qua `public.ledger_post`, có `reference_code` chống trùng. Không bao giờ update hoặc delete `point_transactions`. Không số dư âm, quỹ âm hay suất âm. Số lượt được chấp nhận của một form không vượt mục tiêu. Mọi thao tác chạy lại nhiều lần chỉ có tác động một lần.
+- Mỗi batch viết 1 file test `supabase/manual-tests/<ten>_test.sql` theo kiểu các file test đang có (khối DO, sai thì raise exception, chạy xong ra "Success. No rows returned"), phủ đủ tiêu chí "Xong khi" của batch. Test phải tự dọn dữ liệu hoặc chạy trong transaction rollback.
+- Không chạy `supabase db push`, `npm run gen:types`, `git push`, không merge. Được tạo nhánh và commit trong máy. Hạo tự đẩy code và chạy migration.
+- Không đọc, in hay ghi giá trị bí mật (PLUGIN_SECRET, CRON_SECRET, khóa Google, khóa service role). Không thêm tiền tố NEXT_PUBLIC_ cho biến bí mật. Không commit `.env.local`. Robot Google Form giữ TẮT: không đặt GOOGLE_SA_EMAIL, GOOGLE_SA_PRIVATE_KEY, NEXT_PUBLIC_ROBOT_EMAIL.
+- Thu tiền giữ TẮT: `NEXT_PUBLIC_PAID_ENABLED` và `app_settings.paid_enabled` vẫn là false. Batch A không được mở bất kỳ luồng thu tiền nào.
+- Chữ trên giao diện: tiếng Việt, dùng "form", "xu", "Mã Fillback", "lượt". Không hiện "điểm" (nghĩa xu) hay "CQCL". Giờ theo Asia/Ho_Chi_Minh.
+- Gọi RPC theo kiểu đang dùng trong `lib/cqcl.ts` (hàm `rpc`). Báo lỗi theo mã lỗi có sẵn trong `lib/errors.ts`, thêm mã mới vào đó nếu cần.
+- Kết thúc mỗi batch phải chạy `npm run lint`, `npx tsc --noEmit`, `npm run build` và sửa cho sạch.
+
+## Báo cáo cuối mỗi batch (đúng mẫu)
+1. Tên nhánh, danh sách file đã thêm, sửa, xóa.
+2. Hàm và bảng mới, quyền đã grant cho ai.
+3. Giải thích ngắn từng thay đổi (vì sao).
+4. Việc Hạo cần làm, ghi rõ nơi làm: [Supabase SQL Editor], [Terminal VS Code], [Vercel], [GitHub].
+5. Điểm chưa chắc hoặc rủi ro, phần nào chưa làm.
+
+## Quy tắc sản phẩm (rút từ Product Document 1.0)
+Tài khoản và hồ sơ
+- Đăng nhập Google. OTP tạm ẩn. Bước 18+ và đồng ý 2 văn bản đã có.
+- 10 xu khởi đầu, mỗi tài khoản 1 lần, dùng được ngay, hạn 30 ngày (đã có).
+- Hồ sơ bắt buộc trường, năm học, nhóm ngành. Không thu số điện thoại, MSSV, ảnh thẻ.
+
+Form
+- Mức xu: Ngắn 3 đến 5 phút được 1 xu; Vừa 6 đến 10 phút được 2 xu; Dài 11 đến 15 phút được 3 xu. Dưới 3 hoặc trên 15 phút thì trả về (đã có).
+- Mỗi tài khoản chỉ 1 form ở trạng thái Chờ duyệt, Chờ tài trợ, Đang mở hoặc Tạm dừng. Gói Tăng tốc KHÔNG tăng giới hạn này.
+- Hạn chót form không muộn hơn 23:59 ngày 15/12/2026 (giờ VN).
+- Người duyệt chốt t (phút) sau khi chạy thử. Checklist duyệt 6 bước:
+  (1) link mở được không cần đăng nhập;
+  (2) form ngoài Google có câu Mã Fillback dạng trả lời ngắn bắt buộc, còn form điền trong Fillback thì nút Kiểm tra đọc được form;
+  (3) form ngoài Google có tin nhắn xác nhận kèm link quay lại Fillback;
+  (4) chạy thử, chốt t trong 3 đến 15 phút;
+  (5) chủ đề rủi ro thấp, không hỏi thông tin nhạy cảm;
+  (6) tiêu chí đúng phân khúc sinh viên, câu sàng lọc, lý do từ chối và câu bẫy rõ ràng.
+- Khi form đang mở, người đăng được sửa mô tả, lùi hạn chót (vẫn trong giới hạn 15/12) và tăng số lượt Free nếu đủ xu. Muốn đổi link, thời lượng hay tiêu chí thì đóng form, tạo form mới.
+
+Lượt và đối soát
+- Bắt đầu: tạo mã 6 ký tự, giữ chỗ 60 phút, khóa xu của lượt trong quỹ form.
+- Cờ tốc độ khi thời gian điền dưới 1/3 t. Cờ cho lượt báo gửi thứ 21 trở đi trong ngày của một người. Cờ không tự từ chối, không tự chấp nhận.
+- Chỉ 3 lý do từ chối:
+  (1) mã không có trong bảng phản hồi;
+  (2) không đúng tiêu chí đã hỏi ở sàng lọc hoặc có trong hồ sơ;
+  (3) trượt câu kiểm tra chú ý đã công bố.
+- Câu bẫy khi điền trong Fillback: Ngắn sai 1 câu, Vừa và Dài sai từ 2 câu thì lượt bị loại tự động (đã có).
+- Mốc thời gian, T0 là lúc báo đã gửi, hoặc lúc gửi thành công tới Google khi điền trong Fillback:
+  - T0 + 6 giờ: báo người đăng có lượt chờ, gom theo form, mỗi form tối đa 1 lần mỗi 6 giờ.
+  - 48 giờ: nhắc người đăng. Nếu người đăng chưa dán mã lần nào kể từ T0 của lượt thì tạm dừng form. Dán mã thì form mở lại.
+  - 72 giờ: tự chấp nhận lượt đủ 6 điều kiện:
+    (1) chưa được chấp nhận hay từ chối;
+    (2) mã đã khớp;
+    (3) không có cờ tốc độ;
+    (4) không phải lượt thứ 21 trở đi trong ngày;
+    (5) không có tranh chấp đang mở với lượt hoặc form;
+    (6) tài khoản người điền không bị hạn chế (`profiles.restricted`).
+  - 120 giờ: lượt chưa có quyết định chuyển sang `ops_review` cho nhóm vận hành quyết định trong 24 giờ. Hệ thống KHÔNG tự chấp nhận ở mốc này.
+- Quy tắc vận hành ở mốc 120 giờ:
+  - Người đăng đã dán mã mà không có mã của lượt: từ chối theo lý do 1.
+  - Người đăng chưa dán mã lần nào dù đã được nhắc: chấp nhận lượt không cờ và thỏa điều kiện 4 đến 6.
+  - Lượt có cờ: quyết định theo nhật ký.
+  - Mọi quyết định ghi người quyết định, thời điểm, lý do.
+- Khiếu nại: mở 48 giờ kể từ lúc từ chối, mỗi lượt 1 lần, vận hành quyết định trong 48 giờ, quyết định là cuối cùng.
+  - Chấp nhận: ghi xu cho người điền đúng 1 lần.
+  - Giữ từ chối: trả suất về quỹ; nếu form đã đóng thì xu về ví người đăng.
+  - Trong pilot, khiếu nại nhận qua form góp ý trong app và email fillback.team@gmail.com.
+  - Tự chuyển tranh chấp khi tỷ lệ từ chối trên 30%: làm sau pilot.
+
+Gói Tăng tốc (sau Paid GO)
+- Bán LƯỢT đã xác minh cho một form, không bán xu.
+- 45.000đ mỗi gói: Ngắn 30 lượt, Vừa 15 lượt, Dài 10 lượt. Mỗi lần mua 1 đến 5 gói.
+- Lời chào bán chỉ hiện ở 3 thời điểm:
+  (a) thiếu xu khi gửi duyệt;
+  (b) còn dưới 72 giờ tới hạn chót mà chưa đạt 70% mục tiêu;
+  (c) form tạm dừng vì hết suất.
+- Trước Paid GO, đúng 3 thời điểm đó hiện thẻ "Gói Tăng tốc sắp mở" và nút "Báo tôi khi mở bán". Không hiện mã QR, không hứa số lượt.
+
+Vận hành và dữ liệu
+- Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
+- Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.
+- Không lưu câu trả lời của người điền.

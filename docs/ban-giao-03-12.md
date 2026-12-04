@@ -214,7 +214,7 @@ git checkout design/fillback
 | 4 | Cờ bật/tắt mua gói | Hai lớp: biến `NEXT_PUBLIC_PAID_ENABLED=true` (giao diện; trống thì nút mua hiện "Sắp mở", ẩn gợi ý mua) và bảng `app_settings.paid_enabled` (database chặn tạo đơn, mặc định `false`). Paid GO: bật cả hai. | G7 (cờ tắt → PT002) |
 | 5 | Ẩn robot khi chưa đặt `NEXT_PUBLIC_ROBOT_EMAIL` | Ẩn mục kết nối robot ở trang đăng form và trang Quản lý lượt. Google Form bắt đăng nhập hoặc có câu tải tệp: báo "tắt cài đặt đó rồi bấm Kiểm tra lại", và **cho dùng mã lượt** như form ngoài Google (thêm câu "Mã Fillback", dán cột mã từ Sheet). `fn_submit_survey` không còn bắt link điền sẵn với Google Form mở ngoài. Nhờ vậy nếu cách điền trong app hỏng, Google Form vẫn đăng được. | R9 |
 | 6 | Khám phá xen kẽ 1 form có gói, 1 form Free | `fn_list_surveys_for_me` đánh số trong từng nhóm rồi xếp xen kẽ. "Có gói" = còn lượt mua chưa thưởng. | Các test đọc danh sách vẫn đạt |
-| 8 | Thử robot với form Gmail và form UEH | **Chưa thử, đề xuất bỏ qua cho pilot.** Robot đã ẩn (mục 5); Google Form bắt đăng nhập nay đi đường dán mã, không cần robot. Muốn bật robot sau pilot: tạo service account, đặt `NEXT_PUBLIC_ROBOT_EMAIL` và `GOOGLE_SA_*`, rồi thử lại mục này. | Không áp dụng |
+| 8 | Thử robot với form Gmail và form UEH | Code robot có sẵn (kết nối, thêm câu "Mã Fillback", đọc câu trả lời, chấm câu bẫy). Thêm `scripts/check-robot.mjs` để thử trọn vòng trên form thật bằng đúng code robot (`scripts/robot-lib.mjs` sinh từ `lib/google-forms.ts`), xem mục 10. Kết quả thử: xem mục 10. | Thử giả lập: kết nối + thêm câu mã + tìm mã + ghép câu trả lời đạt; báo đúng lỗi chưa cấp quyền và lỗi dán nhầm link |
 | 9 | Câu trả lời có bị lưu/log không | **Không.** Route `/api/form/relay` không có `console.*`, không ghi database nội dung câu trả lời; chỉ gửi mã lượt và số câu bẫy sai cho database. `plugin_events.detail` chỉ chứa kết quả của `fn_report_submitted`/`fn_accept_turns` (id lượt, trạng thái) hoặc thông báo lỗi SQL. Lỗi mạng khi gửi tới Google được bắt lại, không in nội dung. Bộ nhớ tạm 3 phút chỉ giữ cấu trúc form công khai, không giữ câu trả lời. | Rà code |
 
 Kiểm thử: 8 file đều đạt sau khi sửa.
@@ -250,3 +250,33 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 **Lỗi thứ 3 (nhỏ, đã sửa): form giới hạn trong trường (UEH) báo sai lý do.** Google không chuyển sang `accounts.google.com` mà hiện trang "Đăng nhập vào Tài khoản Google" ngay trên link viewform (không có `FB_PUBLIC_LOAD_DATA_`). Trước: báo "chưa đọc được form". Nay `parseHtml` nhận ra trang này (`LOGIN_WALL`) → lý do `login`, câu báo "giới hạn trong trường/tổ chức…", màn hình đăng form gợi ý tắt giới hạn hoặc dùng mã lượt.
 
 **Tổng kết mục 7:** 5 form thật. Đọc đúng: form ĐMST 40 câu có chuyển phần, form ATD có câu lưới, form ODOO/ERP qua `forms.gle`. Gửi hộ: 3/3 có trong Sheet. Form UEH giới hạn trong trường: báo đúng "bắt đăng nhập" → dùng mã lượt. 3 lỗi tìm ra đều đã sửa.
+
+---
+
+## 10. Robot Google Form (mục 8)
+
+**Robot dùng cho:** Google Form bắt đăng nhập (giới hạn 1 câu trả lời, thu email đã xác minh, giới hạn trong trường). Người điền vẫn điền form gốc (đăng nhập Google như bình thường) qua link điền sẵn có mã; robot đọc câu trả lời mỗi 5 phút, khớp mã, chấm câu bẫy, tự duyệt. Người đăng không phải dán cột mã.
+
+**Điều chưa từng kiểm trên Google thật:** link điền sẵn dùng `entry = parseInt(questionId, 16)` (đổi mã câu hỏi của Forms API sang mã `entry.` của link). Sai chỗ này thì ô mã trống và robot không tìm thấy ai. `check-robot.mjs` kiểm đúng chỗ này.
+
+### Tạo tài khoản robot (1 lần, ~10 phút, dùng Gmail cá nhân)
+1. Vào console.cloud.google.com bằng Gmail cá nhân (tài khoản UEH có thể bị trường chặn tạo dự án hoặc tạo khóa).
+2. Tạo dự án mới tên `Fillback`.
+3. Tìm "Google Forms API" → **Bật** (Enable).
+4. IAM & Admin → Service Accounts → **Create service account**, tên `fillback-robot`, bỏ qua phần cấp vai trò → Done.
+5. Bấm vào tài khoản vừa tạo → tab **Keys** → Add key → Create new key → **JSON** → file khóa tải về.
+6. Chuyển file khóa ra NGOÀI repo: `mv ~/Downloads/fillback-*.json ~/fillback-robot.json`.
+7. Email robot (dạng `fillback-robot@fillback-xxxx.iam.gserviceaccount.com`) chia sẻ thoải mái; **file khóa thì không** (như `sb_secret`): không gửi qua chat, không chụp màn hình, không commit.
+8. Thêm Hạo làm **Owner** của dự án (IAM → Grant access) để Hạo tự tạo khóa riêng cho Vercel, khỏi phải chuyển file khóa.
+
+### Thử
+1. Tạo form TEST bằng Gmail: 1 câu trắc nghiệm, 1 câu lưới, 1 câu trả lời ngắn; Cài đặt → bật "Giới hạn ở 1 lần trả lời" (giống form bắt đăng nhập).
+2. Chia sẻ → Thêm cộng tác viên → dán email robot → quyền **Người chỉnh sửa**.
+3. Chạy: `node scripts/check-robot.mjs ~/fillback-robot.json "<link chỉnh sửa …/edit>"` → mở link điền sẵn script in ra, điền, Gửi → script tự đọc lại (tối đa 10 phút) và ghi `kiem-tra-form/robot-ket-qua.md`.
+4. Lặp lại với bản sao form UEH để biết UEH có cho thêm cộng tác viên ngoài trường (email robot) hay không.
+
+### Bật robot trên Vercel (sau khi thử đạt, Hạo quyết định có bật cho pilot không)
+- `GOOGLE_SA_EMAIL`, `GOOGLE_SA_PRIVATE_KEY` (server, KHÔNG `NEXT_PUBLIC_`), `NEXT_PUBLIC_ROBOT_EMAIL` (cùng email robot).
+- Secret GitHub `FILLBACK_URL`, `CRON_SECRET` cho lịch đồng bộ 5 phút (`.github/workflows/fillback-sync.yml`).
+- Để trống `NEXT_PUBLIC_ROBOT_EMAIL` thì robot ẩn hẳn, form bắt đăng nhập đi đường dán mã như hiện tại.
+

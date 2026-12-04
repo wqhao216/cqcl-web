@@ -45,3 +45,7 @@ next-env.d.ts
 form-dump.json
 form-page.html
 kiem-tra-form/
+
+# khóa tài khoản robot Google (KHÔNG BAO GIỜ commit)
+fillback-robot*.json
+*.iam.gserviceaccount.com.json

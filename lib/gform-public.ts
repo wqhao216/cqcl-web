@@ -110,9 +110,16 @@ function imagesByItem(html: string): Map<string, string> {
   return map;
 }
 
+const LOGIN_WALL = /accounts\.google\.com(?:\/|&#47;)ServiceLogin|class="sign-in-button|class="document-root loading"/;
+
 export function parseHtml(html: string, finalUrl: string): ReadResult {
   const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
-  if (!m) return { ok: false, reason: /closedform|không còn chấp nhận|no longer accepting/i.test(html) ? "closed" : "unreadable" };
+  if (!m) {
+    if (/closedform|không còn chấp nhận|no longer accepting/i.test(html)) return { ok: false, reason: "closed" };
+    // Trang "Đăng nhập vào Tài khoản Google" hiện ngay trên link viewform (form giới hạn trong tổ chức, ví dụ chỉ UEH)
+    if (LOGIN_WALL.test(html)) return { ok: false, reason: "login" };
+    return { ok: false, reason: "unreadable" };
+  }
   let data: Raw;
   try {
     data = JSON.parse(m[1]);
@@ -298,7 +305,7 @@ export function looksAccepted(html: string): boolean {
 }
 
 export const READ_REASON: Record<string, string> = {
-  login: "Form đang bắt người điền đăng nhập Google (thường do bật “Giới hạn 1 câu trả lời” hoặc thu email đã xác minh).",
+  login: "Form đang bắt người điền đăng nhập Google (thường do giới hạn trong trường/tổ chức, bật “Giới hạn 1 câu trả lời” hoặc thu email đã xác minh).",
   closed: "Form đang tắt nhận câu trả lời.",
   unreadable: "Fillback chưa đọc được form này.",
   not_found: "Link không phải Google Form hoặc form không tồn tại.",

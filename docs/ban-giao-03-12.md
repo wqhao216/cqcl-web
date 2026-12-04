@@ -242,4 +242,8 @@ Lượt thử thứ 2 (04/12, ~07:00), 3 link thật:
 - `fetchFormPage()` mới trong `lib/gform-public.ts`: tải trang, gặp trang trung gian thì đi theo `data-desktop-link` (tối đa 3 lần); chỉ đi theo khi chưa ở `docs.google.com`, để trang form chưa xuất bản không bị lặp.
 - Vẫn kẹt ở trang trung gian → lý do mới `shortlink`: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ…". Màn hình đăng form đổi câu gợi ý theo lý do (`blockedHint`), và vẫn cho dùng mã lượt.
 - Chạy thử bằng chính 2 trang trung gian thật: `_imcp=1` chuyển tới form → đọc được; `_imcp=1` vẫn ra trang trung gian → báo `shortlink` sau 2 lần tải; trang chưa xuất bản → `unreadable` sau 1 lần tải; link chuyển thẳng như cũ → đọc được.
-- Còn phải xác nhận trên mạng thật: chạy lại `check-form.mjs` với 2 link `forms.gle`. Nếu ra `shortlink`, người đăng chỉ cần dán link đầy đủ; nên đổi chữ ở ô dán link thành "dán link đầy đủ của form".
+- Đã xác nhận trên mạng thật (07:14): cả 2 link `forms.gle` mở tới đúng trang viewform. Form ODOO/ERP: ✅ 22 câu, 2 phần, có câu lưới.
+
+**Lỗi thứ 3 (nhỏ, đã sửa): form giới hạn trong trường (UEH) báo sai lý do.** Google không chuyển sang `accounts.google.com` mà hiện trang "Đăng nhập vào Tài khoản Google" ngay trên link viewform (không có `FB_PUBLIC_LOAD_DATA_`). Trước: báo "chưa đọc được form". Nay `parseHtml` nhận ra trang này (`LOGIN_WALL`) → lý do `login`, câu báo "giới hạn trong trường/tổ chức…", màn hình đăng form gợi ý tắt giới hạn hoặc dùng mã lượt.
+
+**Tổng kết mục 7:** 5 form thật. Đọc đúng: form ĐMST 40 câu có chuyển phần, form ATD có câu lưới, form ODOO/ERP qua `forms.gle`. Gửi hộ: 3/3 có trong Sheet. Form UEH giới hạn trong trường: báo đúng "bắt đăng nhập" → dùng mã lượt. 3 lỗi tìm ra đều đã sửa.

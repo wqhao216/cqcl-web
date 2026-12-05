@@ -70,12 +70,16 @@ begin
     format('P4: my_surveys sai: %s', v_r);
 
   -- P5. Danh sách: người đăng không thấy bài mình; UEH thấy; UFM không thấy; không lộ form_url, pass_answer
-  assert jsonb_array_length(public.fn_list_surveys_for_me()) = 0, 'P5: người đăng không được thấy bài mình';
+  -- Chạy trên production nên danh sách còn có form thật đang mở: chỉ kiểm tra form test v_s, không đếm cả danh sách.
+  assert not exists (select 1 from jsonb_array_elements(public.fn_list_surveys_for_me()) e
+                     where e ->> 'id' = v_s::text), 'P5: người đăng không được thấy bài mình';
   perform set_config('request.jwt.claims', json_build_object('sub', v_ot, 'role', 'authenticated')::text, true);
-  assert jsonb_array_length(public.fn_list_surveys_for_me()) = 0, 'P5: UFM không khớp tiêu chí';
+  assert not exists (select 1 from jsonb_array_elements(public.fn_list_surveys_for_me()) e
+                     where e ->> 'id' = v_s::text), 'P5: UFM không khớp tiêu chí';
   perform set_config('request.jwt.claims', json_build_object('sub', v_fi, 'role', 'authenticated')::text, true);
   v_r := public.fn_list_surveys_for_me();
-  assert jsonb_array_length(v_r) = 1 and (v_r -> 0 ->> 'points')::integer = 1, format('P5: UEH phải thấy 1 bài: %s', v_r);
+  assert (select (e ->> 'points')::integer from jsonb_array_elements(v_r) e where e ->> 'id' = v_s::text) = 1,
+    format('P5: UEH phải thấy bài test với 1 xu: %s', v_r);
   assert not (v_r::text ~ 'form_url|prefill_url|pass_answer|poster_id'), 'P5: không được lộ cột ẩn';
 
   -- P6. Trang slug: khách chưa đăng nhập xem được, không lộ pass_answer; slug lạ trả null

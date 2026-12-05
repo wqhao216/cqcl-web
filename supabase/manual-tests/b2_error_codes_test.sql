@@ -1,6 +1,7 @@
 -- Kiểm thử Batch B2: mã lỗi đổi từ PT0xx sang FB0xx.
--- Chạy sau khi đã db push migration b2_error_codes. Đạt: "Success. No rows returned". Không đạt: báo lỗi kèm mã E1 đến E6.
--- Tự bọc begin/rollback, không tạo hay sửa dữ liệu nào.
+-- Chạy sau khi đã db push migration b2_error_codes và b2_guard_open_errcode.
+-- Đạt: "Success. No rows returned". Không đạt: báo lỗi kèm mã E1 đến E7.
+-- Tự bọc begin/rollback: tài khoản và form test ở E7 không được lưu lại.
 -- Kiểm thử đầy đủ từng mã: chạy lại các file test cũ (đã đổi sang FB0xx ở cùng batch).
 begin;
 
@@ -9,6 +10,10 @@ declare
   v_state text;
   v_msg   text;
   v_bad   text;
+  v_dl    timestamptz := least(now() + interval '2 days', public.fn__max_deadline());
+  v_u     uuid := gen_random_uuid();
+  v_s     uuid;
+  v_r     jsonb;
 begin
   -- E1. Không còn hàm nào trong public (trừ hàm của extension) chứa mã PT0xx
   select string_agg(p.oid::regprocedure::text, ', ') into v_bad
@@ -62,6 +67,37 @@ begin
   assert (select prosecdef and proconfig @> array['search_path=""']
           from pg_catalog.pg_proc where oid = 'public.fn_start_turn(uuid, jsonb)'::regprocedure),
     'E6: fn_start_turn phải giữ security definer và search_path rỗng';
+
+  -- E7. Quỹ đã bị hoàn hết mà vẫn duyệt: trigger báo FB019, fn_review_survey bắt được và trả form về
+  insert into auth.users (id, email, aud, role) values (v_u, 'b2-' || v_u::text || '@fb.local', 'authenticated', 'authenticated');
+  update public.profiles set school = 'UEH', year_of_study = 3, major_group = 'CNTT' where id = v_u;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_u, 'role', 'authenticated')::text, true);
+  perform public.fn_accept_terms(true, true, true);
+  perform public.fn_complete_onboarding();
+  insert into public.surveys (poster_id, status, title, form_url, declared_minutes, turns_needed, deadline, ack_72h_rule)
+  values (v_u, 'pending_review', 'B2 E7', 'https://forms.office.com/r/B2E7', 4, 3, v_dl, true) returning id into v_s;
+  -- giữ trước đúng mã tham chiếu mà fn_review_survey dùng, rồi hoàn hết quỹ về ví
+  perform public.hold_to_fund(v_s, 3, 'survey:' || v_s::text || ':open');
+  perform public.release_from_fund(v_s);
+  assert public.fund_free_points(v_s) = 0, 'E7: quỹ phải về 0 sau khi hoàn';
+
+  -- mở trực tiếp bằng update: trigger phải báo FB019
+  begin
+    update public.surveys set status = 'open', approved_minutes = 4 where id = v_s;
+    raise exception 'E7: quỹ 0 mà vẫn mở được form';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+  end;
+  assert v_state = 'FB019' and v_msg like 'SURVEY_OPEN_NEEDS_FUND:%',
+    format('E7: trigger phải báo FB019, đang là %s (%s)', v_state, v_msg);
+
+  -- duyệt qua fn_review_survey (SQL Editor, không có auth.uid): giữ trước bị coi là trùng nên quỹ vẫn 0,
+  -- phải trả form về với lý do fund_not_enough, không báo lỗi
+  perform set_config('request.jwt.claims', '{}', true);
+  v_r := public.fn_review_survey(v_s, 'approve', 4, 'kiểm thử B2 E7');
+  assert v_r ->> 'result' = 'returned' and v_r ->> 'reason' = 'fund_not_enough',
+    format('E7: phải trả về fund_not_enough: %s', v_r);
+  assert (select status from public.surveys where id = v_s) = 'returned', 'E7: form phải ở trạng thái returned';
 end;
 $$;
 

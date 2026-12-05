@@ -1,4 +1,5 @@
-# Mỗi 5 phút gọi robot Fillback đọc câu trả lời mới của các Google Form đã kết nối.
+# Mỗi 5 phút: chạy các mốc thời gian (fn_run_deadlines, Batch A3) và gọi robot Fillback đọc câu trả lời
+# mới của các Google Form đã kết nối.
 # Cần 2 secret trong GitHub repo (Settings → Secrets and variables → Actions):
 #   FILLBACK_URL   ví dụ https://cqcl-web.vercel.app
 #   CRON_SECRET    giống biến CRON_SECRET trên Vercel
@@ -12,8 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Gọi robot đối soát
+      # --fail-with-body: route trả 500 khi fn_run_deadlines lỗi thì lần chạy báo đỏ và in nội dung lỗi
+      - name: Chạy các mốc thời gian và robot đối soát
         run: |
-          curl -sS -X POST "${{ secrets.FILLBACK_URL }}/api/google-form/sync" \
+          curl -sS --fail-with-body -X POST "${{ secrets.FILLBACK_URL }}/api/google-form/sync" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json" -d '{}' --max-time 90

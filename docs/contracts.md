@@ -274,6 +274,21 @@ Trang /admin đặt khối "Việc cần làm" (5 tab có số đếm) lên trê
 - Giao diện: NEXT_PUBLIC_PAID_ENABLED tắt thì 3 thời điểm trên hiện thẻ "Gói Tăng tốc sắp mở" (components/poster/boost-coming-soon.tsx) với nút "Báo tôi khi mở bán"; ngoài 3 thời điểm không có lời chào bán, /pricing không có giá và nút mua.
 - `fn_admin_metrics` thêm `offers {viewers, interested, by_moment {a, b, c}}`: đếm người đăng duy nhất, loại tài khoản nhóm, tài khoản test, form test và form seed.
 
+## 7d2. Gói Tăng tốc bán LƯỢT · Batch B1a (thu tiền vẫn TẮT)
+Bán lượt đã xác minh cho một form, không bán xu. Cờ `app_settings.paid_enabled` vẫn false nên client chưa tạo được đơn (FB002 "Gói Tăng tốc sắp mở"). Giao diện làm ở B1b.
+- Bảng `boost_orders`: RLS bật, client không có quyền trên bảng, đọc qua RPC. Cột chính: survey_id, buyer_id, packs 1 đến 5, points_per_turn, turns, unit_price_vnd (`fn__turn_price` = 45.000 / số lượt một gói: 1.500, 3.000, 4.500đ), amount_vnd = turns × đơn giá, status, supply_snapshot, transfer_code (FB + 6 ký tự, duy nhất), qr_expires_at, bank_ref (duy nhất), received_vnd, delivery_ends_at, delivered_turns, refund_vnd, refund_ref.
+- Trạng thái đơn: supply_check (form có câu sàng lọc, chờ quản trị kiểm tra cung) · supply_failed · awaiting_payment (QR 24 giờ) · payment_expired · awaiting_confirm (người mua đã bấm "Tôi đã chuyển khoản") · payment_mismatch (kết thúc, hoàn đủ số đã nhận) · delivering · awaiting_settlement · refund_due · completed.
+- Cung: `fn__boost_supply(survey, turns) → jsonb {eligible, required, factor, order_turns, open_paid_slots, active_days, screening_questions, upper_bound, computed_at}`. eligible đếm người điền thật (đã onboard, không phải nhóm, không phải tài khoản test, không phải người đăng, không bị loại trừ, khớp tiêu chí, chưa có lượt ở form, chưa bị sàng lọc ra, có bắt đầu lượt trong 3 ngày). Đạt khi eligible ≥ 2 × (số lượt đơn mới + suất Paid còn trống của các đơn đang giao). Trượt thì đơn supply_failed và ghi events `offer_blocked`.
+- Trần hệ thống 5 gói cùng lúc (`app_config.boost_system_cap`), đếm awaiting_payment còn hạn QR, awaiting_confirm, delivering. Vượt thì FB023. Khóa advisory `fillback:boost_cap` khi cấp QR.
+- Nguồn lượt: `turns.source` ('free' hoặc 'paid') và `turns.order_id`, gán lúc bấm Bắt đầu, trigger `turns_source_locked` không cho đổi (FB002). Suất Paid dùng trước, hết suất Paid mới dùng quỹ Free. `fund_free_points` chỉ còn đếm lượt Free. `fn__boost_left(survey)` = tổng suất Paid còn trống của các đơn đang giao chưa hết hạn giao.
+- Lượt Paid được chấp nhận: hệ thống cấp 2 dòng `paid_grant` cho người điền, `paid:<lượt>:base` (xu cơ bản) và `paid:<lượt>:bonus` (bằng xu cơ bản), mỗi dòng một lô earned 24 tháng; quỹ form và ví người mua không bị trừ. `point_transactions.order_id` ghi đơn nguồn.
+- RPC authenticated (người mua): `fn_create_boost_order(p_survey_id, p_packs default 1) → jsonb` (form của mình, đang mở hoặc tạm dừng, hạn chót chưa qua; bấm lại trả đơn đang chờ kèm `existing: true`; FB003, FB004, FB002, FB023) · `fn_mark_order_paid(p_order_id) → jsonb` (bấm lại không đổi gì; QR hết hạn FB002) · `fn_my_boost_orders() → jsonb[]`.
+- RPC quản trị (dòng đầu fn__require_admin, FB015; đơn của chính mình FB016; mỗi thao tác ghi audit_log): `fn_admin_review_supply(p_order_id, p_pass, p_note)` · `fn_admin_confirm_order(p_order_id, p_bank_ref)` (cộng lượt vào mục tiêu form đúng 1 lần, xác nhận lại trả `duplicate: true`; giao tới min(7 ngày, hạn chót)) · `fn_admin_payment_mismatch(p_order_id, p_received_vnd, p_note)` · `fn_admin_mark_refunded(p_order_id, p_refund_ref)` (lặp lại trả `already_refunded`) · `fn_admin_list_orders(p_limit default 100)`.
+- Tác vụ định kỳ `fn_run_boost_orders(p_secret) → jsonb {payments_expired, deliveries_closed, orders_settled, error}`, route /api/google-form/sync gọi sau fn_run_deadlines. QR quá hạn thì payment_expired; hết hạn giao, form đóng, qua hạn chót hoặc đủ lượt thì awaiting_settlement; khi mọi lượt Paid của đơn đã có kết quả cuối (lượt bị từ chối đã qua 48 giờ khiếu nại) thì quyết toán: hoàn (turns − lượt Paid được chấp nhận) × đơn giá, refund_due hoặc completed. Chạy lại không quyết toán lần hai.
+- Mục tiêu form không giảm sau quyết toán. Lượt Paid bị từ chối khi đơn còn giao thì suất trả về đơn; khi đơn đã chờ quyết toán thì lượt đó tính vào tiền hoàn.
+- Đã bỏ luồng cũ (xu mua vào quỹ): fn_create_purchase_request, fn_mark_purchase_submitted, fn_my_purchase_requests, fn_admin_list_purchases, fn_admin_confirm_purchase, fn_admin_cancel_purchase, fn_admin_list_refunds, fn_admin_mark_refunded(uuid), trigger boost_bonus. Bảng purchase_requests giữ lại để đối chiếu, đơn chưa trả bị hủy.
+- `fn_admin_metrics.purchases` đọc boost_orders: paid và revenue_vnd đếm đơn từ delivering trở đi, thêm refund_vnd; waiting đếm supply_check, awaiting_payment, awaiting_confirm.
+
 ## 7e. Thông báo trên web · Batch A7 (pilot chưa gửi email)
 - Bảng `notifications (id, user_id, kind, title, body, link, read_at, created_at, dedupe_key unique)`: RLS bật, policy chỉ cho authenticated đọc dòng `user_id = auth.uid()`; client chỉ có quyền select, không insert, update, delete. link chỉ nhận đường dẫn nội bộ bắt đầu bằng `/`.
 - `fn__notify(p_user, p_kind, p_title, p_body, p_link, p_dedupe) → boolean` · nội bộ, không grant cho client. `on conflict (dedupe_key) do nothing`: trả false khi khóa đã có, chạy lại sự kiện không tạo dòng trùng.
@@ -328,6 +343,7 @@ Batch B2 (05/12/2026) đổi lớp mã từ PT sang FB, giữ nguyên số (PT00
 | APPEND_ONLY | FB020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
 | DEADLINE_TOO_LATE | FB021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
 | ALREADY_APPEALED | FB022 | Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần |
+| BOOST_CAP_REACHED | FB023 | Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn |
 
 Bản ghi không tìm thấy: với người dùng trả FB003 để không lộ bản ghi có tồn tại hay không; với quản trị trả FB002.
 
@@ -369,3 +385,4 @@ order by 1;
 - 06/12/2026 · Batch A5: 5 hàm hàng chờ fn_admin_queue_*, fn_admin_review_survey (duyệt form trên web theo checklist 6 bước), fn_ops_decide_turn (mốc 120 giờ).
 - 06/12/2026 · Batch A6: bảng events, fn_track, thẻ Gói Tăng tốc sắp mở ở 3 thời điểm, fn_admin_metrics thêm offers.
 - 06/12/2026 · Batch A7: bảng notifications, fn__notify, 3 trigger thông báo, fn_run_deadlines thêm khối g (lượt chờ 6 giờ, nhắc 48 giờ), chuông và trang /notifications.
+- 07/12/2026 · Batch B1a: Gói Tăng tốc bán lượt (bảng boost_orders, turns.source và order_id, ledger_type paid_grant, 5 RPC quản trị, 3 RPC người mua, fn_run_boost_orders), bỏ luồng mua xu cũ, mã FB023. Thu tiền vẫn tắt.

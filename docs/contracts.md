@@ -256,6 +256,17 @@ Bản thiết kế cũ (pg_cron, mỗi giờ):
 - `fn_admin_adjust(p_user_id uuid, p_amount int, p_reason text, p_request_id uuid) → jsonb {duplicate, transaction_id, user_id, amount, available}`: cộng tạo lô earned hạn 24 tháng; trừ theo lô dùng được hết hạn sớm nhất trước, không đụng quỹ form và lô khóa; lý do ít nhất 5 ký tự; cùng p_request_id gọi lại trả duplicate. Lỗi: FB004, FB016 (tự điều chỉnh cho mình), FB002, FB001 (trừ quá số dư).
 - `fn_admin_metrics()`: người dùng thật = không is_team_member, không is_test; số chính bỏ form test, form seed và lượt của chúng; thêm khóa `seed` (surveys, turns, points_earned) và `excluded` (team_accounts, test_accounts, test_surveys).
 
+## 7c. Hàng chờ của người trực · Batch A5 · RPC quản trị (dòng đầu gọi fn__require_admin, FB015)
+Trang /admin đặt khối "Việc cần làm" (5 tab có số đếm) lên trên số liệu. Mỗi hàng chờ sắp chờ lâu nhất lên đầu, mỗi dòng có is_self.
+- `fn_admin_queue_surveys() → jsonb[]`: form pending_review, theo submitted_at. Trả title, objective, form_url, fill_mode, robot_connected, declared_minutes, expected_points, turns_needed, target_criteria, screening_questions (kèm pass_answer), has_attention_check, allowed_reject_reasons, traps, deadline, submitted_at, waited_minutes, poster_email, poster_available, is_test, is_seed.
+- `fn_admin_queue_flagged()`: lượt pending_review có cờ (flag_speed hoặc flag_over_daily), báo gửi quá auto_accept_hours.
+- `fn_admin_queue_unmatched()`: lượt pending_review chưa khớp mã, không cờ, quá auto_accept_hours (lượt vừa cờ vừa chưa khớp nằm ở hàng có cờ).
+- `fn_admin_queue_ops()`: lượt ops_review, kèm `suggest` accept | reject | by_log theo quy tắc vận hành mốc 120 giờ (chỉ gợi ý).
+- `fn_admin_queue_disputes()`: khiếu nại status open, theo created_at.
+- Dòng lượt (b, c, d) có: turn_id, code, points, status, submitted_at, matched_at, waited_hours, elapsed_seconds, approved_minutes, flags, ops_reasons, survey_title, survey_status, poster_email, filler_email, filler_restricted, poster_pasted_since, dispute_open, is_self.
+- `fn_admin_review_survey(p_survey_id uuid, p_decision text, p_approved_minutes int, p_reason text, p_checklist boolean[6]) → jsonb` (kết quả của fn_review_survey): chặn tự duyệt (FB016); approve cần đủ 6 ô (FB004); return và reject cần lý do ít nhất 5 ký tự (FB004). review_note: duyệt ghi "Checklist duyệt: đạt đủ 6/6 bước.", trả về hoặc từ chối ghi lý do kèm các bước chưa đạt. Ghi audit_log admin_review_survey kèm mảng checklist.
+- `fn_ops_decide_turn(p_turn_id uuid, p_accept boolean, p_reason text) → jsonb {result accepted|rejected|already_decided, turn_id}`: chỉ lượt ops_review (FB002); không phải người điền hay người đăng (FB016); lý do 5 đến 300 ký tự (FB004). Chấp nhận qua fn_accept_turns (decided_by ops), không vượt turns_needed. Từ chối chỉ lý do code_not_found, decided_by ops, mở 48 giờ khiếu nại (trigger A4). Ghi audit_log ops_accept_turn hoặc ops_reject_turn.
+
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
 File: components/participant/start-turn-panel.tsx
 ```
@@ -336,3 +347,4 @@ order by 1;
 - 05/12/2026 · Batch B2: mã lỗi SQLSTATE đổi từ PT0xx sang FB0xx (migration b2_error_codes đổi trong thân các hàm đang chạy), sửa lỗi 502 khi hàm báo lỗi.
 - 05/12/2026 · Batch B2 bổ sung: trả lại errcode FB019 cho trigger tg_surveys_guard_open (growth_features làm rơi mất), để fn_review_survey trả form về fund_not_enough thay vì báo lỗi.
 - 06/12/2026 · Batch A4: khiếu nại (bảng disputes, fn_submit_appeal, fn_ops_resolve_appeal, fn_admin_list_disputes); trigger turns_dispute_until khóa xu lượt bị từ chối 48 giờ; fn_run_deadlines đọc disputes và thêm khối f; mã FB022.
+- 06/12/2026 · Batch A5: 5 hàm hàng chờ fn_admin_queue_*, fn_admin_review_survey (duyệt form trên web theo checklist 6 bước), fn_ops_decide_turn (mốc 120 giờ).

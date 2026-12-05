@@ -231,7 +231,7 @@ Tham số do Uyên chốt và bổ sung vào file này trước khi code.
 - Lỗi: FB013, FB002, FB003.
 
 ## 7. Tác vụ định kỳ · Batch A3 (đã làm)
-`fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, funds_released, error}`.
+`fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, funds_released, notifications_sent, error}`.
 GitHub Actions gọi `/api/google-form/sync` mỗi 5 phút, route gọi hàm này (`fn_auto_accept_due` còn lại làm vỏ gọi sang).
 Mốc đọc từ bảng `app_config` (hold_minutes 60, pause_hours 48, auto_accept_hours 72, ops_hours 120); đổi bằng SQL.
 Mỗi lần chạy ghi 1 dòng `job_runs`; mỗi khối bọc exception riêng, lỗi ghi vào `job_runs.error`.
@@ -240,6 +240,7 @@ gồm cả form đã đóng; (d) pending_review quá ops_hours → ops_review k�
 (e) form open/paused quá hạn chót → fn_close_survey(deadline); (b) fn_refresh_survey_status cho form open/paused
 (tạm dừng unreconciled_48h hoặc mở lại); (f, từ A4) form closed còn xu trống → fn_refresh_survey_status (hoàn về ví).
 Điều kiện 5 (từ A4): không có dòng disputes status 'open' theo turn_id của lượt hoặc survey_id của form.
+(g, từ A7) thông báo cho người đăng: lượt chờ đối soát và nhắc mốc 48 giờ (xem 7e).
 
 Bản thiết kế cũ (pg_cron, mỗi giờ):
 1. Lượt filling quá hold_until → hold_expired.
@@ -272,6 +273,18 @@ Trang /admin đặt khối "Việc cần làm" (5 tab có số đếm) lên trê
 - `fn_track(p_name text, p_survey_id uuid, p_props jsonb) → jsonb {recorded, interested}` · RPC authenticated. user_id = auth.uid() (FB003 nếu chưa đăng nhập); tên lạ FB004. offer_*: form của chính người gọi (FB003), props.moment là a (thiếu xu khi gửi duyệt), b (dưới 72 giờ tới hạn chót, chưa đạt 70%), c (tạm dừng vì hết suất), sai thì FB004. offer_view cùng người, cùng form, cùng moment trong 1 giờ chỉ ghi 1 lần. offer_interest mỗi người mỗi form 1 lần (chỉ mục duy nhất).
 - Giao diện: NEXT_PUBLIC_PAID_ENABLED tắt thì 3 thời điểm trên hiện thẻ "Gói Tăng tốc sắp mở" (components/poster/boost-coming-soon.tsx) với nút "Báo tôi khi mở bán"; ngoài 3 thời điểm không có lời chào bán, /pricing không có giá và nút mua.
 - `fn_admin_metrics` thêm `offers {viewers, interested, by_moment {a, b, c}}`: đếm người đăng duy nhất, loại tài khoản nhóm, tài khoản test, form test và form seed.
+
+## 7e. Thông báo trên web · Batch A7 (pilot chưa gửi email)
+- Bảng `notifications (id, user_id, kind, title, body, link, read_at, created_at, dedupe_key unique)`: RLS bật, policy chỉ cho authenticated đọc dòng `user_id = auth.uid()`; client chỉ có quyền select, không insert, update, delete. link chỉ nhận đường dẫn nội bộ bắt đầu bằng `/`.
+- `fn__notify(p_user, p_kind, p_title, p_body, p_link, p_dedupe) → boolean` · nội bộ, không grant cho client. `on conflict (dedupe_key) do nothing`: trả false khi khóa đã có, chạy lại sự kiện không tạo dòng trùng.
+- Sự kiện và dedupe_key:
+  - Trigger `surveys_notify` (after update of status, paused_reason): pending_review → open `survey:<id>:approved`; → returned `survey:<id>:returned:<epoch reviewed_at>` (kèm review_note); → rejected `survey:<id>:rejected` (kèm review_note); → paused unreconciled_48h `survey:<id>:paused48:<epoch now>`, link trang đối soát.
+  - Trigger `turns_notify` (after update of status): → accepted `turn:<id>:accepted` (kèm số xu, link /wallet); → rejected `turn:<id>:rejected` (kèm lý do và hạn khiếu nại theo giờ VN, link /turns). Lượt đi từ disputed không báo ở đây.
+  - Trigger `disputes_notify`: open → accepted hoặc rejected `dispute:<id>:result` (kèm số xu hoặc "quyết định cuối cùng", và ghi chú của nhóm vận hành).
+  - fn_run_deadlines khối g: lượt pending_review qua T0 + 6 giờ, gom theo form, tối đa 1 thông báo mỗi 6 giờ mỗi form và chỉ khi có lượt mới qua mốc từ lần báo trước, `pending:<survey>:<lúc báo gửi của lượt mới nhất đã qua mốc>`; mốc 48 giờ nhắc người đăng cùng luật, `remind48:<survey>:<...>`, bỏ qua form đang tạm dừng unreconciled_48h (đã có thông báo tạm dừng).
+  - Trigger bắt lỗi riêng (raise warning): thông báo lỗi không làm hỏng thao tác chính.
+- RPC authenticated: `fn_my_notifications(p_limit int default 50) → jsonb[]` (mới nhất trước, tối đa 200); `fn_notifications_unread() → int`; `fn_mark_notifications_read(p_ids bigint[] default null) → int` (null là đánh dấu hết; id của người khác bị bỏ qua; FB003 nếu chưa đăng nhập).
+- Giao diện: chuông `components/notification-bell.tsx` ở cột trái (máy tính) và thanh trên (điện thoại), đọc lại số chưa đọc mỗi lần đổi trang; trang /notifications, bấm thông báo thì đánh dấu đã đọc và mở link; nút "Đánh dấu đã đọc hết".
 
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
 File: components/participant/start-turn-panel.tsx
@@ -355,3 +368,4 @@ order by 1;
 - 06/12/2026 · Batch A4: khiếu nại (bảng disputes, fn_submit_appeal, fn_ops_resolve_appeal, fn_admin_list_disputes); trigger turns_dispute_until khóa xu lượt bị từ chối 48 giờ; fn_run_deadlines đọc disputes và thêm khối f; mã FB022.
 - 06/12/2026 · Batch A5: 5 hàm hàng chờ fn_admin_queue_*, fn_admin_review_survey (duyệt form trên web theo checklist 6 bước), fn_ops_decide_turn (mốc 120 giờ).
 - 06/12/2026 · Batch A6: bảng events, fn_track, thẻ Gói Tăng tốc sắp mở ở 3 thời điểm, fn_admin_metrics thêm offers.
+- 06/12/2026 · Batch A7: bảng notifications, fn__notify, 3 trigger thông báo, fn_run_deadlines thêm khối g (lượt chờ 6 giờ, nhắc 48 giờ), chuông và trang /notifications.

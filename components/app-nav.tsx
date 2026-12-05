@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/brand/icons";
-import { PAID_ENABLED } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
 
 // 4 mục chính. "Đăng form" là nút riêng (nút tròn trên điện thoại, nút lớn trên máy tính).
@@ -16,10 +15,9 @@ const MAIN: NavItem[] = [
   { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ["/account", "/wallet", "/profile", "/settings", "/pricing", "/admin"] },
 ];
 
-// Lối tắt phụ trong cột trái trên máy tính. Chưa mở thu tiền thì không có mục Gói Tăng tốc (Batch A6).
+// Lối tắt phụ trong cột trái trên máy tính. Không có mục Gói Tăng tốc: lời chào bán chỉ ở 3 thời điểm (Batch A6, B1b).
 const SUB: { href: string; label: string; icon: IconName }[] = [
   { href: "/wallet", label: "Ví xu", icon: "wallet" },
-  ...(PAID_ENABLED ? [{ href: "/pricing", label: "Gói Tăng tốc", icon: "spark" as IconName }] : []),
   { href: "/settings", label: "Cài đặt", icon: "gear" },
 ];
 

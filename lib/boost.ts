@@ -1,0 +1,171 @@
+// Batch B1b: dùng chung cho giao diện Gói Tăng tốc (bán LƯỢT cho một form, không bán xu).
+// Kiểu dữ liệu khớp public.fn__order_json (B1a) và fn_admin_list_orders (B1b). Kiểm tra thật nằm ở hàm database:
+// giao diện chỉ khóa nút, đọc số tiền và mã chuyển khoản từ đơn database trả về, không tự tính tiền cho mã QR.
+import { errorCode, formatDate, vnd } from "@/lib/cqcl";
+
+/** Hộp thư nhận báo chuyển khoản trễ hoặc sai (Product Document Bảng 13: email hỗ trợ chính thức). Đổi ở đây là đủ. */
+export const BOOST_SUPPORT_EMAIL = "fillback.team@gmail.com";
+
+/** Nhãn thẻ form còn suất Paid (Product Document mục 3.4 và E5). */
+export const BOOST_LABEL = "Tăng tốc · gấp đôi xu";
+
+export type OrderStatus =
+  | "supply_check"
+  | "supply_failed"
+  | "awaiting_payment"
+  | "payment_expired"
+  | "awaiting_confirm"
+  | "payment_mismatch"
+  | "delivering"
+  | "awaiting_settlement"
+  | "refund_due"
+  | "completed";
+
+export type Supply = {
+  eligible?: number;
+  required?: number;
+  upper_bound?: boolean;
+  screening_questions?: number;
+};
+
+/** Một đơn như fn__order_json trả về. transfer_code chỉ có khi đơn đang chờ thanh toán hoặc chờ xác nhận. */
+export type BoostOrder = {
+  id: string;
+  survey_id: string;
+  survey_title: string | null;
+  packs: number;
+  points_per_turn: number;
+  turns: number;
+  unit_price_vnd: number;
+  amount_vnd: number;
+  status: OrderStatus;
+  transfer_code: string | null;
+  qr_expires_at: string | null;
+  supply: Supply | null;
+  supply_note: string | null;
+  activated_at: string | null;
+  delivery_ends_at: string | null;
+  delivered_turns: number | null;
+  refund_vnd: number | null;
+  refunded_at: string | null;
+  slots_left: number | null;
+  accepted_turns: number;
+  created_at: string;
+  existing?: boolean;
+};
+
+/** Thêm các khóa chỉ quản trị thấy (fn_admin_list_orders). */
+export type AdminBoostOrder = BoostOrder & {
+  buyer_email: string;
+  is_self: boolean;
+  paid_marked_at: string | null;
+  bank_ref: string | null;
+  received_vnd: number | null;
+  mismatch_note: string | null;
+  refund_ref: string | null;
+  transfer_code_admin: string | null;
+  screening_questions: { id: string; text: string; pass_answer: boolean }[];
+  target_criteria: Record<string, unknown>;
+  share_slug: string | null;
+  survey_status: string;
+  deadline: string | null;
+};
+
+/** Nhãn ngắn và màu chip theo trạng thái đơn. */
+export const ORDER_STATUS: Record<OrderStatus, { label: string; chip: string }> = {
+  supply_check: { label: "Đang kiểm tra người phù hợp", chip: "bg-peri-soft" },
+  supply_failed: { label: "Chưa đủ người phù hợp", chip: "bg-muted" },
+  awaiting_payment: { label: "Chờ chuyển khoản", chip: "bg-butter" },
+  payment_expired: { label: "Mã QR đã hết hạn", chip: "bg-muted" },
+  awaiting_confirm: { label: "Đang kiểm tra chuyển khoản", chip: "bg-peri-soft" },
+  payment_mismatch: { label: "Chuyển khoản chưa khớp", chip: "bg-warning-soft" },
+  delivering: { label: "Đang giao lượt", chip: "bg-success-soft" },
+  awaiting_settlement: { label: "Chờ quyết toán", chip: "bg-peach-soft" },
+  refund_due: { label: "Chờ hoàn tiền", chip: "bg-warning-soft" },
+  completed: { label: "Hoàn tất", chip: "bg-muted" },
+};
+
+/** Đơn còn đang mở với người mua (chưa tới trạng thái kết thúc). */
+export const ORDER_OPEN: OrderStatus[] = [
+  "supply_check",
+  "awaiting_payment",
+  "awaiting_confirm",
+  "delivering",
+  "awaiting_settlement",
+  "refund_due",
+];
+
+/** Câu giải thích cho người mua theo trạng thái đơn. */
+export function buyerNote(o: BoostOrder): string {
+  switch (o.status) {
+    case "supply_check":
+      return "Form có câu sàng lọc nên nhóm Fillback kiểm tra số người phù hợp trước khi cấp mã QR. Bạn chưa phải chuyển khoản.";
+    case "supply_failed":
+      return `Hiện chưa đủ người điền phù hợp cho ${o.turns} lượt nên Fillback chưa bán đơn này, bạn không mất tiền. Bạn có thể thử ít gói hơn.`;
+    case "awaiting_payment":
+      return `Quét mã QR để chuyển ${vnd(o.amount_vnd)}. Mã hiệu lực tới ${formatDate(o.qr_expires_at)}.`;
+    case "payment_expired":
+      return `Mã QR đã hết hạn. Nếu bạn đã lỡ chuyển khoản, gửi mã chuyển khoản tới ${BOOST_SUPPORT_EMAIL} để được hoàn tiền.`;
+    case "awaiting_confirm":
+      return "Đã ghi nhận. Nhóm Fillback đối chiếu sao kê rồi mở lượt cho form của bạn.";
+    case "payment_mismatch":
+      return o.refunded_at
+        ? `Chuyển khoản chưa khớp đơn. Fillback đã hoàn ${vnd(o.refund_vnd ?? 0)} vào tài khoản bạn đã chuyển.`
+        : `Chuyển khoản chưa khớp đơn nên lượt chưa được mở. Fillback hoàn ${vnd(o.refund_vnd ?? 0)} vào tài khoản bạn đã chuyển.`;
+    case "delivering":
+      return `Form đang nhận lượt Tăng tốc tới ${formatDate(o.delivery_ends_at)}.`;
+    case "awaiting_settlement":
+      return "Đơn đã ngừng nhận lượt mới. Fillback chờ các lượt cuối có kết quả (kể cả 48 giờ khiếu nại) rồi quyết toán.";
+    case "refund_due":
+      return `Giao được ${o.delivered_turns ?? o.accepted_turns}/${o.turns} lượt. Fillback hoàn ${vnd(o.refund_vnd ?? 0)} vào tài khoản bạn đã chuyển.`;
+    case "completed":
+      return o.refund_vnd
+        ? `Giao được ${o.delivered_turns ?? o.accepted_turns}/${o.turns} lượt. Đã hoàn ${vnd(o.refund_vnd)} vào tài khoản bạn đã chuyển.`
+        : `Giao đủ ${o.delivered_turns ?? o.accepted_turns}/${o.turns} lượt.`;
+  }
+}
+
+/** Tài khoản nhận tiền (KB-06 chưa chốt): đọc từ biến môi trường, không ghi cứng trong code.
+ *  Số tài khoản nhận tiền vốn hiện công khai cho người mua nên dùng tiền tố NEXT_PUBLIC_ là đúng (không phải bí mật). */
+export const BANK = {
+  id: process.env.NEXT_PUBLIC_BANK_ID ?? "",
+  name: process.env.NEXT_PUBLIC_BANK_NAME ?? "",
+  account: process.env.NEXT_PUBLIC_BANK_ACCOUNT ?? "",
+  holder: process.env.NEXT_PUBLIC_BANK_HOLDER ?? "",
+};
+export type Bank = typeof BANK;
+
+/** Đủ 4 biến ngân hàng thì mới mở nút mua (thiếu thì không tạo đơn, không chiếm suất trong trần 5 gói). */
+export function bankReady(bank: Bank = BANK): boolean {
+  return !!(bank.id && bank.name && bank.account && bank.holder);
+}
+
+/** Ảnh mã VietQR: số tiền và nội dung lấy từ đơn database trả về, mỗi đơn đúng 1 nội dung (mã chuyển khoản). */
+export function vietqrUrl(o: Pick<BoostOrder, "amount_vnd" | "transfer_code">, bank: Bank = BANK): string | null {
+  if (!bankReady(bank) || !o.transfer_code || !(o.amount_vnd > 0)) return null;
+  const q = new URLSearchParams({ amount: String(o.amount_vnd), addInfo: o.transfer_code, accountName: bank.holder });
+  return `https://img.vietqr.io/image/${encodeURIComponent(bank.id)}-${encodeURIComponent(bank.account)}-compact2.png?${q}`;
+}
+
+/** Câu báo lỗi khi tạo đơn hoặc báo đã chuyển khoản, theo mã FBxxx của hàm database. */
+export function boostErrorText(e: unknown, action: "create" | "mark_paid"): string {
+  const code = errorCode(e);
+  const msg = e instanceof Error ? e.message : "";
+  if (code === "FB023") return "Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn. Bạn thử lại sau nhé.";
+  if (code === "FB003") return action === "create" ? "Không tìm thấy form của bạn." : "Không tìm thấy đơn.";
+  if (action === "mark_paid" && code === "FB002" && /hết hạn/i.test(msg))
+    return `Mã QR đã hết hạn. Nếu bạn đã chuyển khoản, gửi mã chuyển khoản tới ${BOOST_SUPPORT_EMAIL} để được hoàn tiền; nếu chưa, tạo đơn mới.`;
+  if (action === "create" && code === "FB002" && !/sắp mở/i.test(msg))
+    return "Form cần đang mở hoặc tạm dừng và còn hạn chót mới mua được Gói Tăng tốc.";
+  return msg || "Có lỗi xảy ra, mời bạn thử lại.";
+}
+
+/** Database còn tắt cờ thu tiền (paid_enabled): giao diện hiện thẻ "Gói Tăng tốc sắp mở" thay cho lỗi. */
+export function isComingSoonError(e: unknown): boolean {
+  return errorCode(e) === "FB002" && e instanceof Error && /sắp mở/i.test(e.message);
+}
+
+/** Số giây còn lại tới một thời điểm (âm là đã qua). */
+export function secondsLeft(iso: string | null, now: number = Date.now()): number {
+  return iso ? Math.floor((new Date(iso).getTime() - now) / 1000) : -1;
+}

@@ -289,6 +289,15 @@ Bán lượt đã xác minh cho một form, không bán xu. Cờ `app_settings.p
 - Đã bỏ luồng cũ (xu mua vào quỹ): fn_create_purchase_request, fn_mark_purchase_submitted, fn_my_purchase_requests, fn_admin_list_purchases, fn_admin_confirm_purchase, fn_admin_cancel_purchase, fn_admin_list_refunds, fn_admin_mark_refunded(uuid), trigger boost_bonus. Bảng purchase_requests giữ lại để đối chiếu, đơn chưa trả bị hủy.
 - `fn_admin_metrics.purchases` đọc boost_orders: paid và revenue_vnd đếm đơn từ delivering trở đi, thêm refund_vnd; waiting đếm supply_check, awaiting_payment, awaiting_confirm.
 
+## 7d3. Giao diện Gói Tăng tốc · Batch B1b (thu tiền vẫn TẮT)
+- Migration `20261207100000_b1b_admin_orders_detail.sql`: chỉ `create or replace fn_admin_list_orders`, giữ nguyên quyền (authenticated, dòng đầu fn__require_admin). Mỗi đơn trả thêm `screening_questions` (mảng, rỗng là `[]`), `target_criteria` (object, rỗng là `{}`), `share_slug`, `survey_status`, `deadline` để người trực kiểm tra cung không phải mở form.
+- /pricing chỉ đến được từ 3 thẻ chào bán (thiếu xu khi gửi duyệt, dưới 72 giờ chưa đạt 70%, tạm dừng vì hết suất). Đã gỡ lối vào ở thanh bên, Tài khoản, Cài đặt, Ví. Trang Tài khoản chỉ hiện dòng "Đơn Gói Tăng tốc của bạn" khi người dùng đã có đơn (link /pricing#orders).
+- Cờ tắt: /pricing hiện "Fillback đang miễn phí" và danh sách đơn cũ (nếu có), không có nút mua. Cờ bật mà thiếu 4 biến NEXT_PUBLIC_BANK_* thì khóa nút mua.
+- Bảng mua (components/boost/buy-sheet.tsx) gọi `fn_create_boost_order`; mã QR (order-pay.tsx) tạo từ đơn database trả về: số tiền `amount_vnd`, nội dung `transfer_code`, đếm ngược tới `qr_expires_at`; nút "Tôi đã chuyển khoản" gọi `fn_mark_order_paid`. Link "Mở lại mã QR" là `/pricing?order=<id>`.
+- Trang quản trị: components/account/admin-orders.tsx, 5 tab (kiểm tra cung, chờ xác nhận tiền, đang giao, cần hoàn tiền, đã xong), gọi 4 RPC quản trị của B1a; đơn của chính mình ẩn nút.
+- `rpc()` trong lib/cqcl.ts ném `RpcError` có `code` (FBxxx) để giao diện phân biệt FB002, FB003, FB023.
+- /dev/b1b: trang minh họa bằng dữ liệu mẫu, không gọi database, chỉ chạy khi `npm run dev`; bản build production trả 404.
+
 ## 7e. Thông báo trên web · Batch A7 (pilot chưa gửi email)
 - Bảng `notifications (id, user_id, kind, title, body, link, read_at, created_at, dedupe_key unique)`: RLS bật, policy chỉ cho authenticated đọc dòng `user_id = auth.uid()`; client chỉ có quyền select, không insert, update, delete. link chỉ nhận đường dẫn nội bộ bắt đầu bằng `/`.
 - `fn__notify(p_user, p_kind, p_title, p_body, p_link, p_dedupe) → boolean` · nội bộ, không grant cho client. `on conflict (dedupe_key) do nothing`: trả false khi khóa đã có, chạy lại sự kiện không tạo dòng trùng.
@@ -386,3 +395,4 @@ order by 1;
 - 06/12/2026 · Batch A6: bảng events, fn_track, thẻ Gói Tăng tốc sắp mở ở 3 thời điểm, fn_admin_metrics thêm offers.
 - 06/12/2026 · Batch A7: bảng notifications, fn__notify, 3 trigger thông báo, fn_run_deadlines thêm khối g (lượt chờ 6 giờ, nhắc 48 giờ), chuông và trang /notifications.
 - 07/12/2026 · Batch B1a: Gói Tăng tốc bán lượt (bảng boost_orders, turns.source và order_id, ledger_type paid_grant, 5 RPC quản trị, 3 RPC người mua, fn_run_boost_orders), bỏ luồng mua xu cũ, mã FB023. Thu tiền vẫn tắt.
+- 07/12/2026 · Batch B1b: giao diện Gói Tăng tốc (bảng mua, mã VietQR, đơn của tôi, dải tiến độ trên thẻ form, 5 tab quản trị), fn_admin_list_orders trả thêm câu sàng lọc và tiêu chí. Gỡ lối vào /pricing ngoài 3 thẻ chào bán. Thu tiền vẫn tắt.

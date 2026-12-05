@@ -1,6 +1,7 @@
 // Điểm chạm bán hàng: chỉ hiện khi người đăng THẬT SỰ cần (sắp tới hạn mà thiếu lượt, hoặc form dừng vì hết xu).
 // Thời điểm b và c trong CLAUDE.md (thời điểm a ở bước gửi duyệt, trong survey-form.tsx).
-// Đã mở thu tiền (PAID_ENABLED): nút mua dẫn tới /pricing. Chưa mở (Batch A6): thẻ "Gói Tăng tốc sắp mở".
+// Đã mở thu tiền (PAID_ENABLED): nút mua dẫn tới /pricing (Batch B1b: /pricing chỉ đến được từ 3 thẻ chào bán).
+// Chưa mở (Batch A6): thẻ "Gói Tăng tốc sắp mở".
 import Link from "next/link";
 import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
 import { MAX_PACKS, PACK_PRICE, PAID_ENABLED, packTurns, vnd, type MySurvey } from "@/lib/cqcl";
@@ -43,7 +44,7 @@ export function BoostNudge({ s }: { s: MySurvey }) {
   const note =
     need.moment === "c"
       ? `Còn thiếu ${need.missing} lượt. Điền thêm form để có xu, hoặc mua lượt để chạy tiếp ngay.`
-      : "Form đang chậm hơn hạn. Gói Tăng tốc đưa form lên đầu danh sách và mở thêm người điền.";
+      : "Form đang chậm hơn hạn. Gói Tăng tốc thêm lượt đã xác minh, form được xếp xen kẽ với form khác và người điền nhận gấp đôi xu.";
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-butter-soft p-4">
       <div className="min-w-0 space-y-0.5">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { Button } from "@/components/ui/button";
-import { PAID_ENABLED, formatDate, rpc } from "@/lib/cqcl";
+import { formatDate, rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Ví xu" };
@@ -30,7 +30,10 @@ const LEDGER: Record<string, Kind> = {
   admin_adjust: { label: "Điều chỉnh từ Fillback", icon: "spark", tint: "bg-muted", amount: "text-foreground" },
   expire: { label: "Xu hết hạn", icon: "clock", tint: "bg-muted text-muted-foreground", amount: "text-muted-foreground" },
   refund_out: { label: "Đã hoàn tiền lượt chưa dùng", icon: "return", tint: "bg-muted", amount: "text-foreground" },
+  // Batch B1a: lượt Tăng tốc được chấp nhận, hệ thống cấp 2 dòng: xu cơ bản (paid:<lượt>:base) và xu thưởng (paid:<lượt>:bonus)
+  paid_grant: { label: "Lượt Tăng tốc được duyệt", icon: "check", tint: "bg-success-soft text-success", amount: "text-success" },
 };
+const PAID_BONUS: Kind = { label: "Thưởng ⚡ form Tăng tốc", icon: "spark", tint: "bg-butter text-foreground", amount: "text-success" };
 
 const SOURCE: Record<string, { label: string; icon: IconName; tint: string }> = {
   starter: { label: "Xu khởi đầu", icon: "gift", tint: "bg-butter-soft" },
@@ -88,16 +91,11 @@ async function Body() {
             <Button asChild variant="outline">
               <Link href="/surveys">Kiếm thêm xu</Link>
             </Button>
-            {PAID_ENABLED && (
-              <Button asChild>
-                <Link href="/pricing">Mua thêm lượt</Link>
-              </Button>
-            )}
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <MiniStat icon="forms" tint="bg-peach-soft" value={w.in_funds} label="Đang giữ cho form của bạn" note="Trả lại ví nếu form đóng còn dư" />
-          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu đang chờ hoàn tiền" note="Lượt đã mua nhưng chưa dùng, nhóm Fillback hoàn tiền trong 7 ngày" />
+          <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu đang khóa" note="Chưa dùng được cho form" />
         </div>
       </section>
 
@@ -112,8 +110,9 @@ async function Body() {
                   <ul className="space-y-1">
                     {g.items.map((t, i) => {
                       const k =
-                        t.type === "earn" && t.reference_code.startsWith("bonus:")
-                          ? { label: "Thưởng ⚡ form Tăng tốc", icon: "spark" as IconName, tint: "bg-butter text-foreground", amount: "text-success" }
+                        (t.type === "earn" && t.reference_code.startsWith("bonus:")) ||
+                        (t.type === "paid_grant" && t.reference_code.endsWith(":bonus"))
+                          ? PAID_BONUS
                           : (LEDGER[t.type] ?? { label: t.type, icon: "spark" as IconName, tint: "bg-muted", amount: "text-foreground" });
                       return (
                         <li key={i} className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-muted/50">

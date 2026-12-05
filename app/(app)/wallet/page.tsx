@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { Button } from "@/components/ui/button";
-import { formatDate, rpc } from "@/lib/cqcl";
+import { PAID_ENABLED, formatDate, rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Ví xu" };
@@ -88,9 +88,11 @@ async function Body() {
             <Button asChild variant="outline">
               <Link href="/surveys">Kiếm thêm xu</Link>
             </Button>
-            <Button asChild>
-              <Link href="/pricing">Mua thêm lượt</Link>
-            </Button>
+            {PAID_ENABLED && (
+              <Button asChild>
+                <Link href="/pricing">Mua thêm lượt</Link>
+              </Button>
+            )}
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

@@ -25,6 +25,8 @@ type Metrics = {
   // Có từ Batch A2; database chưa chạy migration A2 thì thiếu 2 khóa này
   seed?: { surveys: Record<string, number>; turns: { started: number; submitted: number; accepted: number; rejected: number }; points_earned: number };
   excluded?: { team_accounts: number; test_accounts: number; test_surveys: number };
+  // Có từ Batch A6 (chỉ số H8): người đăng duy nhất đã thấy thẻ "Gói Tăng tốc sắp mở" và đã bấm "Báo tôi khi mở bán"
+  offers?: { viewers: number; interested: number; by_moment: { a: number; b: number; c: number } };
 };
 type Purchase = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; email: string; survey_title: string | null };
 type Refund = { batch_id: string; remaining: number; refund_vnd: number | null; email: string; transfer_code: string | null; survey_title: string | null };
@@ -120,8 +122,20 @@ async function Body() {
         <Tile icon="chat" tint="bg-peri-soft text-peri" value={m.feedback.nps ?? "–"} label="NPS" note={`${m.feedback.count} góp ý`} />
       </div>
 
-      {(m.seed || m.excluded) && (
+      {(m.seed || m.excluded || m.offers) && (
         <div className="card-soft t-sub space-y-1 px-6 py-4">
+          {m.offers && (
+            <p>
+              <b>Lời chào Gói Tăng tốc (H8):</b> {m.offers.viewers} người đăng đã thấy · {m.offers.interested} người bấm “Báo tôi
+              khi mở bán”
+              {m.offers.viewers ? ` (${Math.round((m.offers.interested / m.offers.viewers) * 100)}%)` : ""}
+              <span className="c2">
+                {" "}
+                · thấy lúc thiếu xu khi gửi duyệt {m.offers.by_moment.a}, sắp tới hạn {m.offers.by_moment.b}, tạm dừng vì hết suất{" "}
+                {m.offers.by_moment.c}
+              </span>
+            </p>
+          )}
           {m.seed && (
             <p>
               <b>Form seed (tính riêng):</b> {Object.values(m.seed.surveys).reduce((a, b) => a + b, 0)} form · {m.seed.turns.started} lượt bắt đầu ·{" "}

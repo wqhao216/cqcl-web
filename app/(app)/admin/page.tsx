@@ -1,11 +1,13 @@
-// Trang Quản trị (is_admin): số liệu đợt test, khiếu nại, nhãn và điều chỉnh xu, duyệt chuyển khoản, đọc góp ý.
+// Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
+// lượt có cờ và lượt chưa khớp mã quá 72 giờ. Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, chuyển khoản, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
-import { AdminDisputeActions } from "@/components/account/admin-dispute-actions";
 import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
+import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/account/admin-queues";
+import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminPurchaseActions, AdminRefundButton } from "@/components/account/admin-purchase-actions";
 import { Icon, type IconName } from "@/components/brand/icons";
-import { REJECT_REASON, formatDate, rpc, vnd } from "@/lib/cqcl";
+import { formatDate, rpc, vnd } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Quản trị" };
@@ -85,19 +87,28 @@ async function Body() {
   } catch (e) {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
-  const [purchases, feedback, refunds, disputes] = await Promise.all([
+  // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
+  const [purchases, feedback, refunds, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes] = await Promise.all([
     rpc<Purchase[]>(supabase, "fn_admin_list_purchases").catch(() => [] as Purchase[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     rpc<Refund[]>(supabase, "fn_admin_list_refunds").catch(() => [] as Refund[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
     rpc<Dispute[]>(supabase, "fn_admin_list_disputes").catch(() => [] as Dispute[]),
+    rpc<QueueSurvey[]>(supabase, "fn_admin_queue_surveys").catch(() => [] as QueueSurvey[]),
+    rpc<QueueTurn[]>(supabase, "fn_admin_queue_flagged").catch(() => [] as QueueTurn[]),
+    rpc<QueueTurn[]>(supabase, "fn_admin_queue_unmatched").catch(() => [] as QueueTurn[]),
+    rpc<QueueTurn[]>(supabase, "fn_admin_queue_ops").catch(() => [] as QueueTurn[]),
+    rpc<QueueDispute[]>(supabase, "fn_admin_queue_disputes").catch(() => [] as QueueDispute[]),
   ]);
-  const openDisputes = disputes.filter((d) => d.status === "open");
+  const decidedDisputes = disputes.filter((d) => d.status !== "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
   const max = Math.max(1, ...m.daily.map((d) => Math.max(d.started, d.signups)));
 
   return (
     <div className="space-y-6">
+      <AdminQueues surveys={qSurveys} flagged={qFlagged} unmatched={qUnmatched} ops={qOps} disputes={qDisputes} />
+
+      <h2 className="t-t2 pt-2">Số liệu</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile icon="profile" tint="bg-peri-soft text-peri" value={m.users.onboarded} label="Người dùng thật" note={`${m.users.new_7d} mới · ${m.users.active_7d} hoạt động trong 7 ngày`} />
         <Tile icon="turns" tint="bg-butter-soft" value={m.turns.accepted} label="Lượt được duyệt" note={`${acceptRate}% số lượt đã gửi · ${m.turns.auto_verified} lượt robot tự duyệt`} />
@@ -125,54 +136,6 @@ async function Body() {
           )}
         </div>
       )}
-
-      <section className="card-soft space-y-2 p-6">
-        <h2 className="t-hl">
-          Khiếu nại <span className="c2 font-semibold">· {openDisputes.length} đang chờ</span>
-        </h2>
-        <p className="t-foot c2">
-          Quyết định trong 48 giờ kể từ lúc gửi, quyết định là cuối cùng. Không xử lý khiếu nại của form hay lượt liên quan đến chính bạn.
-        </p>
-        {disputes.length ? (
-          <ul className="divide-y divide-border">
-            {disputes.map((d) => (
-              <li key={d.id} className="space-y-2 py-3">
-                <p className="text-[15px] font-semibold">
-                  <span className="font-mono">{d.code}</span> · {d.points} xu · {d.survey_title ?? "Form"}
-                  {d.survey_status === "closed" ? " (đã đóng)" : ""}
-                </p>
-                <p className="t-foot c2">
-                  Người điền {d.filler_email} · người đăng {d.poster_email} · gửi {formatDate(d.created_at)}
-                  {d.status === "open" ? ` · hạn trả lời ${formatDate(d.due_at)}` : ""}
-                </p>
-                <p className="t-sub">
-                  <b>Lý do từ chối:</b> {REJECT_REASON[d.reject_reason ?? ""] ?? d.reject_reason}
-                  {d.reject_note ? ` (${d.reject_note})` : ""}
-                </p>
-                <p className="t-sub">
-                  <b>Người điền khiếu nại:</b> {d.message}
-                </p>
-                {d.status === "open" ? (
-                  d.is_self ? (
-                    <p className="t-cap c2">Khiếu nại liên quan đến bạn, nhờ thành viên khác trong nhóm quyết định.</p>
-                  ) : (
-                    <AdminDisputeActions id={d.id} points={d.points} />
-                  )
-                ) : (
-                  <p className="t-foot">
-                    <span className={`t-cap mr-2 rounded-full px-2.5 py-1 ${d.status === "accepted" ? "bg-success-soft" : "bg-muted"}`}>
-                      {d.status === "accepted" ? "Đã chấp nhận" : "Giữ từ chối"}
-                    </span>
-                    {formatDate(d.decided_at)} · {d.decision_note}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="t-sub c2">Chưa có khiếu nại nào.</p>
-        )}
-      </section>
 
       <AdminLabelsPanel />
 
@@ -253,6 +216,27 @@ async function Body() {
           <p className="t-sub c2">Chưa có đơn nào.</p>
         )}
       </section>
+
+      {decidedDisputes.length > 0 && (
+        <section className="card-soft space-y-2 p-6">
+          <h2 className="t-hl">Khiếu nại đã quyết định</h2>
+          <ul className="divide-y divide-border">
+            {decidedDisputes.map((d) => (
+              <li key={d.id} className="space-y-1 py-3">
+                <p className="text-[15px] font-semibold">
+                  <span className="font-mono">{d.code}</span> · {d.survey_title ?? "Form"}
+                  <span className={`t-cap ml-2 rounded-full px-2.5 py-1 ${d.status === "accepted" ? "bg-success-soft" : "bg-muted"}`}>
+                    {d.status === "accepted" ? "Đã chấp nhận" : "Giữ từ chối"}
+                  </span>
+                </p>
+                <p className="t-foot c2">
+                  {d.filler_email} · {formatDate(d.decided_at)} · {d.decision_note}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card-soft space-y-2 p-6">
         <h2 className="t-hl">Góp ý mới nhất</h2>

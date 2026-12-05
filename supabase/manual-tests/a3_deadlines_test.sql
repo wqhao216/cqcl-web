@@ -202,8 +202,8 @@ begin
   -- D9. Sai mã bí mật: báo lỗi, không chạy gì
   begin
     perform public.fn_run_deadlines('sai-ma');
-    raise exception 'D9: sai mã bí mật phải báo PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'D9: sai mã bí mật phải báo FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   assert has_function_privilege('anon', 'public.fn_run_deadlines(text)', 'execute'), 'D9: route cron (anon) gọi được fn_run_deadlines';
 

@@ -94,7 +94,7 @@ export async function updateSession(request: NextRequest) {
   const step = userId ? await loadStep(supabase, userId) : null;
 
   // Lỗi đọc hồ sơ (mạng, database): không giam người dùng lại, cho đi tiếp.
-  // Quyền thật vẫn do RLS và các hàm RPC (PT006, PT014) canh.
+  // Quyền thật vẫn do RLS và các hàm RPC (FB006, FB014) canh.
   if (step === null) return supabaseResponse;
 
   // Đã xong hết: không cho ở lại trang đăng nhập hay onboarding nữa.

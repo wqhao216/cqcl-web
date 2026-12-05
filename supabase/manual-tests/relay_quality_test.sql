@@ -40,19 +40,19 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_f1)::text, true);
   begin
     perform public.fn_set_survey_fill(v_s, 'relay', '1FAIpQLSfRELAYTESTFORMID000', v_traps);
-    raise exception 'R1: người khác phải PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'R1: người khác phải FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   begin
     perform public.fn_set_survey_fill(v_s, 'relay', 'ngắn', v_traps);
-    raise exception 'R1: mã form sai phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'R1: mã form sai phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   begin
     perform public.fn_set_survey_fill(v_s, 'relay', '1FAIpQLSfRELAYTESTFORMID000', '[{"entry":"1","kind":"one","answers":[]}]');
-    raise exception 'R1: câu bẫy thiếu đáp án phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'R1: câu bẫy thiếu đáp án phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   v_r := public.fn_set_survey_fill(v_s, 'relay', '1FAIpQLSfRELAYTESTFORMID000', v_traps);
   assert (v_r ->> 'traps')::int = 2, 'R1: phải lưu 2 câu bẫy';
@@ -85,8 +85,8 @@ begin
   -- R3. Ngữ cảnh cho server: sai bí mật bị chặn, đúng thì có câu bẫy và ngưỡng 1 (form Ngắn)
   begin
     perform public.fn_relay_context('sai', v_s, v_f1);
-    raise exception 'R3: sai bí mật phải PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'R3: sai bí mật phải FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   v_r := public.fn_relay_context(v_secret, v_s, v_f1);
   assert v_r ->> 'result' = 'ok' and v_r ->> 'code' = v_c[1] and (v_r ->> 'trap_limit')::int = 1
@@ -116,8 +116,8 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_f1)::text, true);
   begin
     perform public.fn_survey_pending_turns(v_s);
-    raise exception 'R6b: người khác phải PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'R6b: người khác phải FB003';
+  exception when sqlstate 'FB003' then null;
   end;
 
   -- R7. Chủ form từ chối: người khác bị bỏ qua, lý do chưa khai báo bị bỏ qua, lý do hợp lệ thì từ chối
@@ -206,7 +206,7 @@ begin
   begin
     perform public.fn_submit_survey(u);
     raise exception 'R12: 3 câu sàng lọc phải bị chặn';
-  exception when sqlstate 'PT004' then null;
+  exception when sqlstate 'FB004' then null;
   end;
 
   -- R10. Quyền

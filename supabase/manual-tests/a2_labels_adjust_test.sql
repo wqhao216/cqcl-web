@@ -32,32 +32,32 @@ begin
   end loop;
   update public.profiles set is_admin = true, is_team_member = true where id = v_admin;
 
-  -- X1. Người không phải quản trị không gọi được hàm nào (PT015)
+  -- X1. Người không phải quản trị không gọi được hàm nào (FB015)
   perform set_config('request.jwt.claims', json_build_object('sub', v_u, 'role', 'authenticated')::text, true);
   begin
     perform public.fn_admin_label_accounts(array['x@fb.local'], 'test');
-    raise exception 'X1: fn_admin_label_accounts phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'X1: fn_admin_label_accounts phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   begin
     perform public.fn_admin_set_survey_label(gen_random_uuid(), 'seed', true);
-    raise exception 'X1: fn_admin_set_survey_label phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'X1: fn_admin_set_survey_label phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   begin
     perform public.fn_admin_find_user('x@fb.local');
-    raise exception 'X1: fn_admin_find_user phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'X1: fn_admin_find_user phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   begin
     perform public.fn_admin_adjust(v_u, 50, 'tự cộng cho mình', gen_random_uuid());
-    raise exception 'X1: fn_admin_adjust phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'X1: fn_admin_adjust phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   begin
     perform public.fn_admin_metrics();
-    raise exception 'X1: fn_admin_metrics phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'X1: fn_admin_metrics phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   assert public.wallet_available(v_u) = 10, 'X1: người thường gọi thử không được đổi số dư';
   assert not has_function_privilege('anon', 'public.fn_admin_adjust(uuid, integer, text, uuid)', 'execute'), 'X1: anon không gọi được fn_admin_adjust';
@@ -96,11 +96,11 @@ begin
   select count(*) into v_n from public.audit_log a where a.action = 'admin_adjust' and a.entity_id = v_u;
   assert v_n = 1, 'X3: audit_log chỉ 1 dòng';
 
-  -- X4. Trừ quá số dư: PT001, không trừ gì
+  -- X4. Trừ quá số dư: FB001, không trừ gì
   begin
     perform public.fn_admin_adjust(v_u, -16, 'Thu hồi xu cộng nhầm', gen_random_uuid());
-    raise exception 'X4: trừ quá số dư phải PT001';
-  exception when sqlstate 'PT001' then null;
+    raise exception 'X4: trừ quá số dư phải FB001';
+  exception when sqlstate 'FB001' then null;
   end;
   assert public.wallet_available(v_u) = 15, 'X4: trừ lỗi thì số dư phải giữ 15';
 
@@ -116,33 +116,33 @@ begin
   assert public.wallet_available(v_u) = 0, 'X5: trừ hết phải về 0';
   begin
     perform public.fn_admin_adjust(v_u, -1, 'Thu hồi thêm 1 xu', gen_random_uuid());
-    raise exception 'X5: số dư 0 mà trừ tiếp phải PT001';
-  exception when sqlstate 'PT001' then null;
+    raise exception 'X5: số dư 0 mà trừ tiếp phải FB001';
+  exception when sqlstate 'FB001' then null;
   end;
 
-  -- X6. Tự điều chỉnh cho chính mình: PT016
+  -- X6. Tự điều chỉnh cho chính mình: FB016
   begin
     perform public.fn_admin_adjust(v_admin, 50, 'Tự cộng cho mình', gen_random_uuid());
-    raise exception 'X6: tự điều chỉnh phải PT016';
-  exception when sqlstate 'PT016' then null;
+    raise exception 'X6: tự điều chỉnh phải FB016';
+  exception when sqlstate 'FB016' then null;
   end;
   assert public.wallet_available(v_admin) = 10, 'X6: số dư quản trị viên phải giữ nguyên';
 
   -- X7. Thiếu dữ liệu: lý do dưới 5 ký tự, số xu 0, thiếu mã yêu cầu
   begin
     perform public.fn_admin_adjust(v_u, 5, ' abc ', gen_random_uuid());
-    raise exception 'X7: lý do dưới 5 ký tự phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'X7: lý do dưới 5 ký tự phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   begin
     perform public.fn_admin_adjust(v_u, 0, 'Lý do đủ dài', gen_random_uuid());
-    raise exception 'X7: 0 xu phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'X7: 0 xu phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   begin
     perform public.fn_admin_adjust(v_u, 5, 'Lý do đủ dài', null);
-    raise exception 'X7: thiếu p_request_id phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'X7: thiếu p_request_id phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
 
   -- X8. Tra người dùng theo email (không phân biệt hoa thường)
@@ -150,7 +150,7 @@ begin
   assert (v_r ->> 'id')::uuid = v_u and (v_r ->> 'available')::int = 0 and not (v_r ->> 'is_self')::boolean, 'X8: phải tìm ra người dùng';
   assert public.fn_admin_find_user('khong-co@fb.local') is null, 'X8: email không có thì trả null';
 
-  -- X9. Gắn nhãn tài khoản: trả về email không tìm thấy, bấm lại không ghi audit thêm, nhãn sai thì PT004
+  -- X9. Gắn nhãn tài khoản: trả về email không tìm thấy, bấm lại không ghi audit thêm, nhãn sai thì FB004
   v_miss := public.fn_admin_label_accounts(
     array['  ' || upper('a2-' || v_t::text || '@fb.local') || ' ', 'khong-co@fb.local', ''], 'test');
   assert v_miss = array['khong-co@fb.local'], 'X9: phải trả đúng email không tìm thấy, nhận ' || coalesce(v_miss::text, 'null');
@@ -160,8 +160,8 @@ begin
   assert v_n = 1, 'X9: gắn lại nhãn đã có không ghi thêm audit, đang có ' || v_n;
   begin
     perform public.fn_admin_label_accounts(array['a2-' || v_u::text || '@fb.local'], 'admin');
-    raise exception 'X9: nhãn lạ phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'X9: nhãn lạ phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   v_m1 := public.fn_admin_metrics();
   assert (v_m1 -> 'users' ->> 'signed_up')::int = (v_m0 -> 'users' ->> 'signed_up')::int - 1,
@@ -177,7 +177,7 @@ begin
   update public.surveys set title = '[TEST] đổi tên' where id = v_s4;
   assert (select is_test from public.surveys where id = v_s4), 'X10: đổi tiêu đề sang [TEST] phải is_test';
 
-  -- X11. Gắn nhãn form: bật seed, tắt test (quản trị tắt tay được), không tìm thấy thì PT002
+  -- X11. Gắn nhãn form: bật seed, tắt test (quản trị tắt tay được), không tìm thấy thì FB002
   v_r := public.fn_admin_set_survey_label(v_s4, 'test', false);
   assert not (v_r ->> 'is_test')::boolean, 'X11: tắt test phải được';
   v_r := public.fn_admin_set_survey_label(v_s4, 'seed', true);
@@ -186,13 +186,13 @@ begin
     'X11: audit_log phải có dòng gắn seed';
   begin
     perform public.fn_admin_set_survey_label(gen_random_uuid(), 'seed', true);
-    raise exception 'X11: form không có phải PT002';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'X11: form không có phải FB002';
+  exception when sqlstate 'FB002' then null;
   end;
   begin
     perform public.fn_admin_set_survey_label(v_s4, 'team', true);
-    raise exception 'X11: nhãn form lạ phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'X11: nhãn form lạ phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
 
   -- X12. Số liệu: chỉ đếm form thật và lượt thật; form test, tài khoản test không tính; seed tách riêng

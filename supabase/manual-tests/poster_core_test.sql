@@ -45,8 +45,8 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_fi, 'role', 'authenticated')::text, true);
   begin
     perform public.fn_save_survey_draft(v_s, '{"title": "x"}'::jsonb);
-    raise exception 'P2: phải báo PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'P2: phải báo FB003';
+  exception when sqlstate 'FB003' then null;
   end;
 
   -- P3. Gửi duyệt và duyệt (4 phút = 1 điểm × 3 lượt = giữ 3), rồi không sửa nháp được nữa
@@ -55,8 +55,8 @@ begin
   assert v_r ->> 'result' = 'pending_review', format('P3: phải pending_review: %s', v_r);
   begin
     perform public.fn_save_survey_draft(v_s, '{"title": "x"}'::jsonb);
-    raise exception 'P3: bài chờ duyệt phải báo PT002';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'P3: bài chờ duyệt phải báo FB002';
+  exception when sqlstate 'FB002' then null;
   end;
   perform set_config('request.jwt.claims', '{}', true);
   v_r := public.fn_review_survey(v_s, 'approve', 4, 'test');
@@ -106,13 +106,13 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_fi, 'role', 'authenticated')::text, true);
   begin
     perform public.fn_close_survey(v_s, 'owner_closed');
-    raise exception 'P8: phải báo PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'P8: phải báo FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   begin
     perform public.fn_close_survey(v_s, 'quota_met');
-    raise exception 'P8: chưa đủ lượt phải báo PT002';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'P8: chưa đủ lượt phải báo FB002';
+  exception when sqlstate 'FB002' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_po, 'role', 'authenticated')::text, true);
   v_before := public.wallet_available(v_po);

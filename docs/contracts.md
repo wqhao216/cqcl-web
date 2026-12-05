@@ -12,7 +12,7 @@ Muốn đổi: sửa file này trong PR trước, nhắn người kia, rồi m�
 - View mặc định `security_invoker = on`. Ngoại lệ duy nhất: `v_poster_turns` chạy bằng quyền chủ sở hữu, bắt buộc lọc `poster_id = auth.uid()`.
 - Client không bao giờ insert hoặc update: point_*, wallets, fund_allocations, turns, screening_results, audit_log, disputes, payments và cột status của surveys.
 - Giờ máy chủ; "trong ngày" (ngưỡng 20 lượt) tính theo Asia/Ho_Chi_Minh.
-- Duyệt bài trước 02/12: chạy `select public.fn_review_survey('<id bài>', 'approve', <số phút>, null);` trong SQL Editor. Không sửa status trong Table Editor (trigger chặn với PT019).
+- Duyệt bài trước 02/12: chạy `select public.fn_review_survey('<id bài>', 'approve', <số phút>, null);` trong SQL Editor. Không sửa status trong Table Editor (trigger chặn với FB019).
 - Migration đã push lên database thì không sửa; muốn đổi thì viết migration mới.
 - Sau mỗi lần push chạy 2 câu kiểm tra ở mục 10.
 
@@ -96,7 +96,7 @@ code_not_found (1, bài nào cũng có) · criteria_mismatch (2) · attention_ch
 - Việc làm: trừ p_amount điểm từ lô đã mở khóa, còn hạn, hết hạn sớm nhất trước; ghi fund_allocations theo từng lô; ghi 1 dòng sổ loại hold, amount âm.
 - Không đổi status bài.
 - Trả về: `{"duplicate": false, "held": 80, "fund_remaining": 80}`. Cùng p_reference gọi lại: `{"duplicate": true, "held": 0, "fund_remaining": 80}`.
-- Lỗi: PT001 INSUFFICIENT_POINTS (mô tả có số còn thiếu), PT002 INVALID_STATE (bài không ở pending_review, open hoặc paused).
+- Lỗi: FB001 INSUFFICIENT_POINTS (mô tả có số còn thiếu), FB002 INVALID_STATE (bài không ở pending_review, open hoặc paused).
 - Ai gọi: fn_review_survey, fn_edit_open_survey (Uyên).
 
 ### release_from_fund(p_survey_id uuid) → jsonb
@@ -127,12 +127,12 @@ Tạo 1 dòng profiles (id, email) khi có tài khoản mới. Lỗi thì chỉ 
 
 ### fn_accept_terms(p_is_18 boolean, p_agree_terms boolean, p_agree_data boolean) → jsonb · RPC
 - p_is_18 = false: xóa tài khoản (hồ sơ tự xóa theo on delete cascade), trả `{"result": "deleted"}`. Client phải sign out ngay vì JWT còn hạn. Nếu database không đủ quyền xóa thì trả `{"result": "delete_failed"}` và app xóa bằng server action dùng secret key.
-- Thiếu 1 trong 2 ô đồng ý: lỗi PT014 CONSENT_REQUIRED.
+- Thiếu 1 trong 2 ô đồng ý: lỗi FB014 CONSENT_REQUIRED.
 - Hợp lệ: tạo hồ sơ nếu còn thiếu, ghi 3 mốc đồng ý theo giờ máy chủ (gọi lại không đổi mốc cũ), trả `{"result": "accepted"}`.
 
 ### fn_complete_onboarding() → jsonb · RPC
 - Gọi sau khi client đã lưu school, year_of_study, major_group (và school_other nếu OTHER).
-- Kiểm tra đủ 3 mốc đồng ý (PT014) và đủ 3 trường bắt buộc (PT006).
+- Kiểm tra đủ 3 mốc đồng ý (FB014) và đủ 3 trường bắt buộc (FB006).
 - Ghi onboarded_at, tạo ví, tạo lô starter 10 điểm khóa, ghi sổ starter_grant. Gọi lại nhiều lần không sinh trùng.
 - Trả `{"result": "onboarded"}`.
 
@@ -150,19 +150,19 @@ Khóa dòng surveys. Gọi lại nhiều lần không sai lệch. Thứ tự:
 Hạo gọi ở cuối fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns, fn_reject_turn. Tác vụ mỗi giờ gọi cho mọi bài open, paused và bài closed còn quỹ trống.
 
 ### fn_submit_survey(p_survey_id uuid) → jsonb · RPC · M3-02
-- Kiểm tra: đúng chủ bài; bài ở draft hoặc returned; đủ trường bắt buộc; deadline sau hiện tại và không muộn hơn app_settings.max_deadline (PT021); ack_72h_rule = true; 0 đến 2 câu sàng lọc; mã trong target_criteria có trong danh mục; số bài pending_review, open, paused hiện có < 1, kể cả khi có Gói Tăng tốc.
+- Kiểm tra: đúng chủ bài; bài ở draft hoặc returned; đủ trường bắt buộc; deadline sau hiện tại và không muộn hơn app_settings.max_deadline (FB021); ack_72h_rule = true; 0 đến 2 câu sàng lọc; mã trong target_criteria có trong danh mục; số bài pending_review, open, paused hiện có < 1, kể cả khi có Gói Tăng tốc.
 - Số điểm cần = turns_needed × coalesce(points_per_turn, expected_points).
 - Đủ điểm: chuyển pending_review, trả `{"result": "pending_review"}`.
 - Thiếu điểm: bài về hoặc giữ draft, trả `{"result": "insufficient_points", "needed": 80, "available": 32, "shortfall": 48}`.
-- Lỗi: PT003, PT002, PT004, PT005, PT006.
+- Lỗi: FB003, FB002, FB004, FB005, FB006.
 
 ### Trigger surveys_reset_approved_minutes · M3
 Before update trên surveys: form_url, prefill_url hoặc declared_minutes đổi (so bằng is distinct from) thì approved_minutes về null. Duyệt lại bắt buộc chạy thử.
 
 ### fn_review_survey(p_survey_id uuid, p_decision text, p_approved_minutes int, p_reason text) → jsonb · M3-03
-- Trước 02/12 chỉ chạy trong SQL Editor (auth.uid() rỗng, ghi tên người làm trong p_reason). Từ M12, người có is_admin gọi; không duyệt bài của chính mình (PT016).
-- (0) Khóa dòng surveys, kiểm tra status = pending_review; sai thì PT002.
-- p_decision approve: p_approved_minutes bắt buộc (3 đến 15); hạn chót quá max_deadline thì PT021; người đăng còn form khác pending_review, open hoặc paused thì PT005. (1) ghi approved_minutes; (2) kiểm tra wallet_available của người đăng; không đủ thì chuyển returned, review_note ghi số điểm cần bổ sung, kết thúc; (3) gọi hold_to_fund(id, turns_needed × points_per_turn, 'survey:<id>:open') trong khối `begin … exception when sqlstate 'PT001'`; bắt được thì xử lý như bước 2, lỗi khác raise lại; (4) chuyển open, tạo share_slug 8 ký tự, ghi opened_at, reviewed_by, reviewed_at; (5) ghi audit_log.
+- Trước 02/12 chỉ chạy trong SQL Editor (auth.uid() rỗng, ghi tên người làm trong p_reason). Từ M12, người có is_admin gọi; không duyệt bài của chính mình (FB016).
+- (0) Khóa dòng surveys, kiểm tra status = pending_review; sai thì FB002.
+- p_decision approve: p_approved_minutes bắt buộc (3 đến 15); hạn chót quá max_deadline thì FB021; người đăng còn form khác pending_review, open hoặc paused thì FB005. (1) ghi approved_minutes; (2) kiểm tra wallet_available của người đăng; không đủ thì chuyển returned, review_note ghi số điểm cần bổ sung, kết thúc; (3) gọi hold_to_fund(id, turns_needed × points_per_turn, 'survey:<id>:open') trong khối `begin … exception when sqlstate 'FB001'`; bắt được thì xử lý như bước 2, lỗi khác raise lại; (4) chuyển open, tạo share_slug 8 ký tự, ghi opened_at, reviewed_by, reviewed_at; (5) ghi audit_log.
 - return hoặc reject: bắt buộc p_reason, ghi vào review_note, ghi audit_log.
 
 ### fn_close_survey(p_survey_id uuid, p_reason close_reason) → jsonb · RPC cho owner_closed, nội bộ cho lý do khác · M7-01
@@ -173,7 +173,7 @@ Không trả pass_answer, form_url, prefill_url, poster_id. fn_get_survey_by_slu
 
 ### fn_save_survey_draft(p_survey_id uuid, p_fields jsonb) → uuid · RPC
 - p_survey_id null: tạo bài mới, trả id vừa tạo.
-- p_survey_id có giá trị: kiểm đúng chủ bài (PT003), status phải draft hoặc returned (PT002), rồi cập nhật các trường cho phép sửa.
+- p_survey_id có giá trị: kiểm đúng chủ bài (FB003), status phải draft hoặc returned (FB002), rồi cập nhật các trường cho phép sửa.
 
 ### fn_my_surveys() → jsonb · RPC
 Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm accepted, pending, fund. Dùng cho trang Bài của tôi và Đối soát.
@@ -181,20 +181,20 @@ Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm acce
 Tham số do Uyên chốt và bổ sung vào file này trước khi code.
 
 ### fn_file_dispute(p_turn_id uuid, p_reason text, p_note text) → jsonb · RPC · M10-01
-Đọc survey_id của lượt không khóa → khóa surveys → khóa turns → kiểm tra lượt của người gọi, status = rejected, dispute_until > now(), chưa từng khiếu nại → đổi lượt sang disputed và tạo dòng disputes trong cùng giao dịch. Lỗi: PT003, PT002, PT017, PT004.
+Đọc survey_id của lượt không khóa → khóa surveys → khóa turns → kiểm tra lượt của người gọi, status = rejected, dispute_until > now(), chưa từng khiếu nại → đổi lượt sang disputed và tạo dòng disputes trong cùng giao dịch. Lỗi: FB003, FB002, FB017, FB004.
 
 ### fn_resolve_dispute(p_dispute_id uuid, p_decision text, p_reason text) → jsonb · M10-03
-is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc id không khóa → khóa surveys → turns → wallets → disputes → kiểm tra lại. accept: lượt accepted, ghi điểm như fn_accept_turns. uphold: lượt về rejected, dispute_until = now(). Ghi audit_log.
+is_admin, không xử lý việc liên quan chính mình (FB015, FB016). Đọc id không khóa → khóa surveys → turns → wallets → disputes → kiểm tra lại. accept: lượt accepted, ghi điểm như fn_accept_turns. uphold: lượt về rejected, dispute_until = now(). Ghi audit_log.
 
 ## 6. RPC vòng lõi · Hạo viết · Uyên gọi trên trang
 ### fn_start_turn(p_survey_id uuid, p_answers jsonb) → jsonb · M5-01
 - Khóa dòng surveys trước khi kiểm tra quỹ.
-- Kiểm tra thêm hồ sơ khớp target_criteria; không khớp thì PT018 CRITERIA_MISMATCH.
+- Kiểm tra thêm hồ sơ khớp target_criteria; không khớp thì FB018 CRITERIA_MISMATCH.
 - Đạt sàng lọc: `{"result": "started", "turn_id": "<uuid>", "code": "K7M2QX", "form_url": "<link điền sẵn đã thay CQCLCODE>", "hold_until": "<thời điểm>", "points": 2}`.
 - Người gọi đã có lượt hold_expired ở bài này và quỹ còn trống đủ: mở lại đúng dòng, đúng mã, hold_until = now() + 60 phút, giữ nguyên started_at, không hỏi lại câu sàng lọc; trả như trên với `"result": "resumed"`.
 - Không đạt sàng lọc: `{"result": "screened_out"}`, ghi screening_results, không tạo lượt.
-- Gọi lại khi lượt đang điền còn giờ giữ chỗ: trả lại đúng lượt đó với `"result": "resumed"`, không báo PT010. Trước khi có M9, lượt filling quá hold_until được coi là hết giờ ngay lúc đọc (fn_start_turn, fn_report_submitted, fn_reconcile).
-- Lỗi: PT006, PT007, PT008, PT009, PT010, PT011, PT012, PT018, PT004 (thiếu câu trả lời).
+- Gọi lại khi lượt đang điền còn giờ giữ chỗ: trả lại đúng lượt đó với `"result": "resumed"`, không báo FB010. Trước khi có M9, lượt filling quá hold_until được coi là hết giờ ngay lúc đọc (fn_start_turn, fn_report_submitted, fn_reconcile).
+- Lỗi: FB006, FB007, FB008, FB009, FB010, FB011, FB012, FB018, FB004 (thiếu câu trả lời).
 
 ### fn_report_submitted(p_turn_id uuid) → jsonb · M5-02
 `{"result": "pending_review", "flags": ["speed", "over_daily"]}` hoặc `{"result": "late_unrecorded"}` khi báo muộn mà quỹ đã hết. Gọi lần hai trả lại trạng thái hiện tại.
@@ -227,7 +227,7 @@ is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc 
 - Ghi rejected_at và dispute_until = rejected_at + 48 giờ.
 - Bài đã xử lý từ 10 lượt (accepted + rejected, tính cả lượt đã sang disputed) và tỷ lệ từ chối vượt 30%: lượt sang disputed thay vì rejected, tạo dòng disputes nguồn auto.
 - Người đăng không từ chối được lượt ops_review; nhóm vận hành (is_admin) từ chối thì p_note bắt buộc.
-- Lỗi: PT013, PT002, PT003.
+- Lỗi: FB013, FB002, FB003.
 
 ## 7. Tác vụ định kỳ · Batch A3 (đã làm)
 `fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, error}`.
@@ -246,12 +246,12 @@ Bản thiết kế cũ (pg_cron, mỗi giờ):
 4. Lượt ops_review đến T0 + 120 giờ, chỉ có lý do unmatched và người đăng chưa dán mã lần nào kể từ T0 → accepted (auto_120h).
 5. Gọi fn_refresh_survey_status cho mọi bài open, paused, và bài closed còn quỹ trống.
 
-## 7b. Nhãn và điều chỉnh xu · Batch A2 · RPC quản trị (dòng đầu gọi fn__require_admin, PT015)
+## 7b. Nhãn và điều chỉnh xu · Batch A2 · RPC quản trị (dòng đầu gọi fn__require_admin, FB015)
 - Cột nhãn: `profiles.is_test`, `surveys.is_seed`, `surveys.is_test` (mặc định false, client không ghi được). Trigger `surveys_test_title`: tiêu đề bắt đầu `[TEST]` thì `is_test = true` (chỉ bật, không tự tắt).
-- `fn_admin_label_accounts(p_emails text[], p_label text) → text[]`: p_label 'team' (is_team_member) hoặc 'test' (is_test), chỉ bật nhãn; trả về email không tìm thấy; tối đa 500 email; ghi audit_log khi nhãn thật sự đổi. Lỗi: PT004.
-- `fn_admin_set_survey_label(p_survey_id uuid, p_label text, p_on boolean) → jsonb {id, title, is_seed, is_test}`: p_label 'seed' hoặc 'test'; ghi audit_log. Lỗi: PT004, PT002.
+- `fn_admin_label_accounts(p_emails text[], p_label text) → text[]`: p_label 'team' (is_team_member) hoặc 'test' (is_test), chỉ bật nhãn; trả về email không tìm thấy; tối đa 500 email; ghi audit_log khi nhãn thật sự đổi. Lỗi: FB004.
+- `fn_admin_set_survey_label(p_survey_id uuid, p_label text, p_on boolean) → jsonb {id, title, is_seed, is_test}`: p_label 'seed' hoặc 'test'; ghi audit_log. Lỗi: FB004, FB002.
 - `fn_admin_find_user(p_email text) → jsonb {id, email, available, is_team_member, is_test, is_admin, is_self}` hoặc null.
-- `fn_admin_adjust(p_user_id uuid, p_amount int, p_reason text, p_request_id uuid) → jsonb {duplicate, transaction_id, user_id, amount, available}`: cộng tạo lô earned hạn 24 tháng; trừ theo lô dùng được hết hạn sớm nhất trước, không đụng quỹ form và lô khóa; lý do ít nhất 5 ký tự; cùng p_request_id gọi lại trả duplicate. Lỗi: PT004, PT016 (tự điều chỉnh cho mình), PT002, PT001 (trừ quá số dư).
+- `fn_admin_adjust(p_user_id uuid, p_amount int, p_reason text, p_request_id uuid) → jsonb {duplicate, transaction_id, user_id, amount, available}`: cộng tạo lô earned hạn 24 tháng; trừ theo lô dùng được hết hạn sớm nhất trước, không đụng quỹ form và lô khóa; lý do ít nhất 5 ký tự; cùng p_request_id gọi lại trả duplicate. Lỗi: FB004, FB016 (tự điều chỉnh cho mình), FB002, FB001 (trừ quá số dư).
 - `fn_admin_metrics()`: người dùng thật = không is_team_member, không is_test; số chính bỏ form test, form seed và lượt của chúng; thêm khóa `seed` (surveys, turns, points_earned) và `excluded` (team_accounts, test_accounts, test_surveys).
 
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
@@ -270,31 +270,33 @@ Hiện câu sàng lọc → gọi fn_start_turn → mở form_url ở tab mới 
 Chưa đăng nhập thì nút Tham gia dẫn tới /login?next=/s/<slug>.
 
 ## 9. Mã lỗi
+Batch B2 (05/12/2026) đổi lớp mã từ PT sang FB, giữ nguyên số (PT005 thành FB005). Lý do: PostgREST đọc SQLSTATE `PTxyz` thành HTTP status xyz, nên PT001 đến PT021 thành status 1 đến 21, cổng mạng Supabase cắt kết nối (502) và mất câu báo lỗi. Lớp FB không có nghĩa riêng với PostgREST nên trả HTTP 400, `code` là FBxxx, `message` là "MÃ_CHỮ: câu báo lỗi". Các file migration trước B2 vẫn ghi PT0xx: chép hàm từ file cũ sang migration mới thì phải đổi thành FB0xx (test E1 của b2_error_codes_test.sql bắt chỗ sót). Không dùng lại lớp PT.
+
 | Mã | SQLSTATE | Câu hiện cho người dùng |
 |---|---|---|
-| INSUFFICIENT_POINTS | PT001 | Không đủ điểm để giữ trước cho bài |
-| INVALID_STATE | PT002 | Bài hoặc lượt không ở trạng thái cho phép thao tác này |
-| NOT_OWNER | PT003 | Bạn không có quyền với mục này |
-| MISSING_FIELDS | PT004 | Còn thiếu thông tin bắt buộc |
-| OPEN_LIMIT_REACHED | PT005 | Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng |
-| PROFILE_INCOMPLETE | PT006 | Bạn cần hoàn tất hồ sơ trước |
-| SURVEY_NOT_OPEN | PT007 | Bài đang tạm dừng hoặc đã đóng |
-| OWN_SURVEY | PT008 | Bạn không thể điền bài của chính mình |
-| EXCLUDED_MEMBER | PT009 | Thành viên nhóm không điền bài của nhóm mình |
-| ALREADY_TAKEN | PT010 | Bạn đã tham gia bài này |
-| SCREENED_OUT | PT011 | Bạn chưa phù hợp với tiêu chí của bài này |
-| FUND_EXHAUSTED | PT012 | Bài vừa hết lượt, mời bạn chọn bài khác |
-| REASON_NOT_ALLOWED | PT013 | Lý do từ chối này không áp dụng cho bài |
-| CONSENT_REQUIRED | PT014 | Bạn cần đồng ý Điều khoản và Thông báo xử lý dữ liệu để tiếp tục |
-| NOT_ADMIN | PT015 | Bạn không có quyền quản trị |
-| SELF_REVIEW | PT016 | Bạn không thể xử lý việc liên quan đến chính mình |
-| DISPUTE_WINDOW_CLOSED | PT017 | Đã hết hạn khiếu nại |
-| CRITERIA_MISMATCH | PT018 | Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài |
-| SURVEY_OPEN_NEEDS_FUND | PT019 | Lỗi kỹ thuật: mở bài phải qua hàm duyệt |
-| APPEND_ONLY | PT020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
-| DEADLINE_TOO_LATE | PT021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
+| INSUFFICIENT_POINTS | FB001 | Không đủ điểm để giữ trước cho bài |
+| INVALID_STATE | FB002 | Bài hoặc lượt không ở trạng thái cho phép thao tác này |
+| NOT_OWNER | FB003 | Bạn không có quyền với mục này |
+| MISSING_FIELDS | FB004 | Còn thiếu thông tin bắt buộc |
+| OPEN_LIMIT_REACHED | FB005 | Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng |
+| PROFILE_INCOMPLETE | FB006 | Bạn cần hoàn tất hồ sơ trước |
+| SURVEY_NOT_OPEN | FB007 | Bài đang tạm dừng hoặc đã đóng |
+| OWN_SURVEY | FB008 | Bạn không thể điền bài của chính mình |
+| EXCLUDED_MEMBER | FB009 | Thành viên nhóm không điền bài của nhóm mình |
+| ALREADY_TAKEN | FB010 | Bạn đã tham gia bài này |
+| SCREENED_OUT | FB011 | Bạn chưa phù hợp với tiêu chí của bài này |
+| FUND_EXHAUSTED | FB012 | Bài vừa hết lượt, mời bạn chọn bài khác |
+| REASON_NOT_ALLOWED | FB013 | Lý do từ chối này không áp dụng cho bài |
+| CONSENT_REQUIRED | FB014 | Bạn cần đồng ý Điều khoản và Thông báo xử lý dữ liệu để tiếp tục |
+| NOT_ADMIN | FB015 | Bạn không có quyền quản trị |
+| SELF_REVIEW | FB016 | Bạn không thể xử lý việc liên quan đến chính mình |
+| DISPUTE_WINDOW_CLOSED | FB017 | Đã hết hạn khiếu nại |
+| CRITERIA_MISMATCH | FB018 | Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài |
+| SURVEY_OPEN_NEEDS_FUND | FB019 | Lỗi kỹ thuật: mở bài phải qua hàm duyệt |
+| APPEND_ONLY | FB020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
+| DEADLINE_TOO_LATE | FB021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
 
-Bản ghi không tìm thấy: với người dùng trả PT003 để không lộ bản ghi có tồn tại hay không; với quản trị trả PT002.
+Bản ghi không tìm thấy: với người dùng trả FB003 để không lộ bản ghi có tồn tại hay không; với quản trị trả FB002.
 
 ## 10. Kiểm tra quyền sau mỗi lần push
 Hàm mà anon hoặc authenticated gọi được, phải khớp đúng danh sách RPC đã công bố:
@@ -323,8 +325,9 @@ order by 1;
 
 ## 11. Lịch sử
 - 27/11/2026 · 1.0: bản đầu, theo bản chốt 1.2 và góp ý của Uyên.
-- 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020; quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.
+- 28/11/2026 · 1.1: bịt quyền mặc định; trigger tạo hồ sơ, fn_accept_terms, fn_complete_onboarding; danh mục schools và major_groups; mã trường không bắt buộc; mã lỗi SQLSTATE PT001–PT020 (Batch B2 đổi thành FB); quy tắc khóa dòng và chống trùng; khóa điểm lượt bị từ chối trong 48 giờ khiếu nại (dispute_until, lệch bản chốt 1.2, chờ ghi bản 1.3); ops_reasons; release_seq; mở lại lượt hết giờ; chặn hồ sơ không khớp tiêu chí; câu sàng lọc tối đa 2 trong pilot; v_my_wallet đổi sang security_invoker.
 - 28/11/2026 · 1.2: chữ ký ledger_post và quy tắc chống trùng; release_from_fund trả thêm release_seq và hoàn phần lô hết hạn muộn nhất trước. Thân 4 hàm điểm ở migration 5, kiểm thử ở supabase/manual-tests/wallet_core_test.sql.
 - 29/11/2026 · 1.3: quy tắc khóa ví của chủ lô trước khi đổi point_batches (góp ý Uyên ở PR #2); file kiểm thử M6 tự bọc begin/rollback.
 - 29/11/2026 · 1.4: thân fn_start_turn, fn_report_submitted, fn_reconcile, fn_accept_turns ở migration 6, kiểm thử ở supabase/manual-tests/participant_core_test.sql; fn_start_turn trả resumed khi lượt còn giờ giữ chỗ; fn_reconcile thêm already_decided; skipped của fn_accept_turns có NOT_FOUND, NOT_OWNER, INVALID_STATE, SELF_REVIEW, ALREADY_DECIDED; fn_reject_turn để sau Final Demo.
 - 30/11/2026 · 1.5: migration poster_core (Uyên) — fn_submit_survey, fn_review_survey, trigger surveys_reset_approved_minutes, fn_close_survey, fn_refresh_survey_status (M3, M7-01); thêm fn_save_survey_draft và fn_my_surveys ngoài bản chốt ban đầu.
+- 05/12/2026 · Batch B2: mã lỗi SQLSTATE đổi từ PT0xx sang FB0xx (migration b2_error_codes đổi trong thân các hàm đang chạy), sửa lỗi 502 khi hàm báo lỗi.

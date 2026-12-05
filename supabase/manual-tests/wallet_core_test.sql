@@ -75,14 +75,14 @@ begin
   assert (v_r ->> 'duplicate')::boolean = true, 'T3: lần hai phải duplicate = true';
   assert public.wallet_available(v_u) = 50, 'T3: số dư dùng được phải giữ nguyên 50';
 
-  -- T4. Không có số dư âm: giữ 1000 điểm phải báo PT001 và không đổi gì
+  -- T4. Không có số dư âm: giữ 1000 điểm phải báo FB001 và không đổi gì
   insert into public.surveys (poster_id, status, title, declared_minutes, turns_needed)
   values (v_u, 'pending_review', 'test 2', 6, 500)
   returning id into v_s2;
   begin
     perform public.hold_to_fund(v_s2, 1000, 'survey:' || v_s2::text || ':open');
     raise exception 'T4: phải báo thiếu điểm nhưng không báo';
-  exception when sqlstate 'PT001' then
+  exception when sqlstate 'FB001' then
     null;
   end;
   assert public.wallet_available(v_u) = 50, 'T4: số dư phải giữ nguyên 50';
@@ -130,7 +130,7 @@ begin
   begin
     update public.point_transactions set amount = amount where user_id = v_u;
     raise exception 'T8: sổ điểm phải chặn sửa nhưng không chặn';
-  exception when sqlstate 'PT020' then
+  exception when sqlstate 'FB020' then
     null;
   end;
 end;

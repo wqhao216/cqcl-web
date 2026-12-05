@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
+import { OrderStrip } from "@/components/boost/order-list";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { Button } from "@/components/ui/button";
 import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
+import type { BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -68,7 +70,11 @@ export default function MySurveysPage() {
 
 async function List() {
   const supabase = await createClient();
-  const surveys = await rpc<MySurvey[]>(supabase, "fn_my_surveys");
+  // Batch B1b: đơn Gói Tăng tốc theo từng form (đọc lỗi thì coi như chưa có đơn, trang vẫn chạy)
+  const [surveys, orders] = await Promise.all([
+    rpc<MySurvey[]>(supabase, "fn_my_surveys"),
+    rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
+  ]);
 
   if (!surveys.length) {
     return (
@@ -125,6 +131,7 @@ async function List() {
               </p>
             )}
 
+            <OrderStrip orders={orders.filter((o) => o.survey_id === s.id)} />
             <BoostNudge s={s} />
 
             <div className="flex flex-wrap gap-2">

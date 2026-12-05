@@ -1,11 +1,11 @@
-// Trang Tài khoản: gom Ví xu, Gói Tăng tốc, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
+// Trang Tài khoản: gom Ví xu, đơn Gói Tăng tốc (chỉ khi đã có đơn), Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
 import Link from "next/link";
 import { Suspense } from "react";
 import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { Button } from "@/components/ui/button";
-import { PAID_ENABLED, rpc } from "@/lib/cqcl";
+import { rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Tài khoản" };
@@ -75,9 +75,11 @@ async function Body() {
   const db = supabase as unknown as {
     from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: Profile | null }> } } };
   };
-  const [{ data: p }, wallet] = await Promise.all([
+  const [{ data: p }, wallet, orders] = await Promise.all([
     db.from("profiles").select("email,school,school_other,year_of_study,major_group,is_admin,created_at").eq("id", auth.user.id).maybeSingle(),
     rpc<{ available: number; locked: number } | null>(supabase, "fn_my_wallet").catch(() => null),
+    // Batch B1b: chỉ cần biết đã có đơn Gói Tăng tốc hay chưa
+    rpc<unknown[]>(supabase, "fn_my_boost_orders").catch(() => [] as unknown[]),
   ]);
   const email = p?.email ?? auth.user.email ?? "";
   const school = p?.school === "OTHER" ? p?.school_other : p?.school;
@@ -109,15 +111,15 @@ async function Body() {
               <p className="t-cap c2">Xu dùng được</p>
               <p className="text-[40px] font-extrabold leading-none tracking-[-0.03em]">{wallet?.available ?? 0}</p>
             </div>
-            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">{wallet.locked} xu đang chờ hoàn tiền</p>}
+            {wallet && wallet.locked > 0 && <p className="t-cap c2 max-w-[160px] text-right">{wallet.locked} xu đang khóa</p>}
           </div>
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm" className="flex-1">
               <Link href="/wallet">Xem ví</Link>
             </Button>
-            {/* Chưa mở thu tiền: không có lời chào bán ngoài 3 thời điểm (Batch A6) */}
+            {/* Không có lời chào bán ngoài 3 thời điểm (Batch A6, B1b) */}
             <Button asChild size="sm" className="flex-1">
-              {PAID_ENABLED ? <Link href="/pricing">Mua lượt</Link> : <Link href="/surveys">Kiếm thêm xu</Link>}
+              <Link href="/surveys">Kiếm thêm xu</Link>
             </Button>
           </div>
         </section>
@@ -125,11 +127,13 @@ async function Body() {
 
       <div className="space-y-4">
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
-          {PAID_ENABLED && <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Tăng tốc" note="Mua thêm lượt cho form khi cần gấp" badge="Mới" />}
+          {orders.length > 0 && (
+            <Row href="/pricing#orders" icon="spark" tint="bg-butter" title="Đơn Gói Tăng tốc của bạn" note="Trạng thái đơn, tiến độ giao lượt, hoàn tiền" />
+          )}
           <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />
-          {p?.is_admin && <Row href="/admin" icon="chart" tint="bg-success-soft text-success" title="Quản trị" note="Số liệu đợt test, duyệt thanh toán, góp ý" />}
+          {p?.is_admin && <Row href="/admin" icon="chart" tint="bg-success-soft text-success" title="Quản trị" note="Việc cần làm, đơn Gói Tăng tốc, số liệu, góp ý" />}
         </section>
 
         <section className="card-soft divide-y divide-border overflow-hidden p-0">

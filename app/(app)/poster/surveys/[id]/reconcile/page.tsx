@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProgressRing } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
+import { OrderStrip } from "@/components/boost/order-list";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { PendingTurns } from "@/components/poster/pending-turns";
 import { ReconcilePanel } from "@/components/poster/reconcile-panel";
@@ -11,6 +12,7 @@ import { RobotConnectInline } from "@/components/poster/robot-connect-inline";
 import { SyncNowButton } from "@/components/poster/sync-now-button";
 import { ROBOT_ENABLED, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import { isGoogleFormUrl } from "@/lib/form-schema";
+import type { BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Quản lý lượt" };
@@ -31,7 +33,10 @@ export default function ReconcilePage({ params }: { params: Promise<{ id: string
 async function Body({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const list = await rpc<MySurvey[]>(supabase, "fn_my_surveys");
+  const [list, orders] = await Promise.all([
+    rpc<MySurvey[]>(supabase, "fn_my_surveys"),
+    rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
+  ]);
   const s = list.find((x) => x.id === id);
   if (!s) notFound();
   const need = s.turns_needed ?? 0;
@@ -53,6 +58,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </section>
 
+      <OrderStrip orders={orders.filter((o) => o.survey_id === s.id)} />
       <BoostNudge s={s} />
       {relay ? (
         <section className="card-soft flex items-start gap-3 p-6">

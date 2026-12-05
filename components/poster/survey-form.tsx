@@ -664,7 +664,7 @@ export function SurveyForm({
                   <span className="block text-[15px] font-bold">Gửi duyệt với {affordable} lượt</span>
                   <span className="t-foot c2 block">
                     Vừa đủ xu bạn đang có.
-                    {PAID_ENABLED ? " Khi form đã gửi duyệt, bạn có thể mua Gói Tăng tốc cho phần còn lại." : " Điền thêm form để tăng số lượt sau."}
+                    {PAID_ENABLED ? " Khi form được duyệt và mở, bạn có thể mua Gói Tăng tốc cho phần còn lại." : " Điền thêm form để tăng số lượt sau."}
                   </span>
                 </button>
               )}

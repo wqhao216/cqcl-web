@@ -1,13 +1,15 @@
 // Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
-// lượt có cờ và lượt chưa khớp mã quá 72 giờ. Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, chuyển khoản, góp ý.
+// lượt có cờ và lượt chưa khớp mã quá 72 giờ. Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
+// Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
 import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
 import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/account/admin-queues";
 import type { QueueSurvey } from "@/components/account/admin-review-card";
-import { AdminPurchaseActions, AdminRefundButton } from "@/components/account/admin-purchase-actions";
+import { AdminOrders } from "@/components/account/admin-orders";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { formatDate, rpc, vnd } from "@/lib/cqcl";
+import type { AdminBoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Quản trị" };
@@ -19,7 +21,8 @@ type Metrics = {
   forms_connected: number;
   turns: { started: number; submitted: number; accepted: number; rejected: number; auto_verified: number; median_minutes_to_accept: number | null };
   points_earned: number;
-  purchases: { paid: number; revenue_vnd: number; waiting: number };
+  // Batch B1a: đếm theo boost_orders; refund_vnd là tiền đã và sẽ hoàn của đơn đã quyết toán
+  purchases: { paid: number; revenue_vnd: number; waiting: number; refund_vnd?: number };
   feedback: { count: number; avg_rating: number | null; nps: number | null };
   daily: { day: string; signups: number; started: number; accepted: number }[];
   // Có từ Batch A2; database chưa chạy migration A2 thì thiếu 2 khóa này
@@ -28,8 +31,6 @@ type Metrics = {
   // Có từ Batch A6 (chỉ số H8): người đăng duy nhất đã thấy thẻ "Gói Tăng tốc sắp mở" và đã bấm "Báo tôi khi mở bán"
   offers?: { viewers: number; interested: number; by_moment: { a: number; b: number; c: number } };
 };
-type Purchase = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; email: string; survey_title: string | null };
-type Refund = { batch_id: string; remaining: number; refund_vnd: number | null; email: string; transfer_code: string | null; survey_title: string | null };
 type Dispute = {
   id: number;
   status: "open" | "accepted" | "rejected";
@@ -90,10 +91,9 @@ async function Body() {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
   // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
-  const [purchases, feedback, refunds, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes] = await Promise.all([
-    rpc<Purchase[]>(supabase, "fn_admin_list_purchases").catch(() => [] as Purchase[]),
+  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes] = await Promise.all([
+    rpc<AdminBoostOrder[]>(supabase, "fn_admin_list_orders", { p_limit: 200 }).catch(() => [] as AdminBoostOrder[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
-    rpc<Refund[]>(supabase, "fn_admin_list_refunds").catch(() => [] as Refund[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
     rpc<Dispute[]>(supabase, "fn_admin_list_disputes").catch(() => [] as Dispute[]),
     rpc<QueueSurvey[]>(supabase, "fn_admin_queue_surveys").catch(() => [] as QueueSurvey[]),
@@ -110,12 +110,14 @@ async function Body() {
     <div className="space-y-6">
       <AdminQueues surveys={qSurveys} flagged={qFlagged} unmatched={qUnmatched} ops={qOps} disputes={qDisputes} />
 
+      <AdminOrders orders={orders} />
+
       <h2 className="t-t2 pt-2">Số liệu</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile icon="profile" tint="bg-peri-soft text-peri" value={m.users.onboarded} label="Người dùng thật" note={`${m.users.new_7d} mới · ${m.users.active_7d} hoạt động trong 7 ngày`} />
         <Tile icon="turns" tint="bg-butter-soft" value={m.turns.accepted} label="Lượt được duyệt" note={`${acceptRate}% số lượt đã gửi · ${m.turns.auto_verified} lượt robot tự duyệt`} />
         <Tile icon="clock" tint="bg-peach-soft" value={m.turns.median_minutes_to_accept ?? "–"} label="Phút từ gửi tới duyệt" note="Trung vị" />
-        <Tile icon="coin" tint="bg-success-soft text-success" value={vnd(m.purchases.revenue_vnd)} label="Doanh thu" note={`${m.purchases.paid} đơn đã nhận tiền · ${m.purchases.waiting} chờ`} />
+        <Tile icon="coin" tint="bg-success-soft text-success" value={vnd(m.purchases.revenue_vnd)} label="Doanh thu" note={`${m.purchases.paid} đơn đã nhận tiền · ${m.purchases.waiting} chờ${m.purchases.refund_vnd ? ` · hoàn ${vnd(m.purchases.refund_vnd)}` : ""}`} />
         <Tile icon="forms" tint="bg-muted" value={Object.values(m.surveys).reduce((a, b) => a + b, 0)} label="Form đã tạo" note={`${m.surveys.open ?? 0} đang mở · ${m.forms_connected} kết nối robot`} />
         <Tile icon="wallet" tint="bg-muted" value={m.points_earned} label="Xu đã trao" />
         <Tile icon="star" tint="bg-butter" value={m.feedback.avg_rating ?? "–"} label="Điểm hài lòng trung bình" note="Chấm sao sau lượt điền, thang 5" />
@@ -174,61 +176,6 @@ async function Body() {
             </div>
           ))}
         </div>
-      </section>
-
-      {refunds.length > 0 && (
-        <section className="card-soft space-y-2 p-6">
-          <h2 className="t-hl">Cần hoàn tiền</h2>
-          <p className="t-foot c2">Form đã đóng mà còn lượt trả trước chưa có người. Chuyển khoản trả lại số tiền dưới đây rồi bấm “Đã hoàn tiền”.</p>
-          <ul className="divide-y divide-border">
-            {refunds.map((r) => (
-              <li key={r.batch_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold">
-                    {r.refund_vnd != null ? vnd(r.refund_vnd) : "Tính tay"} · {r.survey_title ?? "Form"}
-                  </span>
-                  <span className="t-foot c2">
-                    {r.email}
-                    {r.transfer_code ? ` · đơn ${r.transfer_code}` : ""}
-                  </span>
-                </span>
-                <AdminRefundButton batchId={r.batch_id} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card-soft space-y-2 p-6">
-        <h2 className="t-hl">Đơn chuyển khoản</h2>
-        <p className="t-foot c2">So nội dung chuyển khoản trong app ngân hàng với mã đơn, đúng thì bấm “Đã nhận tiền”. Form được mở thêm số lượt đã mua ngay.</p>
-        {purchases.length ? (
-          <ul className="divide-y divide-border">
-            {purchases.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span className="min-w-0">
-                  <span className="block text-[15px] font-semibold">
-                    <span className="font-mono">{p.transfer_code}</span> · {vnd(p.amount_vnd)} ·{" "}
-                    {p.packs} gói · {p.turns} lượt{p.survey_title ? ` cho “${p.survey_title}”` : ""}
-                  </span>
-                  <span className="t-foot c2">
-                    {p.email} · {formatDate(p.created_at)}
-                  </span>
-                </span>
-                {p.status === "pending" || p.status === "submitted" ? (
-                  <span className="flex items-center gap-2">
-                    {p.status === "submitted" && <span className="t-cap rounded-full bg-peri-soft px-2.5 py-1">Đã báo chuyển</span>}
-                    <AdminPurchaseActions id={p.id} />
-                  </span>
-                ) : (
-                  <span className={`t-cap rounded-full px-2.5 py-1 ${p.status === "paid" ? "bg-success-soft" : "bg-muted"}`}>{p.status === "paid" ? "Đã nhận tiền" : "Đã hủy"}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="t-sub c2">Chưa có đơn nào.</p>
-        )}
       </section>
 
       {decidedDisputes.length > 0 && (

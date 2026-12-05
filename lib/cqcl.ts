@@ -5,13 +5,28 @@ type RpcClient = {
   rpc: (
     fn: string,
     args?: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  ) => PromiseLike<{ data: unknown; error: { message: string; code?: string | null } | null }>;
 };
+
+/** Lỗi của hàm SQL: message là câu tiếng Việt đã làm gọn, code là SQLSTATE (FBxxx) để giao diện rẽ nhánh (Batch B1b). */
+export class RpcError extends Error {
+  code: string | null;
+  constructor(message: string, code: string | null) {
+    super(message);
+    this.name = "RpcError";
+    this.code = code;
+  }
+}
+
+/** Mã lỗi FBxxx của một lỗi bắt được (null nếu không phải lỗi hàm SQL). */
+export function errorCode(e: unknown): string | null {
+  return e instanceof RpcError ? e.code : null;
+}
 
 // Gọi RPC không phụ thuộc lib/database.types.ts (các hàm mới chưa có trong file kiểu).
 export async function rpc<T>(client: unknown, fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await (client as RpcClient).rpc(fn, args);
-  if (error) throw new Error(friendlyError(error.message));
+  if (error) throw new RpcError(friendlyError(error.message), (error.code ?? "").replace(/^PT(?=0\d\d$)/, "FB") || null);
   return data as T;
 }
 
@@ -162,8 +177,8 @@ export function boostBonus(points: number | null | undefined): number {
 export const PAID_ENABLED = process.env.NEXT_PUBLIC_PAID_ENABLED === "true";
 /** Robot Google Form chỉ hiện khi đã cấu hình email robot. Pilot không bật robot. */
 export const ROBOT_ENABLED = !!process.env.NEXT_PUBLIC_ROBOT_EMAIL;
-/** Trạng thái form được mua gói: lượt mua đi thẳng vào quỹ form. Khớp fn_create_purchase_request. */
-export const BUYABLE_STATUS = ["pending_review", "open", "paused"];
+/** Trạng thái form mua được Gói Tăng tốc (còn hạn chót). Khớp fn__create_boost_order (Batch B1a). */
+export const BUYABLE_STATUS = ["open", "paused"];
 /** Trạng thái tính vào giới hạn 1 form mỗi tài khoản. Khớp public.fn__active_survey_count. */
 export const ACTIVE_STATUS = ["pending_review", "open", "paused"];
 

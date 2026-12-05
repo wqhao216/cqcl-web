@@ -1,31 +1,36 @@
 // Gói Tăng tốc. Fillback không bán xu: xu chỉ kiếm được bằng cách điền form.
-// Thứ được bán là LƯỢT trả lời được duyệt cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, tối đa 5 gói/form, người điền nhận gấp đôi xu (thưởng bằng xu cơ bản).
+// Thứ được bán là LƯỢT trả lời đã xác minh cho một form: Gói Tăng tốc 45.000đ = 30 lượt Ngắn · 15 Vừa · 10 Dài, mỗi lần 1 đến 5 gói,
+// người điền nhận gấp đôi xu (thưởng bằng xu cơ bản). Batch B1b: đơn theo boost_orders (fn_create_boost_order, fn_my_boost_orders).
+// Trang này là nơi thanh toán, chỉ đến từ 3 thẻ chào bán (Product Document 4.4): không còn lối vào ở thanh bên, Tài khoản, Cài đặt, Ví.
+// Câu hỏi thường gặp chỉ giữ cam kết có trong Product Document 1.0 (Bảng 1, mục 3.4, 3.5, Bảng 10 bước E1 đến E6, Bảng 13).
 import { Suspense } from "react";
-import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
+import { BuySheet, type BuyForm } from "@/components/boost/buy-sheet";
+import { OrderList } from "@/components/boost/order-list";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
-import { BUYABLE_STATUS, LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { BUYABLE_STATUS, LENGTH_TIERS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { BOOST_LABEL, type BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Tăng tốc" };
 
 const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "fillback.team@gmail.com";
 
-type Req = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; survey_title: string | null };
-
-const STATUS: Record<string, { label: string; cls: string }> = {
-  pending: { label: "Chờ chuyển khoản", cls: "bg-muted" },
-  submitted: { label: "Đang kiểm tra", cls: "bg-peri-soft" },
-  paid: { label: "Đã mở lượt", cls: "bg-success-soft" },
-  cancelled: { label: "Đã hủy", cls: "bg-destructive/10 text-destructive" },
-};
-
-type Search = Promise<{ survey?: string; packs?: string }>;
+type Search = Promise<{ survey?: string; packs?: string; order?: string }>;
 
 export default function PricingPage({ searchParams }: { searchParams: Search }) {
   // Chưa mở thu tiền (Batch A6): không giá, không nút mua, không lời chào bán. Lời chào chỉ ở 3 thời điểm
   // trong trang form của người đăng (thẻ "Gói Tăng tốc sắp mở").
-  if (!PAID_ENABLED) return <FreePilot />;
+  if (!PAID_ENABLED)
+    return (
+      <div className="space-y-6">
+        <FreePilot />
+        {/* Đơn đã có (nếu sau Paid GO lại tắt cờ) vẫn phải theo dõi được tới khi quyết toán và hoàn tiền */}
+        <Suspense fallback={null}>
+          <MyOrders />
+        </Suspense>
+      </div>
+    );
   return (
     <div className="space-y-8">
       <section className="bg-glow shadow-soft relative overflow-hidden rounded-3xl p-6 sm:p-8">
@@ -62,6 +67,19 @@ function FreePilot() {
       </a>
     </section>
   );
+}
+
+async function loadOrders(): Promise<{ loggedIn: boolean; orders: BoostOrder[] }> {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { loggedIn: false, orders: [] };
+  const orders = await rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]);
+  return { loggedIn: true, orders };
+}
+
+async function MyOrders() {
+  const { orders } = await loadOrders();
+  return <OrderList orders={orders} />;
 }
 
 function Feature({ children }: { children: React.ReactNode }) {
@@ -118,15 +136,18 @@ async function Body({ searchParams }: { searchParams: Search }) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   const loggedIn = !!auth.user;
-  const [mine, reqs] = loggedIn
+  const [mine, orders] = loggedIn
     ? await Promise.all([
         rpc<MySurvey[]>(supabase, "fn_my_surveys").catch(() => [] as MySurvey[]),
-        rpc<Req[]>(supabase, "fn_my_purchase_requests").catch(() => [] as Req[]),
+        rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
       ])
-    : [[] as MySurvey[], [] as Req[]];
+    : [[] as MySurvey[], [] as BoostOrder[]];
+  const now = Date.now();
   const forms: BuyForm[] = mine
-    .filter((s) => BUYABLE_STATUS.includes(s.status))
-    .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1 }));
+    .filter((s) => BUYABLE_STATUS.includes(s.status) && !!s.deadline && new Date(s.deadline).getTime() > now)
+    .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1, deadline: s.deadline }));
+  // Link "Mở lại mã QR": mở đúng đơn đang chờ chuyển khoản của chính người mua
+  const reopen = sp.order ? (orders.find((o) => o.id === sp.order && o.status === "awaiting_payment") ?? null) : null;
 
   return (
     <>
@@ -142,36 +163,31 @@ async function Body({ searchParams }: { searchParams: Search }) {
           </a>
         </PlanCard>
 
-        <PlanCard
-          name="Gói Tăng tốc"
-          price={vnd(PACK_PRICE)}
-          unit="/ gói"
-          note="Khi cần đủ mẫu trước thời hạn"
-          badge="Khi cần gấp"
-          highlight
-        >
+        <PlanCard name="Gói Tăng tốc" price={vnd(PACK_PRICE)} unit="/ gói" note="Khi cần đủ mẫu trước hạn chót" badge="Khi cần gấp" highlight>
           <div className="rounded-2xl bg-white/80 px-4 py-1">
             {LENGTH_TIERS.map((t) => (
               <div key={t.name} className="flex items-baseline justify-between gap-3 border-b border-border/70 py-2.5 last:border-0">
                 <span className="t-sub">
                   Form {t.name.toLowerCase()} <span className="c2">· {t.range}</span>
                 </span>
-                <span className="text-[15px] font-bold">{packTurns(t.points)} lượt</span>
+                <span className="text-[15px] font-bold">
+                  {packTurns(t.points)} lượt <span className="t-cap c2 font-normal">· {vnd(PACK_PRICE / packTurns(t.points))}/lượt</span>
+                </span>
               </div>
             ))}
           </div>
           <ul className="flex-1 space-y-3">
-            <Feature>Người thật, đúng đối tượng, chỉ tính lượt được duyệt</Feature>
-            <Feature>Form lên đầu danh sách, được điền nhanh hơn</Feature>
-            <Feature>Hoàn tiền phần lượt còn thiếu</Feature>
+            <Feature>Lượt trả lời đã xác minh, chỉ tính lượt được chấp nhận</Feature>
+            <Feature>Form xếp xen kẽ với form khác, có nhãn “{BOOST_LABEL}”</Feature>
+            <Feature>Lượt không giao được hoàn tiền theo đơn giá</Feature>
           </ul>
-          <BuyPanel
+          <BuySheet
             loggedIn={loggedIn}
             forms={forms}
-            primary
             defaultFormId={sp.survey}
             defaultPacks={Number(sp.packs) || 1}
             defaultOpen={!!sp.survey && loggedIn}
+            initialOrder={reopen}
           />
         </PlanCard>
       </div>
@@ -185,42 +201,12 @@ async function Body({ searchParams }: { searchParams: Search }) {
         </a>
       </p>
 
-      {reqs.length > 0 && (
-        <section className="card-soft space-y-2 p-6">
-          <h2 className="t-hl">Đơn của bạn</h2>
-          <ul className="divide-y divide-border">
-            {reqs.map((r) => {
-              const st = STATUS[r.status] ?? { label: r.status, cls: "bg-muted" };
-              return (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <span>
-                    <span className="block text-[15px] font-semibold">
-                      {r.packs} gói Tăng tốc · {r.turns} lượt
-                    </span>
-                    <span className="t-foot c2">
-                      {r.survey_title ?? "Form"} · {vnd(r.amount_vnd)} · nội dung <span className="font-mono">{r.transfer_code}</span>
-                    </span>
-                  </span>
-                  <span className={`t-cap rounded-full px-2.5 py-1 ${st.cls}`}>{st.label}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      <OrderList orders={orders} />
 
       <section className="space-y-3">
         <h2 className="t-t2">Câu hỏi thường gặp</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          {[
-            ["Vì sao Fillback không bán xu?", "Xu là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau."],
-            ["Form Ngắn, Vừa, Dài là sao?", "Dựa trên thời lượng ước tính của form, nhóm Fillback duyệt lại trước khi mở: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Form dài cần nhiều công hơn nên một gói được ít lượt hơn."],
-            ["Mua xong bao lâu có người điền?", "Trong vòng 12 giờ sau khi nhóm nhận tiền, form được mở thêm lượt và đưa lên đầu danh sách. Bạn theo dõi tiến độ ở Form của tôi."],
-            ["Nếu không đủ lượt thì sao?", "Bạn chỉ trả cho lượt được duyệt. Khi form đóng mà còn lượt chưa có người, Fillback hoàn tiền phần đó trong 7 ngày."],
-            ["Vì sao form có gói được điền nhanh hơn?", "Form có gói được đưa lên đầu danh sách Khám phá, và người điền nhận gấp đôi xu cho mỗi lượt nên ưu tiên chọn form của bạn."],
-            ["Một form mua được bao nhiêu gói?", `Tối đa ${MAX_PACKS} gói cho mỗi form. Bạn mua được khi form đang chờ duyệt, đang chạy hoặc tạm dừng, không cần đủ xu.`],
-            ["Có gói thì đăng được nhiều form cùng lúc không?", "Không. Mỗi tài khoản chỉ có 1 form chờ duyệt, đang chạy hoặc tạm dừng, dù có gói hay không. Gói Tăng tốc chỉ thêm lượt cho form đó."],
-          ].map(([q, a]) => (
+          {FAQ.map(([q, a]) => (
             <details key={q} className="card-soft group p-5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold">
                 {q}
@@ -234,3 +220,51 @@ async function Body({ searchParams }: { searchParams: Search }) {
     </>
   );
 }
+
+// Mỗi câu ghi nguồn trong Product Document 1.0. Không thêm cam kết thời gian nào ngoài các con số trong đó.
+const FAQ: [string, string][] = [
+  // Bảng 1 "Thứ được bán"
+  [
+    "Vì sao Fillback không bán xu?",
+    "Xu là công sức điền form của cộng đồng, nên chỉ kiếm được bằng cách điền. Thứ bạn mua là lượt trả lời đã xác minh cho form của bạn, vì vậy người trả tiền và người không trả tiền vẫn công bằng khi đổi lượt với nhau.",
+  ],
+  // Mục 3.1 mức xu theo thời lượng
+  [
+    "Form Ngắn, Vừa, Dài là sao?",
+    "Dựa trên thời lượng nhóm Fillback chốt khi duyệt form: Ngắn 3–5 phút, Vừa 6–10 phút, Dài 11–15 phút. Form dài cần nhiều công hơn nên một gói được ít lượt hơn: 30, 15 và 10 lượt.",
+  ],
+  // Bảng 10 bước E2, E4; Bảng 13 vai Thanh toán "Xác nhận 2 giờ"
+  [
+    "Mua xong bao lâu thì form có thêm lượt?",
+    "Sau khi bạn bấm “Tôi đã chuyển khoản”, nhóm Fillback đối chiếu sao kê trong 2 giờ (khung 08:00–22:00). Đúng số tiền và đúng nội dung thì lượt được mở ngay cho form. Form có câu sàng lọc thì nhóm kiểm tra số người phù hợp trước khi cấp mã QR, cũng trong 2 giờ của khung này.",
+  ],
+  // Mục 3.4: tối đa 7 ngày kể từ khi kích hoạt, không quá hạn chót
+  [
+    "Gói giao lượt trong bao lâu?",
+    "Mỗi đơn nhận lượt tối đa 7 ngày kể từ khi Fillback xác nhận chuyển khoản, và không quá hạn chót của form. Hết thời gian này, form đủ số lượt đã mua hoặc form đóng thì đơn ngừng nhận lượt Tăng tốc mới; lượt đang điền dở hoặc đang chờ đối soát vẫn được xử lý bình thường.",
+  ],
+  // Mục 3.5 Quyết toán và hoàn tiền; Bảng 10 bước E6; Bảng 13 "hoàn trong 7 ngày"
+  [
+    "Nếu không giao đủ lượt thì sao?",
+    "Khi đơn ngừng nhận lượt, Fillback chờ mọi lượt Tăng tốc của đơn có kết quả cuối (kể cả 48 giờ khiếu nại) rồi quyết toán. Tiền hoàn = (số lượt đã mua − số lượt Tăng tốc được chấp nhận) × giá mỗi lượt của mức form. Nhóm Fillback chuyển khoản hoàn vào tài khoản bạn đã chuyển trong 7 ngày kể từ ngày quyết toán và lưu chứng từ. Lượt đã giao hợp lệ không hoàn; tiền hoàn không đổi thành xu.",
+  ],
+  // Bảng 6 dòng "Chuyển khoản sai số tiền hoặc sai nội dung"; quyết định B1a: sai lệch là trạng thái kết thúc
+  [
+    "Chuyển khoản sai số tiền hoặc sai nội dung thì sao?",
+    "Fillback không mở lượt cho đơn đó và hoàn đủ khoản đã nhận vào tài khoản bạn đã chuyển. Nhóm Thanh toán liên hệ bạn trong 2 giờ (khung 08:00–22:00); khoản hoàn được chuyển trong 7 ngày.",
+  ],
+  // Bảng 1 "Quyền lợi của gói"; mục 3.4 nhãn và thứ tự danh sách
+  [
+    "Vì sao form có gói được điền nhanh hơn?",
+    `Người điền nhận gấp đôi xu cho mỗi lượt Tăng tốc, và form còn suất được xếp xen kẽ với form khác trong danh sách Khám phá, có nhãn “${BOOST_LABEL}”. Fillback không cam kết mẫu đại diện thống kê.`,
+  ],
+  // Bảng 1 "Giới hạn bán", "Số form mở"; CLAUDE.md: mỗi lần mua 1 đến 5 gói
+  [
+    "Mua được bao nhiêu gói?",
+    "Mỗi lần mua 1 đến 5 gói cho một form đang mở hoặc tạm dừng, còn hạn chót. Fillback chỉ bán khi số người phù hợp ít nhất gấp 2 lần số lượt mua, và toàn hệ thống tối đa 5 gói đang xử lý cùng lúc.",
+  ],
+  [
+    "Có gói thì đăng được nhiều form cùng lúc không?",
+    "Không. Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng, dù có gói hay không. Gói Tăng tốc chỉ thêm lượt cho form đó.",
+  ],
+];

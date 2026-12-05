@@ -9,6 +9,7 @@ import { Sparkle } from "@/components/brand/decor";
 import { StartTurnPanel } from "@/components/participant/start-turn-panel";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { REJECT_REASON, criteriaText, formatDate, rpc, type Criteria } from "@/lib/cqcl";
+import { BOOST_LABEL } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 type PublicSurvey = {
@@ -27,6 +28,8 @@ type PublicSurvey = {
   screening_questions: { id: string; text: string }[];
   is_owner: boolean;
   has_slot: boolean;
+  /** Batch B1a: form còn suất Paid (Gói Tăng tốc) */
+  boosted?: boolean;
 };
 
 export default function SharePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -80,9 +83,15 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
         <p className="t-cap c2">Khảo sát · {s.status === "paused" ? "tạm dừng" : "đang nhận lượt"}</p>
         <h1 className="max-w-[560px] pr-10 text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{s.title}</h1>
         {s.objective && <p className="t-sub max-w-[560px] text-foreground/80">{s.objective}</p>}
+        {s.boosted && (
+          <p className="t-foot max-w-[560px]">
+            Form đang có Gói Tăng tốc: lượt dùng suất Tăng tốc được cộng thêm {s.points} xu thưởng khi được chấp nhận.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 pt-1">
           <Chip>{s.minutes} phút</Chip>
           <Chip dot="bg-butter">+{s.points} xu</Chip>
+          {s.boosted && <Chip dot="bg-foreground">⚡ {BOOST_LABEL}</Chip>}
           <Chip dot="bg-peri">{criteriaText(s.target_criteria)}</Chip>
           {s.fill_mode === "relay" && <Chip dot="bg-success">Điền ngay trong app</Chip>}
         </div>

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { BuyPanel, type BuyForm } from "@/components/account/buy-panel";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
-import { BUYABLE_STATUS, LENGTH_TIERS, MAX_PACKS, PACK_PRICE, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
+import { BUYABLE_STATUS, LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Tăng tốc" };
@@ -23,6 +23,9 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 type Search = Promise<{ survey?: string; packs?: string }>;
 
 export default function PricingPage({ searchParams }: { searchParams: Search }) {
+  // Chưa mở thu tiền (Batch A6): không giá, không nút mua, không lời chào bán. Lời chào chỉ ở 3 thời điểm
+  // trong trang form của người đăng (thẻ "Gói Tăng tốc sắp mở").
+  if (!PAID_ENABLED) return <FreePilot />;
   return (
     <div className="space-y-8">
       <section className="bg-glow shadow-soft relative overflow-hidden rounded-3xl p-6 sm:p-8">
@@ -38,6 +41,26 @@ export default function PricingPage({ searchParams }: { searchParams: Search }) 
         <Body searchParams={searchParams} />
       </Suspense>
     </div>
+  );
+}
+
+function FreePilot() {
+  return (
+    <section className="bg-glow shadow-soft relative overflow-hidden rounded-3xl p-6 sm:p-8">
+      <Sparkle size={22} className="absolute right-8 top-7" />
+      <p className="t-cap c2">Đợt thử nghiệm</p>
+      <h1 className="t-lt mt-1 max-w-[600px]">Fillback đang miễn phí</h1>
+      <p className="t-sub mt-2 max-w-[560px] text-foreground/80">
+        Bạn điền form của người khác để kiếm xu, rồi dùng xu tuyển người trả lời cho form của mình. Xu chỉ kiếm được bằng
+        cách điền form.
+      </p>
+      <a
+        href="/surveys"
+        className="press mt-5 inline-flex h-12 items-center justify-center rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground"
+      >
+        Điền form kiếm xu
+      </a>
+    </section>
   );
 }
 

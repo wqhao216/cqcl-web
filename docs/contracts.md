@@ -267,6 +267,12 @@ Trang /admin đặt khối "Việc cần làm" (5 tab có số đếm) lên trê
 - `fn_admin_review_survey(p_survey_id uuid, p_decision text, p_approved_minutes int, p_reason text, p_checklist boolean[6]) → jsonb` (kết quả của fn_review_survey): chặn tự duyệt (FB016); approve cần đủ 6 ô (FB004); return và reject cần lý do ít nhất 5 ký tự (FB004). review_note: duyệt ghi "Checklist duyệt: đạt đủ 6/6 bước.", trả về hoặc từ chối ghi lý do kèm các bước chưa đạt. Ghi audit_log admin_review_survey kèm mảng checklist.
 - `fn_ops_decide_turn(p_turn_id uuid, p_accept boolean, p_reason text) → jsonb {result accepted|rejected|already_decided, turn_id}`: chỉ lượt ops_review (FB002); không phải người điền hay người đăng (FB016); lý do 5 đến 300 ký tự (FB004). Chấp nhận qua fn_accept_turns (decided_by ops), không vượt turns_needed. Từ chối chỉ lý do code_not_found, decided_by ops, mở 48 giờ khiếu nại (trigger A4). Ghi audit_log ops_accept_turn hoặc ops_reject_turn.
 
+## 7d. Đo ý định mua · Batch A6 (trước Paid GO)
+- Bảng `events (id, name, user_id, survey_id, props jsonb, created_at)`: RLS bật, client không đọc ghi trực tiếp. name chỉ nhận offer_view, offer_interest, offer_blocked, visit.
+- `fn_track(p_name text, p_survey_id uuid, p_props jsonb) → jsonb {recorded, interested}` · RPC authenticated. user_id = auth.uid() (FB003 nếu chưa đăng nhập); tên lạ FB004. offer_*: form của chính người gọi (FB003), props.moment là a (thiếu xu khi gửi duyệt), b (dưới 72 giờ tới hạn chót, chưa đạt 70%), c (tạm dừng vì hết suất), sai thì FB004. offer_view cùng người, cùng form, cùng moment trong 1 giờ chỉ ghi 1 lần. offer_interest mỗi người mỗi form 1 lần (chỉ mục duy nhất).
+- Giao diện: NEXT_PUBLIC_PAID_ENABLED tắt thì 3 thời điểm trên hiện thẻ "Gói Tăng tốc sắp mở" (components/poster/boost-coming-soon.tsx) với nút "Báo tôi khi mở bán"; ngoài 3 thời điểm không có lời chào bán, /pricing không có giá và nút mua.
+- `fn_admin_metrics` thêm `offers {viewers, interested, by_moment {a, b, c}}`: đếm người đăng duy nhất, loại tài khoản nhóm, tài khoản test, form test và form seed.
+
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
 File: components/participant/start-turn-panel.tsx
 ```
@@ -348,3 +354,4 @@ order by 1;
 - 05/12/2026 · Batch B2 bổ sung: trả lại errcode FB019 cho trigger tg_surveys_guard_open (growth_features làm rơi mất), để fn_review_survey trả form về fund_not_enough thay vì báo lỗi.
 - 06/12/2026 · Batch A4: khiếu nại (bảng disputes, fn_submit_appeal, fn_ops_resolve_appeal, fn_admin_list_disputes); trigger turns_dispute_until khóa xu lượt bị từ chối 48 giờ; fn_run_deadlines đọc disputes và thêm khối f; mã FB022.
 - 06/12/2026 · Batch A5: 5 hàm hàng chờ fn_admin_queue_*, fn_admin_review_survey (duyệt form trên web theo checklist 6 bước), fn_ops_decide_turn (mốc 120 giờ).
+- 06/12/2026 · Batch A6: bảng events, fn_track, thẻ Gói Tăng tốc sắp mở ở 3 thời điểm, fn_admin_metrics thêm offers.

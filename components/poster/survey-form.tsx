@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
+import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { RelayForm } from "@/components/participant/relay-form";
 import { TrapPicker } from "@/components/poster/trap-picker";
@@ -668,6 +669,8 @@ export function SurveyForm({
                 </button>
               )}
             </div>
+            {/* Thời điểm (a): thiếu xu khi gửi duyệt. Chưa mở thu tiền thì hiện thẻ "Gói Tăng tốc sắp mở" (Batch A6). */}
+            {!PAID_ENABLED && surveyId && <BoostComingSoon surveyId={surveyId} moment="a" />}
           </div>
         );
       })()}

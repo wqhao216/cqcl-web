@@ -5,6 +5,7 @@ import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { InviteToggle } from "@/components/account/invite-toggle";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon } from "@/components/brand/icons";
+import { PAID_ENABLED } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Cài đặt" };
@@ -96,7 +97,7 @@ async function Body() {
           }
         />
         <LinkRow href={`mailto:${SUPPORT_EMAIL}`} label="Liên hệ nhóm Fillback" note={SUPPORT_EMAIL} external />
-        <LinkRow href="/pricing" label="Gói Tăng tốc và câu hỏi thường gặp" />
+        {PAID_ENABLED && <LinkRow href="/pricing" label="Gói Tăng tốc và câu hỏi thường gặp" />}
       </Group>
 
       <Group title="Pháp lý">

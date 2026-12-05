@@ -5,7 +5,7 @@ import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { Button } from "@/components/ui/button";
-import { rpc } from "@/lib/cqcl";
+import { PAID_ENABLED, rpc } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Tài khoản" };
@@ -115,8 +115,9 @@ async function Body() {
             <Button asChild variant="outline" size="sm" className="flex-1">
               <Link href="/wallet">Xem ví</Link>
             </Button>
+            {/* Chưa mở thu tiền: không có lời chào bán ngoài 3 thời điểm (Batch A6) */}
             <Button asChild size="sm" className="flex-1">
-              <Link href="/pricing">Mua lượt</Link>
+              {PAID_ENABLED ? <Link href="/pricing">Mua lượt</Link> : <Link href="/surveys">Kiếm thêm xu</Link>}
             </Button>
           </div>
         </section>
@@ -124,7 +125,7 @@ async function Body() {
 
       <div className="space-y-4">
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
-          <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Tăng tốc" note="Mua thêm lượt cho form khi cần gấp" badge="Mới" />
+          {PAID_ENABLED && <Row href="/pricing" icon="spark" tint="bg-butter" title="Gói Tăng tốc" note="Mua thêm lượt cho form khi cần gấp" badge="Mới" />}
           <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />

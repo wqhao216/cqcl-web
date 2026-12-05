@@ -402,3 +402,4 @@ order by 1;
 - 07/12/2026 · Batch B1a: Gói Tăng tốc bán lượt (bảng boost_orders, turns.source và order_id, ledger_type paid_grant, 5 RPC quản trị, 3 RPC người mua, fn_run_boost_orders), bỏ luồng mua xu cũ, mã FB023. Thu tiền vẫn tắt.
 - 07/12/2026 · Batch B1b: giao diện Gói Tăng tốc (bảng mua, mã VietQR, đơn của tôi, dải tiến độ trên thẻ form, 5 tab quản trị), fn_admin_list_orders trả thêm câu sàng lọc và tiêu chí. Gỡ lối vào /pricing ngoài 3 thẻ chào bán. Thu tiền vẫn tắt.
 - 07/12/2026 · Batch B2: trang khung /legal/refund (Chính sách thanh toán và hoàn tiền, 7 chỗ "[Nhóm điền]"), link ở Cài đặt khi bật thu tiền và trong luồng mua gói. Không có migration.
+- 06/12/2026 · Batch B2 (bổ sung): nhóm điền đủ 7 mục /legal/refund; trang hết nhãn "Bản nháp" và hết noindex.

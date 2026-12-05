@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Formi } from "@/components/brand/formi";
-import { OrderPay } from "@/components/boost/order-pay";
+import { OrderPay, PolicyNote } from "@/components/boost/order-pay";
 import { createClient } from "@/lib/supabase/client";
 import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, errorCode, formatDate, packTurns, rpc, vnd } from "@/lib/cqcl";
 import {
@@ -259,6 +259,7 @@ export function BuySheet({
           {busy ? "Đang kiểm tra..." : "Tiếp tục"}
         </button>
       </div>
+      <PolicyNote />
     </>
   );
 

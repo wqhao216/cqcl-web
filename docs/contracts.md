@@ -298,6 +298,11 @@ Bán lượt đã xác minh cho một form, không bán xu. Cờ `app_settings.p
 - `rpc()` trong lib/cqcl.ts ném `RpcError` có `code` (FBxxx) để giao diện phân biệt FB002, FB003, FB023.
 - /dev/b1b: trang minh họa bằng dữ liệu mẫu, không gọi database, chỉ chạy khi `npm run dev`; bản build production trả 404.
 
+## 7d4. Chính sách thanh toán và hoàn tiền · Batch B2 (không có migration)
+- Trang công khai /legal/refund (app/legal/refund/page.tsx), dùng chung layout với /legal/terms và /legal/data-notice. 7 mục: thứ được bán, giá, thời gian giao lượt, quyết toán, công thức tiền hoàn, thời hạn hoàn tiền, kênh liên hệ. Mỗi mục còn chỗ trống "[Nhóm điền]" kèm dòng hướng dẫn và nguồn trong Product Document; điền xong thì dòng hướng dẫn tự ẩn.
+- Còn bất kỳ chỗ "[Nhóm điền]" nào thì trang có `robots: noindex, nofollow` và nhãn "Bản nháp".
+- Link: trang Cài đặt, nhóm Pháp lý (chỉ khi NEXT_PUBLIC_PAID_ENABLED bật); bảng mua dưới nút "Tiếp tục" và bước QR dưới nút "Tôi đã chuyển khoản" (mở tab mới, `REFUND_POLICY_HREF` trong lib/boost.ts).
+
 ## 7e. Thông báo trên web · Batch A7 (pilot chưa gửi email)
 - Bảng `notifications (id, user_id, kind, title, body, link, read_at, created_at, dedupe_key unique)`: RLS bật, policy chỉ cho authenticated đọc dòng `user_id = auth.uid()`; client chỉ có quyền select, không insert, update, delete. link chỉ nhận đường dẫn nội bộ bắt đầu bằng `/`.
 - `fn__notify(p_user, p_kind, p_title, p_body, p_link, p_dedupe) → boolean` · nội bộ, không grant cho client. `on conflict (dedupe_key) do nothing`: trả false khi khóa đã có, chạy lại sự kiện không tạo dòng trùng.
@@ -396,3 +401,4 @@ order by 1;
 - 06/12/2026 · Batch A7: bảng notifications, fn__notify, 3 trigger thông báo, fn_run_deadlines thêm khối g (lượt chờ 6 giờ, nhắc 48 giờ), chuông và trang /notifications.
 - 07/12/2026 · Batch B1a: Gói Tăng tốc bán lượt (bảng boost_orders, turns.source và order_id, ledger_type paid_grant, 5 RPC quản trị, 3 RPC người mua, fn_run_boost_orders), bỏ luồng mua xu cũ, mã FB023. Thu tiền vẫn tắt.
 - 07/12/2026 · Batch B1b: giao diện Gói Tăng tốc (bảng mua, mã VietQR, đơn của tôi, dải tiến độ trên thẻ form, 5 tab quản trị), fn_admin_list_orders trả thêm câu sàng lọc và tiêu chí. Gỡ lối vào /pricing ngoài 3 thẻ chào bán. Thu tiền vẫn tắt.
+- 07/12/2026 · Batch B2: trang khung /legal/refund (Chính sách thanh toán và hoàn tiền, 7 chỗ "[Nhóm điền]"), link ở Cài đặt khi bật thu tiền và trong luồng mua gói. Không có migration.

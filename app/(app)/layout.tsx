@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AppNav } from "@/components/app-nav";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
+import { NotificationBell } from "@/components/notification-bell";
 import { UserMenu } from "@/components/user-menu";
 
 // Khung app cho các màn hình làm việc: nền Mist trơn, không quầng màu (xem docs/design.md).
@@ -10,9 +11,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[256px] flex-col border-r border-border bg-white/70 backdrop-blur-xl lg:flex">
-        <Link href="/surveys" className="flex h-20 items-center px-6" aria-label="Fillback, về trang khám phá">
-          <Wordmark height={28} />
-        </Link>
+        <div className="flex h-20 items-center justify-between px-6">
+          <Link href="/surveys" aria-label="Fillback, về trang khám phá">
+            <Wordmark height={28} />
+          </Link>
+          <Suspense fallback={null}><NotificationBell /></Suspense>
+        </div>
         <Suspense fallback={null}><AppNav variant="side" /></Suspense>
         <div className="mt-auto border-t border-border p-3">
           <Suspense fallback={null}><UserMenu /></Suspense>
@@ -23,9 +27,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Link href="/surveys" aria-label="Fillback, về trang khám phá">
             <Wordmark height={24} />
           </Link>
-          <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-full bg-muted" />}>
-            <HeaderPoints />
-          </Suspense>
+          <div className="flex items-center gap-2">
+            <Suspense fallback={null}><NotificationBell /></Suspense>
+            <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-full bg-muted" />}>
+              <HeaderPoints />
+            </Suspense>
+          </div>
         </div>
       </header>
       <main className="px-4 pb-32 pt-4 lg:ml-[256px] lg:px-10 lg:pb-12 lg:pt-10">

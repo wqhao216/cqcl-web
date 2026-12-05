@@ -1,7 +1,8 @@
 // Đọc câu trả lời mới từ các Google Form đã kết nối robot, tự chấm câu bẫy và tự đối soát.
 // Gọi theo 2 cách:
 //   1. Lịch chạy (GitHub Actions mỗi 5 phút): header Authorization: Bearer <CRON_SECRET>, đọc mọi form.
-//      Lần này cũng tự duyệt các lượt chờ quá 72 giờ.
+//      Lần này cũng chạy fn_run_deadlines: hết giữ chỗ, tạm dừng form chưa dán mã, tự chấp nhận,
+//      chuyển vận hành, đóng form quá hạn (mốc lấy từ bảng app_config, mỗi lần chạy ghi 1 dòng job_runs).
 //   2. Người dùng đã đăng nhập (vừa bấm "Tôi đã gửi form"): body { surveyId }, chỉ đọc form đó.
 import { NextResponse } from "next/server";
 import { countWrong, type Trap } from "@/lib/form-schema";
@@ -10,6 +11,15 @@ import { createClient } from "@/lib/supabase/server";
 
 type Target = { survey_id: string; form_id: string; question_id: string; synced_at: string | null; traps: Trap[]; trap_limit: number };
 type SubmitResult = { result: string; code?: string; turn_id?: string };
+type Deadlines = {
+  run_id: number;
+  holds_expired: number;
+  forms_paused: number;
+  auto_accepted: number;
+  moved_to_ops: number;
+  forms_closed: number;
+  error: string | null;
+};
 
 export const maxDuration = 60;
 
@@ -25,22 +35,41 @@ export async function POST(request: Request) {
     if (!auth.user || !body.surveyId) return NextResponse.json({ error: "Không có quyền." }, { status: 401 });
   }
 
-  // Lượt chờ quá 72 giờ: tự duyệt (đúng lời hứa với người điền)
-  let autoAccepted = 0;
+  // Các mốc thời gian (giữ chỗ, tạm dừng, tự chấp nhận, vận hành, hạn chót). Lỗi thì ghi log và trả 500
+  // để GitHub Actions báo đỏ, không nuốt lỗi. Lỗi của từng khối nằm trong deadlines.error (và job_runs.error).
+  let deadlines: Deadlines | null = null;
+  let deadlineError: string | null = null;
   if (isCron) {
-    const { data } = await supabase.rpc("fn_auto_accept_due" as never, { p_secret: secret } as never);
-    autoAccepted = (data as { accepted?: number } | null)?.accepted ?? 0;
+    const { data, error: runError } = await supabase.rpc("fn_run_deadlines" as never, { p_secret: secret } as never);
+    if (runError) {
+      deadlineError = runError.message;
+      console.error("[fillback-sync] fn_run_deadlines lỗi:", runError.message);
+    } else {
+      deadlines = data as Deadlines;
+      if (deadlines?.error) {
+        deadlineError = deadlines.error;
+        console.error(`[fillback-sync] fn_run_deadlines (job_runs #${deadlines.run_id}) có khối lỗi:`, deadlines.error);
+      }
+    }
   }
+  const autoAccepted = deadlines?.auto_accepted ?? 0;
+  const status = deadlineError ? 500 : 200;
 
   if (!robotConfigured()) {
-    return NextResponse.json({ forms: 0, results: [], autoAccepted, robot: false }, { status: isCron ? 200 : 503 });
+    return NextResponse.json(
+      { forms: 0, results: [], autoAccepted, deadlines, deadlineError, robot: false },
+      { status: isCron ? status : 503 },
+    );
   }
 
   const { data: targets, error } = await supabase.rpc("fn_plugin_targets" as never, {
     p_secret: secret,
     p_survey_id: isCron ? null : body.surveyId,
   } as never);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[fillback-sync] fn_plugin_targets lỗi:", error.message);
+    return NextResponse.json({ error: error.message, deadlines, deadlineError }, { status: 500 });
+  }
 
   const results: (SubmitResult & { survey_id: string })[] = [];
   for (const t of (targets as Target[] | null) ?? []) {
@@ -74,5 +103,8 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ forms: ((targets as Target[] | null) ?? []).length, results, autoAccepted });
+  return NextResponse.json(
+    { forms: ((targets as Target[] | null) ?? []).length, results, autoAccepted, deadlines, deadlineError },
+    { status },
+  );
 }

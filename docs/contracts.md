@@ -229,8 +229,17 @@ is_admin, không xử lý việc liên quan chính mình (PT015, PT016). Đọc 
 - Người đăng không từ chối được lượt ops_review; nhóm vận hành (is_admin) từ chối thì p_note bắt buộc.
 - Lỗi: PT013, PT002, PT003.
 
-## 7. Tác vụ mỗi giờ · Hạo · M9
-fn_run_deadlines() chạy bằng pg_cron, mỗi lần ghi 1 dòng job_runs:
+## 7. Tác vụ định kỳ · Batch A3 (đã làm)
+`fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, error}`.
+GitHub Actions gọi `/api/google-form/sync` mỗi 5 phút, route gọi hàm này (`fn_auto_accept_due` còn lại làm vỏ gọi sang).
+Mốc đọc từ bảng `app_config` (hold_minutes 60, pause_hours 48, auto_accept_hours 72, ops_hours 120); đổi bằng SQL.
+Mỗi lần chạy ghi 1 dòng `job_runs`; mỗi khối bọc exception riêng, lỗi ghi vào `job_runs.error`.
+Thứ tự khối: (a) filling quá hold_until → hold_expired; (c) tự chấp nhận đủ 6 điều kiện, decided_by auto_72h,
+gồm cả form đã đóng; (d) pending_review quá ops_hours → ops_review kèm ops_reasons, ghi audit_log, không cộng xu;
+(e) form open/paused quá hạn chót → fn_close_survey(deadline); (b) fn_refresh_survey_status cho form open/paused
+(tạm dừng unreconciled_48h hoặc mở lại). Điều kiện 5 tạm hiểu là form không có lượt 'disputed' (A4 nối bảng disputes).
+
+Bản thiết kế cũ (pg_cron, mỗi giờ):
 1. Lượt filling quá hold_until → hold_expired.
 2. Lượt pending_review đến T0 + 48 giờ → email nhắc; gọi fn_refresh_survey_status.
 3. Lượt pending_review đến T0 + 72 giờ: đủ 6 điều kiện → accepted (auto_72h); còn lại → ops_review kèm ops_reasons.

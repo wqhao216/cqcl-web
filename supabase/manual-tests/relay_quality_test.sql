@@ -139,12 +139,15 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   -- Chưa khớp mã (chỉ bấm "Tôi đã gửi") hoặc có cờ: không tự duyệt
   update public.turns set matched_at = null where id = v_t[4];
-  assert (public.fn_auto_accept_due(v_secret) ->> 'accepted')::int = 0, 'R8: chưa khớp mã thì không tự duyệt';
+  -- Kiểm đúng lượt của test (tác vụ định kỳ chạy trên cả dữ liệu thật, không so tổng số)
+  perform public.fn_auto_accept_due(v_secret);
+  assert (select status from public.turns where id = v_t[4]) = 'pending_review', 'R8: chưa khớp mã thì không tự duyệt';
   update public.turns set matched_at = now() - interval '73 hours', flag_speed = true where id = v_t[4];
-  assert (public.fn_auto_accept_due(v_secret) ->> 'accepted')::int = 0, 'R8: có cờ điền nhanh thì không tự duyệt';
+  perform public.fn_auto_accept_due(v_secret);
+  assert (select status from public.turns where id = v_t[4]) = 'pending_review', 'R8: có cờ điền nhanh thì không tự duyệt';
   update public.turns set flag_speed = false where id = v_t[4];
   v_r := public.fn_auto_accept_due(v_secret);
-  assert (v_r ->> 'accepted')::int = 1, 'R8: phải tự duyệt 1 lượt, nhận ' || v_r::text;
+  assert (v_r ->> 'accepted')::int >= 1, 'R8: phải tự duyệt ít nhất lượt của test, nhận ' || v_r::text;
   assert (select status = 'accepted' and decided_by = 'auto_72h' from public.turns where id = v_t[4]), 'R8: decided_by auto_72h';
   assert coalesce(current_setting('request.jwt.claim.sub', true), '') = '', 'R8: phải trả lại auth.uid() như cũ';
 

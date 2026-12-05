@@ -56,19 +56,19 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   begin
     perform public.fn_start_turn(v_s, '{"q1": true}'::jsonb);
-    raise exception 'R1: phải báo PT008 nhưng không báo';
-  exception when sqlstate 'PT008' then null;
+    raise exception 'R1: phải báo FB008 nhưng không báo';
+  exception when sqlstate 'FB008' then null;
   end;
 
   -- R2. Hồ sơ không khớp tiêu chí (UFM vào bài chỉ nhận UEH)
   perform set_config('request.jwt.claims', json_build_object('sub', v_other)::text, true);
   begin
     perform public.fn_start_turn(v_s, '{"q1": true}'::jsonb);
-    raise exception 'R2: phải báo PT018 nhưng không báo';
-  exception when sqlstate 'PT018' then null;
+    raise exception 'R2: phải báo FB018 nhưng không báo';
+  exception when sqlstate 'FB018' then null;
   end;
 
-  -- R3. Trượt câu sàng lọc: trả screened_out, ghi screening_results, không tạo lượt; gọi lại báo PT011
+  -- R3. Trượt câu sàng lọc: trả screened_out, ghi screening_results, không tạo lượt; gọi lại báo FB011
   perform set_config('request.jwt.claims', json_build_object('sub', v_screen)::text, true);
   v_r := public.fn_start_turn(v_s, '{"q1": false}'::jsonb);
   assert v_r ->> 'result' = 'screened_out', 'R3: phải trả screened_out';
@@ -78,16 +78,16 @@ begin
     'R3: không được tạo lượt';
   begin
     perform public.fn_start_turn(v_s, '{"q1": true}'::jsonb);
-    raise exception 'R3: gọi lại phải báo PT011 nhưng không báo';
-  exception when sqlstate 'PT011' then null;
+    raise exception 'R3: gọi lại phải báo FB011 nhưng không báo';
+  exception when sqlstate 'FB011' then null;
   end;
 
-  -- R4. Thiếu câu trả lời thì báo PT004 và không ghi gì
+  -- R4. Thiếu câu trả lời thì báo FB004 và không ghi gì
   perform set_config('request.jwt.claims', json_build_object('sub', v_fill)::text, true);
   begin
     perform public.fn_start_turn(v_s, '{}'::jsonb);
-    raise exception 'R4: phải báo PT004 nhưng không báo';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'R4: phải báo FB004 nhưng không báo';
+  exception when sqlstate 'FB004' then null;
   end;
   assert not exists (select 1 from public.screening_results where survey_id = v_s and user_id = v_fill),
     'R4: không được ghi screening_results khi thiếu câu trả lời';
@@ -122,8 +122,8 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_late)::text, true);
   begin
     perform public.fn_report_submitted(v_turn);
-    raise exception 'R8: phải báo PT003 nhưng không báo';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'R8: phải báo FB003 nhưng không báo';
+  exception when sqlstate 'FB003' then null;
   end;
 
   -- Chuẩn bị R9: v_late bắt đầu lượt rồi để quá giờ giữ chỗ, không báo đã gửi
@@ -137,8 +137,8 @@ begin
   --     lượt quá giờ của v_late được ghi nhận bổ sung; người khác không đối soát được
   begin
     perform public.fn_reconcile(v_s, array[v_code]);
-    raise exception 'R9: người không phải chủ bài phải bị chặn PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'R9: người không phải chủ bài phải bị chặn FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   v_r := public.fn_reconcile(v_s, array[' ' || lower(v_code) || ' ', v_code, '', 'ZZZZZZ', v_late_c]);

@@ -32,7 +32,7 @@ Mọi chữ trong ngoặc kép là chữ **đúng nguyên văn** trên giao di�
 ### 0.2 Quy ước
 
 - **Tiêu đề mọi bài test bắt đầu bằng `[TEST]`**, ví dụ `[TEST] Khao sat demo 01-12`. Nhờ vậy câu SQL kiểm tra nào cũng lọc được bằng `title like '[TEST]%'`.
-- **Dữ liệu điểm trên production là append-only, không xoá được.** Bảng `point_transactions` có trigger chặn mọi lệnh update và delete (`PT020`), nên mỗi lượt test đều để lại vết thật trong ví thật. Cứ test thoải mái nhưng đừng kỳ vọng dọn sạch sau đó.
+- **Dữ liệu điểm trên production là append-only, không xoá được.** Bảng `point_transactions` có trigger chặn mọi lệnh update và delete (`FB020`), nên mỗi lượt test đều để lại vết thật trong ví thật. Cứ test thoải mái nhưng đừng kỳ vọng dọn sạch sau đó.
   *nguồn: `supabase/migrations/20261127095607_wallet.sql:69`, `supabase/migrations/20261128002659_auth_onboarding_hardening.sql:14`*
 - **Mỗi người chỉ được có 1 bài đang "Chờ duyệt", "Đang mở" hoặc "Tạm dừng" cùng lúc.** Gửi duyệt bài thứ hai sẽ bị chặn với câu `đang có 1 bài chờ duyệt, đang mở hoặc tạm dừng`. Vì vậy **cả tối Hạo chỉ dùng đúng 1 bài**, chỉ tạo bài thứ hai sau khi đã đóng bài thứ nhất.
   *nguồn: `supabase/migrations/20261130030000_poster_core.sql:123-129`*
@@ -46,7 +46,7 @@ Hàm duyệt bài `fn_review_survey` **chưa được cấp cho người dùng �
 Bạn mở **Supabase › SQL Editor** và chạy tay.
 
 Vì sao chạy được ở SQL Editor: trong SQL Editor `auth.uid()` rỗng, nên hàm bỏ qua hai lớp kiểm tra
-"phải là nhóm vận hành" (`PT015`) và "không tự duyệt bài của mình" (`PT016`). Bạn ghi tên người duyệt vào
+"phải là nhóm vận hành" (`FB015`) và "không tự duyệt bài của mình" (`FB016`). Bạn ghi tên người duyệt vào
 `p_reason` để sau còn tra được ai đã duyệt.
 *nguồn: `supabase/migrations/20261130030000_poster_core.sql:152-154`, `:171-182`, và dòng `:289` (chưa grant cho authenticated)*
 
@@ -185,7 +185,7 @@ người dùng được sửa 9 trường hồ sơ của mình và tạo/sửa b
 
 App có 2 cách hiện lỗi, nên **cùng một mã lỗi có thể ra 2 câu khác nhau** tùy trang:
 
-| Trang | Cách hiện | Ví dụ với PT010 |
+| Trang | Cách hiện | Ví dụ với FB010 |
 |---|---|---|
 | Onboarding (xác nhận tuổi, hồ sơ) | câu tiếng Việt soạn sẵn theo mã PT | "Bạn đã tham gia bài này." |
 | Các trang còn lại (điền, đối soát, tạo bài) | cắt tiền tố mã rồi hiện phần tiếng Việt của câu lỗi từ database | "đã tham gia bài này" (chữ thường, không dấu chấm) |
@@ -335,13 +335,13 @@ order by t.created_at;
 
 - **Kết quả đúng**: **không có nút "Bắt đầu" nào cả**. Chỗ đó là câu **"Đây là bài của bạn. Gửi link trang này cho bạn bè để nhận thêm lượt điền."**
   *nguồn: `app/s/[slug]/page.tsx:83-84`*
-- Lớp chặn ở database (`PT008`, câu `không điền bài của chính mình`) nằm sau lớp này; giao diện đã chặn trước nên bạn **không gặp** câu đó khi bấm trên web. Không có nút ≠ lỗi.
+- Lớp chặn ở database (`FB008`, câu `không điền bài của chính mình`) nằm sau lớp này; giao diện đã chặn trước nên bạn **không gặp** câu đó khi bấm trên web. Không có nút ≠ lỗi.
   *nguồn: `supabase/migrations/20261129153737_participant_core_rpc.sql:56`; câu dự phòng trong panel: `components/participant/start-turn-panel.tsx:33`*
 
 **3b. Bài đã điền rồi** — B mở lại `/s/<share_slug>` của bài B vừa được chấp nhận:
 
 - **Kết quả đúng**: bài **đã biến mất khỏi `/surveys`** (danh sách bỏ bài mình đã có lượt). Nhưng mở **link trực tiếp** thì vẫn thấy câu sàng lọc và nút **"Bắt đầu"**; bấm vào thì hiện hộp đỏ với câu **`đã tham gia bài này`**.
-  *nguồn: lọc danh sách `supabase/migrations/20261130030000_poster_core.sql:387`; chặn `PT010` ở `20261129153737...:88`; hộp đỏ `components/participant/start-turn-panel.tsx:71`*
+  *nguồn: lọc danh sách `supabase/migrations/20261130030000_poster_core.sql:387`; chặn `FB010` ở `20261129153737...:88`; hộp đỏ `components/participant/start-turn-panel.tsx:71`*
 - **Database**:
 
 ```sql
@@ -378,7 +378,7 @@ where s.title = '[TEST] sang loc' and u.email = 'dia-chi-B@gmail.com';
 -- phải là 0
 ```
 
-- **Bấm "Bắt đầu" lần nữa** (tải lại trang rồi bấm): phải hiện hộp đỏ **`chưa phù hợp với tiêu chí của bài`** (`PT011`), không được cho vào.
+- **Bấm "Bắt đầu" lần nữa** (tải lại trang rồi bấm): phải hiện hộp đỏ **`chưa phù hợp với tiêu chí của bài`** (`FB011`), không được cho vào.
   *nguồn: `supabase/migrations/20261129153737_participant_core_rpc.sql:107`*
 - **Bước cuối, BẮT BUỘC**: A mở `/poster/surveys`, ở bài `[TEST] sang loc` bấm **"Đóng bài sớm"** → **"Đóng"**. Bài này không có lượt nào được chấp nhận nên sẽ **còn Đang mở** nếu không đóng tay. Mà mỗi người chỉ được có 1 bài đang mở, nên **sáng mai A sẽ không gửi duyệt được bài Demo**. Kết quả đúng: nhãn **"Đã đóng"**, ví A nhận lại 1 điểm (dòng **"Hoàn điểm thừa từ bài" +1**).
 - **[ ] Đạt / [ ] Lỗi** — ghi chú: ............

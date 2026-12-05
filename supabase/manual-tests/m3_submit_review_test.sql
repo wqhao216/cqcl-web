@@ -38,19 +38,19 @@ begin
   -- Giả lập người đăng đang đăng nhập
   perform set_config('request.jwt.claims', json_build_object('sub', v_u, 'role', 'authenticated')::text, true);
 
-  -- T1. Chưa tick quy tắc 72 giờ thì báo PT004
+  -- T1. Chưa tick quy tắc 72 giờ thì báo FB004
   begin
     perform public.fn_submit_survey(v_s);
-    raise exception 'T1: phải báo PT004 khi chưa tick quy tắc 72 giờ';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'T1: phải báo FB004 khi chưa tick quy tắc 72 giờ';
+  exception when sqlstate 'FB004' then null;
   end;
 
-  -- T2. Mã trường không có trong danh mục thì báo PT004
+  -- T2. Mã trường không có trong danh mục thì báo FB004
   update public.surveys set ack_72h_rule = true, target_criteria = '{"schools": ["ABC"]}' where id = v_s;
   begin
     perform public.fn_submit_survey(v_s);
-    raise exception 'T2: phải báo PT004 khi mã trường sai';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'T2: phải báo FB004 khi mã trường sai';
+  exception when sqlstate 'FB004' then null;
   end;
   update public.surveys
      set target_criteria = '{"schools": ["UEH", "UFM"], "years": [3, 4], "major_groups": ["CNTT"]}'
@@ -69,7 +69,7 @@ begin
   assert (select status from public.surveys where id = v_s) = 'pending_review', 'T4: bài phải Chờ duyệt';
   assert (select submitted_at from public.surveys where id = v_s) is not null, 'T4: phải ghi submitted_at';
 
-  -- T5. Đã có 1 bài Chờ duyệt, gửi thêm bài thứ 2 thì báo PT005
+  -- T5. Đã có 1 bài Chờ duyệt, gửi thêm bài thứ 2 thì báo FB005
   insert into public.surveys (poster_id, title, form_url, prefill_url, declared_minutes, turns_needed,
                               deadline, screening_questions, ack_72h_rule)
   values (v_u, 'Test M3 bài 2', 'https://forms.gle/def456',
@@ -79,8 +79,8 @@ begin
   returning id into v_s2;
   begin
     perform public.fn_submit_survey(v_s2);
-    raise exception 'T5: phải báo PT005 khi vượt giới hạn 1 bài';
-  exception when sqlstate 'PT005' then null;
+    raise exception 'T5: phải báo FB005 khi vượt giới hạn 1 bài';
+  exception when sqlstate 'FB005' then null;
   end;
 
   -- T6. Duyệt trong SQL Editor (không có người dùng): bài mở, quỹ 20, ví còn 10
@@ -94,11 +94,11 @@ begin
   assert exists (select 1 from public.audit_log a where a.entity_id = v_s and a.action = 'survey_approve'),
     'T6: phải có dòng audit_log survey_approve';
 
-  -- T7. Duyệt lại bài đang mở thì báo PT002
+  -- T7. Duyệt lại bài đang mở thì báo FB002
   begin
     perform public.fn_review_survey(v_s, 'approve', 6, null);
-    raise exception 'T7: phải báo PT002 khi bài không ở Chờ duyệt';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'T7: phải báo FB002 khi bài không ở Chờ duyệt';
+  exception when sqlstate 'FB002' then null;
   end;
 
   -- T8. Duyệt bài 2 khi ví chỉ còn 10 mà cần 20: trả về, ghi lý do thiếu điểm
@@ -111,12 +111,12 @@ begin
   assert (select status from public.surveys where id = v_s2) = 'returned', 'T8: status phải là returned';
   assert (select review_note from public.surveys where id = v_s2) is not null, 'T8: phải có review_note';
 
-  -- T9. Trả về mà không ghi lý do thì báo PT004; có lý do thì trả về được
+  -- T9. Trả về mà không ghi lý do thì báo FB004; có lý do thì trả về được
   update public.surveys set status = 'pending_review' where id = v_s2;
   begin
     perform public.fn_review_survey(v_s2, 'return', null, null);
-    raise exception 'T9: phải báo PT004 khi trả về không có lý do';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'T9: phải báo FB004 khi trả về không có lý do';
+  exception when sqlstate 'FB004' then null;
   end;
   v_r := public.fn_review_survey(v_s2, 'return', null, 'Link form chưa mở quyền xem');
   assert v_r ->> 'result' = 'returned', 'T9: phải trả về khi có lý do';

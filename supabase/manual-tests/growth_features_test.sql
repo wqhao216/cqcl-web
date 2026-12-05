@@ -49,8 +49,8 @@ begin
   begin
     perform public.fn_connect_google_form(v_s, 'FORMID', '1a2b', 'https://docs.google.com/forms/d/e/NEW/viewform?entry.6699=CQCLCODE',
                                           'https://docs.google.com/forms/d/e/NEW/viewform');
-    raise exception 'G1: người khác phải bị PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'G1: người khác phải bị FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_poster)::text, true);
   perform public.fn_connect_google_form(v_s, 'FORMID', '1a2b', 'https://docs.google.com/forms/d/e/NEW/viewform?entry.6699=CQCLCODE',
@@ -63,8 +63,8 @@ begin
   -- G2. Sai mã bí mật bị chặn; chưa có lượt thì không cần đọc form
   begin
     perform public.fn_plugin_targets('sai');
-    raise exception 'G2: sai bí mật phải bị PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'G2: sai bí mật phải bị FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   assert jsonb_array_length(public.fn_plugin_targets(v_secret)) = 0, 'G2: chưa có lượt thì danh sách rỗng';
 
@@ -116,8 +116,8 @@ begin
   -- Cờ mua gói đang tắt (pilot Free GO): không tạo được đơn
   begin
     perform public.fn_create_purchase_request(v_s, 1);
-    raise exception 'G7: cờ tắt phải PT002';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'G7: cờ tắt phải FB002';
+  exception when sqlstate 'FB002' then null;
   end;
   update public.app_settings set value = 'true' where name = 'paid_enabled';
   v_p := public.fn_create_purchase_request(v_s, 1);
@@ -129,14 +129,14 @@ begin
   assert jsonb_array_length(public.fn_my_purchase_requests()) = 1, 'G7: người mua thấy 1 đơn';
   begin
     perform public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
-    raise exception 'G7: người thường phải bị PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'G7: người thường phải bị FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_f2)::text, true);
   begin
     perform public.fn_create_purchase_request(v_s, 1);
-    raise exception 'G7: form người khác phải PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'G7: form người khác phải FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
   v_r := public.fn_admin_confirm_purchase((v_p ->> 'id')::uuid);
@@ -167,8 +167,8 @@ begin
   -- Tối đa 5 gói một form: đã có 1 gói, mua thêm 5 là quá
   begin
     perform public.fn_create_purchase_request(v_s, 5);
-    raise exception 'G7b: quá 5 gói một form phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'G7b: quá 5 gói một form phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
 
   -- G8. Điểm theo độ dài: 7 phút = 2 điểm (1 gói = 15 lượt), 12 phút = 3 điểm (1 gói = 10 lượt), 16 phút bị chặn
@@ -181,8 +181,8 @@ begin
   -- Form nháp không mua được: xu mua sẽ nằm trong ví, dùng vào việc khác
   begin
     perform public.fn_create_purchase_request(u, 1);
-    raise exception 'G8: form nháp phải PT002';
-  exception when sqlstate 'PT002' then null;
+    raise exception 'G8: form nháp phải FB002';
+  exception when sqlstate 'FB002' then null;
   end;
   update public.surveys set declared_minutes = 12 where id = u;
   assert (select expected_points from public.surveys where id = u) = 3, 'G8: 12 phút phải 3 điểm';
@@ -214,20 +214,20 @@ begin
   perform public.fn_submit_feedback('nps', null, 9, null, null, '/account');
   begin
     perform public.fn_submit_feedback('turn', 3, null, null, v_t2, null);
-    raise exception 'G9: lượt người khác phải PT003';
-  exception when sqlstate 'PT003' then null;
+    raise exception 'G9: lượt người khác phải FB003';
+  exception when sqlstate 'FB003' then null;
   end;
   begin
     perform public.fn_submit_feedback('general', null, null, '   ', null, null);
-    raise exception 'G9: góp ý rỗng phải PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'G9: góp ý rỗng phải FB004';
+  exception when sqlstate 'FB004' then null;
   end;
 
   -- G10. Số liệu quản trị: loại thành viên nhóm, người thường không xem được
   begin
     perform public.fn_admin_metrics();
-    raise exception 'G10: người thường phải PT015';
-  exception when sqlstate 'PT015' then null;
+    raise exception 'G10: người thường phải FB015';
+  exception when sqlstate 'FB015' then null;
   end;
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
   v_r := public.fn_admin_metrics();

@@ -239,7 +239,7 @@ export function SurveyForm({
       const id = await save();
       const supabase = createClient();
       // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
-      // Database vẫn chặn bằng PT005, nhưng hiện câu báo lỗi đó chưa tới được trình duyệt (xem lib/errors.ts).
+      // Database vẫn chặn bằng FB005; kiểm tra trước ở đây để báo sớm, không phải chờ lỗi từ database.
       const other = activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
       if (other) {
         setActiveForm({ id: other.id, title: other.title, status: other.status });

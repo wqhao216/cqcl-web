@@ -33,11 +33,11 @@ begin
   assert public.fn__max_deadline() = '2026-12-15 23:59:59+07'::timestamptz,
     'A1: app_settings.max_deadline phải là 2026-12-15 23:59:59+07';
 
-  -- A2. Lưu nháp hạn 16/12 bị chặn PT021, câu báo ghi rõ mốc
+  -- A2. Lưu nháp hạn 16/12 bị chặn FB021, câu báo ghi rõ mốc
   begin
     perform public.fn_save_survey_draft(null, v_fields || jsonb_build_object('deadline', '2026-12-16T00:00:00+07:00'));
-    raise exception 'A2: lưu nháp hạn 16/12 phải báo PT021';
-  exception when sqlstate 'PT021' then
+    raise exception 'A2: lưu nháp hạn 16/12 phải báo FB021';
+  exception when sqlstate 'FB021' then
     get stacked diagnostics v_msg = message_text;
     assert position('23:59 ngày 15/12/2026' in v_msg) > 0, 'A2: câu báo phải ghi rõ mốc, nhận: ' || v_msg;
   end;
@@ -51,13 +51,13 @@ begin
   -- A4. Ghi thẳng vào bảng (như client có quyền cột deadline) cũng bị trigger chặn
   begin
     insert into public.surveys (poster_id, title, deadline) values (v_po, 'ghi thẳng', '2026-12-16T00:00:00+07:00');
-    raise exception 'A4: insert hạn 16/12 phải báo PT021';
-  exception when sqlstate 'PT021' then null;
+    raise exception 'A4: insert hạn 16/12 phải báo FB021';
+  exception when sqlstate 'FB021' then null;
   end;
   begin
     update public.surveys set deadline = '2026-12-16T00:00:00+07:00' where id = v_s3;
-    raise exception 'A4: update hạn 16/12 phải báo PT021';
-  exception when sqlstate 'PT021' then null;
+    raise exception 'A4: update hạn 16/12 phải báo FB021';
+  exception when sqlstate 'FB021' then null;
   end;
 
   -- A5. Đổi mốc trong app_settings thì giới hạn đổi theo (mốc chỉ đặt ở 1 chỗ)
@@ -68,25 +68,25 @@ begin
   assert (select deadline from public.surveys where id = v_s3) = '2026-12-16 12:00:00+07'::timestamptz,
     'A5: nới mốc thì phải lưu được hạn 16/12';
 
-  -- A6. Form 3 giờ mang hạn quá mốc như dữ liệu cũ: gửi duyệt và duyệt đều bị chặn PT021
+  -- A6. Form 3 giờ mang hạn quá mốc như dữ liệu cũ: gửi duyệt và duyệt đều bị chặn FB021
   begin
     perform public.fn_submit_survey(v_s3);
-    raise exception 'A6: gửi duyệt hạn 16/12 phải báo PT021';
-  exception when sqlstate 'PT021' then null;
+    raise exception 'A6: gửi duyệt hạn 16/12 phải báo FB021';
+  exception when sqlstate 'FB021' then null;
   end;
   update public.surveys set status = 'pending_review' where id = v_s3;
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
   begin
     perform public.fn_review_survey(v_s3, 'approve', 4, null);
-    raise exception 'A6: duyệt hạn 16/12 phải báo PT021';
-  exception when sqlstate 'PT021' then null;
+    raise exception 'A6: duyệt hạn 16/12 phải báo FB021';
+  exception when sqlstate 'FB021' then null;
   end;
   -- Đổi trạng thái không ghi cột deadline nên không vướng trigger
   update public.surveys set status = 'draft' where id = v_s3;
   perform set_config('request.jwt.claims', json_build_object('sub', v_po, 'role', 'authenticated')::text, true);
 
-  -- A7. Có gói, form 1 Chờ duyệt: form 2 gửi duyệt bị PT005
+  -- A7. Có gói, form 1 Chờ duyệt: form 2 gửi duyệt bị FB005
   assert public.has_active_boost(v_po), 'A7: chuẩn bị, người đăng phải có Gói Tăng tốc';
   v_s1 := public.fn_save_survey_draft(null, v_fields);
   v_r := public.fn_submit_survey(v_s1);
@@ -95,13 +95,13 @@ begin
     'title', 'A1 form 2', 'form_url', 'https://forms.office.com/r/A1Form2'));
   begin
     perform public.fn_submit_survey(v_s2);
-    raise exception 'A7: form 1 chờ duyệt, có gói vẫn phải báo PT005';
-  exception when sqlstate 'PT005' then
+    raise exception 'A7: form 1 chờ duyệt, có gói vẫn phải báo FB005';
+  exception when sqlstate 'FB005' then
     get stacked diagnostics v_msg = message_text;
     assert position('1 form' in v_msg) > 0, 'A7: câu báo phải nói rõ 1 form, nhận: ' || v_msg;
   end;
 
-  -- A8. Form 1 Đang mở: form 2 vẫn bị PT005
+  -- A8. Form 1 Đang mở: form 2 vẫn bị FB005
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
   v_r := public.fn_review_survey(v_s1, 'approve', 4, 'A1 test');
@@ -109,16 +109,16 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v_po, 'role', 'authenticated')::text, true);
   begin
     perform public.fn_submit_survey(v_s2);
-    raise exception 'A8: form 1 đang mở, có gói vẫn phải báo PT005';
-  exception when sqlstate 'PT005' then null;
+    raise exception 'A8: form 1 đang mở, có gói vẫn phải báo FB005';
+  exception when sqlstate 'FB005' then null;
   end;
 
-  -- A9. Form 1 Tạm dừng: form 2 vẫn bị PT005
+  -- A9. Form 1 Tạm dừng: form 2 vẫn bị FB005
   update public.surveys set status = 'paused', paused_reason = 'insufficient_fund' where id = v_s1;
   begin
     perform public.fn_submit_survey(v_s2);
-    raise exception 'A9: form 1 tạm dừng, có gói vẫn phải báo PT005';
-  exception when sqlstate 'PT005' then null;
+    raise exception 'A9: form 1 tạm dừng, có gói vẫn phải báo FB005';
+  exception when sqlstate 'FB005' then null;
   end;
 
   -- A10. Form 1 Đã đóng: form 2 gửi duyệt được
@@ -128,23 +128,23 @@ begin
   v_r := public.fn_submit_survey(v_s2);
   assert v_r ->> 'result' = 'pending_review', 'A10: form 1 đã đóng thì form 2 phải gửi duyệt được, nhận ' || v_r::text;
 
-  -- A11. Dữ liệu cũ có 2 form Chờ duyệt: duyệt không mở form thứ hai (PT005)
+  -- A11. Dữ liệu cũ có 2 form Chờ duyệt: duyệt không mở form thứ hai (FB005)
   perform set_config('request.jwt.claims', '', true);
   perform set_config('request.jwt.claim.sub', '', true);
   update public.surveys set deadline = v_ok where id = v_s3;
   update public.surveys set status = 'pending_review' where id = v_s3;
   begin
     perform public.fn_review_survey(v_s2, 'approve', 4, null);
-    raise exception 'A11: đang có form khác chờ duyệt thì duyệt phải báo PT005';
-  exception when sqlstate 'PT005' then null;
+    raise exception 'A11: đang có form khác chờ duyệt thì duyệt phải báo FB005';
+  exception when sqlstate 'FB005' then null;
   end;
   update public.surveys set status = 'draft' where id = v_s3;
 
-  -- A12. Duyệt chốt thời lượng 3 đến 15 phút: 16 bị PT004, 12 phút (form Dài) mở được với 3 xu mỗi lượt
+  -- A12. Duyệt chốt thời lượng 3 đến 15 phút: 16 bị FB004, 12 phút (form Dài) mở được với 3 xu mỗi lượt
   begin
     perform public.fn_review_survey(v_s2, 'approve', 16, null);
-    raise exception 'A12: chốt 16 phút phải báo PT004';
-  exception when sqlstate 'PT004' then null;
+    raise exception 'A12: chốt 16 phút phải báo FB004';
+  exception when sqlstate 'FB004' then null;
   end;
   v_r := public.fn_review_survey(v_s2, 'approve', 12, 'A1 form Dài');
   assert v_r ->> 'result' = 'open' and (v_r ->> 'points_per_turn')::int = 3,

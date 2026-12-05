@@ -1,10 +1,11 @@
-// Trang Quản trị (is_admin): số liệu đợt test, nhãn và điều chỉnh xu, duyệt chuyển khoản, đọc góp ý.
+// Trang Quản trị (is_admin): số liệu đợt test, khiếu nại, nhãn và điều chỉnh xu, duyệt chuyển khoản, đọc góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
+import { AdminDisputeActions } from "@/components/account/admin-dispute-actions";
 import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
 import { AdminPurchaseActions, AdminRefundButton } from "@/components/account/admin-purchase-actions";
 import { Icon, type IconName } from "@/components/brand/icons";
-import { formatDate, rpc, vnd } from "@/lib/cqcl";
+import { REJECT_REASON, formatDate, rpc, vnd } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Quản trị" };
@@ -25,6 +26,24 @@ type Metrics = {
 };
 type Purchase = { id: string; packs: number; turns: number; amount_vnd: number; transfer_code: string; status: string; created_at: string; email: string; survey_title: string | null };
 type Refund = { batch_id: string; remaining: number; refund_vnd: number | null; email: string; transfer_code: string | null; survey_title: string | null };
+type Dispute = {
+  id: number;
+  status: "open" | "accepted" | "rejected";
+  message: string;
+  created_at: string;
+  due_at: string;
+  decided_at: string | null;
+  decision_note: string | null;
+  code: string;
+  points: number;
+  reject_reason: string | null;
+  reject_note: string | null;
+  survey_title: string | null;
+  survey_status: string;
+  filler_email: string;
+  poster_email: string;
+  is_self: boolean;
+};
 type Feedback = { id: number; kind: string; rating: number | null; score: number | null; message: string | null; page: string | null; created_at: string; email: string; survey_title: string | null };
 
 export default function AdminPage() {
@@ -66,11 +85,14 @@ async function Body() {
   } catch (e) {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
-  const [purchases, feedback, refunds] = await Promise.all([
+  const [purchases, feedback, refunds, disputes] = await Promise.all([
     rpc<Purchase[]>(supabase, "fn_admin_list_purchases").catch(() => [] as Purchase[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     rpc<Refund[]>(supabase, "fn_admin_list_refunds").catch(() => [] as Refund[]),
+    // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
+    rpc<Dispute[]>(supabase, "fn_admin_list_disputes").catch(() => [] as Dispute[]),
   ]);
+  const openDisputes = disputes.filter((d) => d.status === "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
   const max = Math.max(1, ...m.daily.map((d) => Math.max(d.started, d.signups)));
 
@@ -103,6 +125,54 @@ async function Body() {
           )}
         </div>
       )}
+
+      <section className="card-soft space-y-2 p-6">
+        <h2 className="t-hl">
+          Khiếu nại <span className="c2 font-semibold">· {openDisputes.length} đang chờ</span>
+        </h2>
+        <p className="t-foot c2">
+          Quyết định trong 48 giờ kể từ lúc gửi, quyết định là cuối cùng. Không xử lý khiếu nại của form hay lượt liên quan đến chính bạn.
+        </p>
+        {disputes.length ? (
+          <ul className="divide-y divide-border">
+            {disputes.map((d) => (
+              <li key={d.id} className="space-y-2 py-3">
+                <p className="text-[15px] font-semibold">
+                  <span className="font-mono">{d.code}</span> · {d.points} xu · {d.survey_title ?? "Form"}
+                  {d.survey_status === "closed" ? " (đã đóng)" : ""}
+                </p>
+                <p className="t-foot c2">
+                  Người điền {d.filler_email} · người đăng {d.poster_email} · gửi {formatDate(d.created_at)}
+                  {d.status === "open" ? ` · hạn trả lời ${formatDate(d.due_at)}` : ""}
+                </p>
+                <p className="t-sub">
+                  <b>Lý do từ chối:</b> {REJECT_REASON[d.reject_reason ?? ""] ?? d.reject_reason}
+                  {d.reject_note ? ` (${d.reject_note})` : ""}
+                </p>
+                <p className="t-sub">
+                  <b>Người điền khiếu nại:</b> {d.message}
+                </p>
+                {d.status === "open" ? (
+                  d.is_self ? (
+                    <p className="t-cap c2">Khiếu nại liên quan đến bạn, nhờ thành viên khác trong nhóm quyết định.</p>
+                  ) : (
+                    <AdminDisputeActions id={d.id} points={d.points} />
+                  )
+                ) : (
+                  <p className="t-foot">
+                    <span className={`t-cap mr-2 rounded-full px-2.5 py-1 ${d.status === "accepted" ? "bg-success-soft" : "bg-muted"}`}>
+                      {d.status === "accepted" ? "Đã chấp nhận" : "Giữ từ chối"}
+                    </span>
+                    {formatDate(d.decided_at)} · {d.decision_note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="t-sub c2">Chưa có khiếu nại nào.</p>
+        )}
+      </section>
 
       <AdminLabelsPanel />
 

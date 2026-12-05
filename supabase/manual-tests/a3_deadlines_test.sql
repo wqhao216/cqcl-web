@@ -124,6 +124,9 @@ begin
     (v_s2, v_f[2], 'BBBBB3', 'disputed', 1, now() - interval '160 minutes', now() - interval '100 minutes',
      now() - interval '150 minutes', 'filler', now() - interval '140 minutes');
   select id into v_t_s2 from public.turns where survey_id = v_s2 and code = 'BBBBB2';
+  -- Từ Batch A4 điều kiện 5 đọc bảng disputes (status 'open'), nên lượt tranh chấp phải có dòng disputes
+  insert into public.disputes (turn_id, survey_id, filler_id, message)
+  select t.id, t.survey_id, t.filler_id, 'Khiếu nại test A3' from public.turns t where t.survey_id = v_s2 and t.code = 'BBBBB3';
 
   -- S3: hạn chót đã qua (D6)
   update public.surveys set deadline = now() - interval '1 minute' where id = v_s3;

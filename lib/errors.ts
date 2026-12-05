@@ -25,6 +25,7 @@ const FB_MESSAGES: Record<string, string> = {
   FB019: "Lỗi kỹ thuật: mở bài phải qua hàm duyệt.",
   FB020: "Lỗi kỹ thuật: sổ xu không cho sửa.",
   FB021: "Hạn chót muộn hơn mốc cho phép của đợt thử nghiệm.",
+  FB022: "Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

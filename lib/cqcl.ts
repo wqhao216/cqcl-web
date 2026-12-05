@@ -61,7 +61,7 @@ export const TURN_STATUS: Record<string, string> = {
   accepted: "Đã duyệt",
   rejected: "Bị từ chối",
   ops_review: "Chờ nhóm vận hành",
-  disputed: "Tranh chấp",
+  disputed: "Đang khiếu nại",
 };
 
 export const SKIP_REASON: Record<string, string> = {

@@ -180,11 +180,12 @@ Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm acce
 ### fn_edit_open_survey · M3-04 · fn_confirm_payment · M8-04
 Tham số do Uyên chốt và bổ sung vào file này trước khi code.
 
-### fn_file_dispute(p_turn_id uuid, p_reason text, p_note text) → jsonb · RPC · M10-01
-Đọc survey_id của lượt không khóa → khóa surveys → khóa turns → kiểm tra lượt của người gọi, status = rejected, dispute_until > now(), chưa từng khiếu nại → đổi lượt sang disputed và tạo dòng disputes trong cùng giao dịch. Lỗi: FB003, FB002, FB017, FB004.
-
-### fn_resolve_dispute(p_dispute_id uuid, p_decision text, p_reason text) → jsonb · M10-03
-is_admin, không xử lý việc liên quan chính mình (FB015, FB016). Đọc id không khóa → khóa surveys → turns → wallets → disputes → kiểm tra lại. accept: lượt accepted, ghi điểm như fn_accept_turns. uphold: lượt về rejected, dispute_until = now(). Ghi audit_log.
+### Khiếu nại · Batch A4 (đã làm, thay cho bản thiết kế fn_file_dispute, fn_resolve_dispute)
+- Bảng `disputes (id bigint, turn_id unique, survey_id, filler_id, message ≤ 1000, status open|accepted|rejected, created_at, decided_by, decided_at, decision_note)`. RLS bật, client không đọc ghi trực tiếp. Mốc `app_config.appeal_hours` = 48.
+- Trigger `turns_dispute_until`: lượt chuyển sang rejected (trừ từ disputed) thì `dispute_until = rejected_at + appeal_hours`. Xu của lượt khóa trong quỹ tới hạn đó (fund_free_points đã tính sẵn); hết hạn thì về quỹ, form đã đóng thì tác vụ định kỳ (khối f) hoàn về ví người đăng.
+- `fn_submit_appeal(p_turn_id uuid, p_message text) → jsonb {result 'opened', dispute_id, turn_id, decide_by}` · RPC người điền. Khóa surveys → turns. Chỉ người điền của lượt; lượt rejected, rejected_at và dispute_until còn trong hạn; mỗi lượt 1 lần. Lượt sang disputed, ghi 1 dòng feedback page 'appeal' (kind 'turn', hoặc 'general' nếu người điền đã đánh giá lượt đó). Lỗi: FB003, FB004, FB022, FB002, FB017.
+- `fn_ops_resolve_appeal(p_dispute_id bigint, p_accept boolean, p_note text) → jsonb {result accepted|rejected|already_decided, dispute_id, turn_id}` · RPC quản trị (fn__require_admin). Không phải người điền, không phải người đăng (FB016). Lý do 5 đến 1000 ký tự (FB004). Khóa surveys → turns → (wallets trong fn_accept_turns) → disputes. Chấp nhận: gọi fn_accept_turns (decided_by ops, chống trùng turn:<id>), không vượt turns_needed. Giữ từ chối: lượt về rejected, dispute_until = now(), fn_refresh_survey_status. Ghi audit_log appeal_accept hoặc appeal_uphold. Khiếu nại đã có quyết định: trả already_decided, không làm gì.
+- `fn_admin_list_disputes(p_limit int default 100) → jsonb[]`: khiếu nại đang mở trước, kèm is_self. `fn_my_turns` thêm rejected_at, appeal_until, dispute_status, disputed_at, dispute_note.
 
 ## 6. RPC vòng lõi · Hạo viết · Uyên gọi trên trang
 ### fn_start_turn(p_survey_id uuid, p_answers jsonb) → jsonb · M5-01
@@ -230,14 +231,15 @@ is_admin, không xử lý việc liên quan chính mình (FB015, FB016). Đọc 
 - Lỗi: FB013, FB002, FB003.
 
 ## 7. Tác vụ định kỳ · Batch A3 (đã làm)
-`fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, error}`.
+`fn_run_deadlines(p_secret text) → jsonb {run_id, holds_expired, forms_paused, auto_accepted, moved_to_ops, forms_closed, funds_released, error}`.
 GitHub Actions gọi `/api/google-form/sync` mỗi 5 phút, route gọi hàm này (`fn_auto_accept_due` còn lại làm vỏ gọi sang).
 Mốc đọc từ bảng `app_config` (hold_minutes 60, pause_hours 48, auto_accept_hours 72, ops_hours 120); đổi bằng SQL.
 Mỗi lần chạy ghi 1 dòng `job_runs`; mỗi khối bọc exception riêng, lỗi ghi vào `job_runs.error`.
 Thứ tự khối: (a) filling quá hold_until → hold_expired; (c) tự chấp nhận đủ 6 điều kiện, decided_by auto_72h,
 gồm cả form đã đóng; (d) pending_review quá ops_hours → ops_review kèm ops_reasons, ghi audit_log, không cộng xu;
 (e) form open/paused quá hạn chót → fn_close_survey(deadline); (b) fn_refresh_survey_status cho form open/paused
-(tạm dừng unreconciled_48h hoặc mở lại). Điều kiện 5 tạm hiểu là form không có lượt 'disputed' (A4 nối bảng disputes).
+(tạm dừng unreconciled_48h hoặc mở lại); (f, từ A4) form closed còn xu trống → fn_refresh_survey_status (hoàn về ví).
+Điều kiện 5 (từ A4): không có dòng disputes status 'open' theo turn_id của lượt hoặc survey_id của form.
 
 Bản thiết kế cũ (pg_cron, mỗi giờ):
 1. Lượt filling quá hold_until → hold_expired.
@@ -295,6 +297,7 @@ Batch B2 (05/12/2026) đổi lớp mã từ PT sang FB, giữ nguyên số (PT00
 | SURVEY_OPEN_NEEDS_FUND | FB019 | Lỗi kỹ thuật: mở bài phải qua hàm duyệt |
 | APPEND_ONLY | FB020 | Lỗi kỹ thuật: sổ điểm không cho sửa |
 | DEADLINE_TOO_LATE | FB021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
+| ALREADY_APPEALED | FB022 | Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần |
 
 Bản ghi không tìm thấy: với người dùng trả FB003 để không lộ bản ghi có tồn tại hay không; với quản trị trả FB002.
 
@@ -332,3 +335,4 @@ order by 1;
 - 30/11/2026 · 1.5: migration poster_core (Uyên) — fn_submit_survey, fn_review_survey, trigger surveys_reset_approved_minutes, fn_close_survey, fn_refresh_survey_status (M3, M7-01); thêm fn_save_survey_draft và fn_my_surveys ngoài bản chốt ban đầu.
 - 05/12/2026 · Batch B2: mã lỗi SQLSTATE đổi từ PT0xx sang FB0xx (migration b2_error_codes đổi trong thân các hàm đang chạy), sửa lỗi 502 khi hàm báo lỗi.
 - 05/12/2026 · Batch B2 bổ sung: trả lại errcode FB019 cho trigger tg_surveys_guard_open (growth_features làm rơi mất), để fn_review_survey trả form về fund_not_enough thay vì báo lỗi.
+- 06/12/2026 · Batch A4: khiếu nại (bảng disputes, fn_submit_appeal, fn_ops_resolve_appeal, fn_admin_list_disputes); trigger turns_dispute_until khóa xu lượt bị từ chối 48 giờ; fn_run_deadlines đọc disputes và thêm khối f; mã FB022.

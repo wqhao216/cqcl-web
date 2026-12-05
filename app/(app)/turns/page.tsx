@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
+import { APPEAL_EMAIL, AppealButton } from "@/components/participant/appeal-button";
 import { ReportButton } from "@/components/participant/report-button";
 import { Button } from "@/components/ui/button";
 import { REJECT_REASON, TURN_STATUS, formatDate, rpc } from "@/lib/cqcl";
@@ -20,6 +21,12 @@ type MyTurn = {
   submitted_at: string | null;
   reject_reason: string | null;
   reject_note: string | null;
+  rejected_at?: string | null;
+  // Batch A4: còn khiếu nại được tới lúc nào (null là không), và tình trạng khiếu nại
+  appeal_until?: string | null;
+  dispute_status?: "open" | "accepted" | "rejected" | null;
+  disputed_at?: string | null;
+  dispute_note?: string | null;
   title: string | null;
   share_slug: string | null;
   form_url: string | null;
@@ -44,9 +51,17 @@ function hint(t: MyTurn): string {
     case "pending_review":
       return "Đang chờ xác nhận mã, chậm nhất 72 giờ.";
     case "accepted":
-      return `Đã được duyệt, +${t.points} xu vào ví.`;
-    case "rejected":
-      return `Bị từ chối: ${REJECT_REASON[t.reject_reason ?? ""] ?? t.reject_reason}${t.reject_note ? ` (${t.reject_note})` : ""}.`;
+      return t.dispute_status === "accepted"
+        ? `Khiếu nại được chấp nhận, +${t.points} xu vào ví.${t.dispute_note ? ` Nhóm Fillback: ${t.dispute_note}` : ""}`
+        : `Đã được duyệt, +${t.points} xu vào ví.`;
+    case "rejected": {
+      const reason = `Bị từ chối: ${REJECT_REASON[t.reject_reason ?? ""] ?? t.reject_reason}${t.reject_note ? ` (${t.reject_note})` : ""}.`;
+      if (t.dispute_status === "rejected")
+        return `${reason} Khiếu nại không được chấp nhận${t.dispute_note ? `: ${t.dispute_note}` : ""}. Đây là quyết định cuối cùng.`;
+      return reason;
+    }
+    case "disputed":
+      return "Đang xem xét khiếu nại, nhóm trả lời trong 48 giờ.";
     default:
       return "Nhóm vận hành đang xem lượt này.";
   }
@@ -167,6 +182,14 @@ function TurnCard({ t }: { t: MyTurn }) {
       </div>
 
       <p className="t-foot c2">{hint(t)}</p>
+
+      {t.status === "rejected" && t.appeal_until && <AppealButton turnId={t.id} code={t.code} until={t.appeal_until} />}
+
+      {t.status === "disputed" && (
+        <p className="t-cap c2">
+          Gửi lúc {formatDate(t.disputed_at ?? null)}. Cần bổ sung thông tin, email {APPEAL_EMAIL} kèm mã lượt {t.code}.
+        </p>
+      )}
 
       {(t.status === "filling" || t.status === "hold_expired") && (
         <div className="flex flex-wrap items-center gap-2">

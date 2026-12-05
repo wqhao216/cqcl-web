@@ -3,6 +3,7 @@
 //   1. Lịch chạy (GitHub Actions mỗi 5 phút): header Authorization: Bearer <CRON_SECRET>, đọc mọi form.
 //      Lần này cũng chạy fn_run_deadlines: hết giữ chỗ, tạm dừng form chưa dán mã, tự chấp nhận,
 //      chuyển vận hành, đóng form quá hạn (mốc lấy từ bảng app_config, mỗi lần chạy ghi 1 dòng job_runs).
+//      Sau đó chạy fn_run_boost_orders (Batch B1a): QR hết hạn, đóng giao, quyết toán đơn Gói Tăng tốc.
 //   2. Người dùng đã đăng nhập (vừa bấm "Tôi đã gửi form"): body { surveyId }, chỉ đọc form đó.
 import { NextResponse } from "next/server";
 import { countWrong, type Trap } from "@/lib/form-schema";
@@ -20,6 +21,7 @@ type Deadlines = {
   forms_closed: number;
   error: string | null;
 };
+type BoostRun = { payments_expired: number; deliveries_closed: number; orders_settled: number; error: string | null };
 
 export const maxDuration = 60;
 
@@ -52,12 +54,27 @@ export async function POST(request: Request) {
       }
     }
   }
+  // Đơn Gói Tăng tốc: chạy sau các mốc lượt để quyết toán thấy kết quả lượt mới nhất. Lỗi cũng báo đỏ.
+  let boost: BoostRun | null = null;
+  if (isCron) {
+    const { data, error: boostRunError } = await supabase.rpc("fn_run_boost_orders" as never, { p_secret: secret } as never);
+    if (boostRunError) {
+      deadlineError = [deadlineError, `boost: ${boostRunError.message}`].filter(Boolean).join("; ");
+      console.error("[fillback-sync] fn_run_boost_orders lỗi:", boostRunError.message);
+    } else {
+      boost = data as BoostRun;
+      if (boost?.error) {
+        deadlineError = [deadlineError, `boost: ${boost.error}`].filter(Boolean).join("; ");
+        console.error("[fillback-sync] fn_run_boost_orders có khối lỗi:", boost.error);
+      }
+    }
+  }
   const autoAccepted = deadlines?.auto_accepted ?? 0;
   const status = deadlineError ? 500 : 200;
 
   if (!robotConfigured()) {
     return NextResponse.json(
-      { forms: 0, results: [], autoAccepted, deadlines, deadlineError, robot: false },
+      { forms: 0, results: [], autoAccepted, deadlines, boost, deadlineError, robot: false },
       { status: isCron ? status : 503 },
     );
   }

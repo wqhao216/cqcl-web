@@ -26,6 +26,7 @@ const FB_MESSAGES: Record<string, string> = {
   FB020: "Lỗi kỹ thuật: sổ xu không cho sửa.",
   FB021: "Hạn chót muộn hơn mốc cho phép của đợt thử nghiệm.",
   FB022: "Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần.",
+  FB023: "Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn. Bạn thử lại sau nhé.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

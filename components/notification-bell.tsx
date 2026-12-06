@@ -41,6 +41,7 @@ export function NotificationBell({ className }: { className?: string }) {
       href="/notifications"
       aria-label={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
       aria-current={active ? "page" : undefined}
+      data-tour="chuong"
       className={cn(
         "press shadow-soft relative flex h-9 w-9 flex-none items-center justify-center rounded-full bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,

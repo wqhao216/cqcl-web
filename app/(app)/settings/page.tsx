@@ -83,6 +83,12 @@ async function Body() {
         <LinkRow href={`mailto:${SUPPORT_EMAIL}?subject=Y%C3%AAu%20c%E1%BA%A7u%20x%C3%B3a%20t%C3%A0i%20kho%E1%BA%A3n%20Fillback`} label="Xóa tài khoản" note="Gửi yêu cầu, nhóm xử lý trong 7 ngày" external />
       </Group>
 
+      {/* Batch UX1: ?tour=<tên> chạy lại tour dù đã xem (components/tour/tour-launcher.tsx) */}
+      <Group title="Hướng dẫn sử dụng">
+        <LinkRow href="/surveys?tour=chung" label="Xem lại hướng dẫn chung" note="Các nút chính: xu, điền form, đăng form, thông báo" />
+        <LinkRow href="/poster/surveys/new?tour=dang-form" label="Xem lại hướng dẫn đăng form" note="Từng phần của trang Đăng form" />
+      </Group>
+
       <Group title="Hỗ trợ">
         <FeedbackDialog
           className={`${rowCls} press hover:bg-muted/50`}

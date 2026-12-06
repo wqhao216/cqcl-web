@@ -4,6 +4,7 @@ import { AppNav } from "@/components/app-nav";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
 import { NotificationBell } from "@/components/notification-bell";
+import { TourLauncher } from "@/components/tour/tour-launcher";
 import { UserMenu } from "@/components/user-menu";
 
 // Khung app cho các màn hình làm việc: nền Mist trơn, không quầng màu (xem docs/design.md).
@@ -39,6 +40,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mx-auto w-full max-w-[1000px]">{children}</div>
       </main>
       <Suspense fallback={null}><AppNav variant="bottom" /></Suspense>
+      {/* Hướng dẫn sử dụng (Batch UX1). Chỉ ở khung app: /login, /onboarding, /s/[slug], /legal nằm ngoài nhóm (app). */}
+      <Suspense fallback={null}><TourLauncher /></Suspense>
     </div>
   );
 }

@@ -1,32 +1,106 @@
-export const metadata = { title: "Điều khoản sử dụng" };
+// Batch FG: Điều khoản sử dụng, văn bản nhóm đã chốt ngày 06/12/2026 (Product Document 9.2, cổng Free GO).
+// Giữ nguyên câu chữ. Muốn sửa nội dung thì nhóm duyệt bản mới và đổi ngày cập nhật.
+// Đối chiếu với code: docs/legal-fact-check.md.
+import type { Metadata } from "next";
+import { LegalLinks } from "@/components/legal-links";
+
+export const metadata: Metadata = { title: "Điều khoản sử dụng" };
+
+const UPDATED = "06/12/2026";
+
+const SECTIONS: { title: string; paragraphs: string[] }[] = [
+  {
+    title: "Fillback là gì",
+    paragraphs: [
+      "Fillback là website giúp sinh viên tìm người trả lời khảo sát bằng cách trao đổi xu. Bạn điền form của người khác để nhận xu, rồi dùng xu để tuyển lượt trả lời cho form của mình. Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử từ ngày 06/12 đến ngày 15/12/2026. Fillback giúp bạn có thêm lượt trả lời đúng đối tượng, nhưng không cam kết mẫu khảo sát đại diện về mặt thống kê.",
+    ],
+  },
+  {
+    title: "Ai được sử dụng",
+    paragraphs: [
+      "Bạn phải từ đủ 18 tuổi. Mỗi người chỉ dùng một tài khoản và đăng nhập bằng tài khoản Google của chính mình. Trường học, năm học và nhóm ngành trong hồ sơ phải đúng sự thật, vì Fillback dùng các thông tin này để ghép bạn với form phù hợp. Nếu bạn chọn chưa đủ 18 tuổi ở bước đăng ký, tài khoản vừa tạo sẽ bị xóa.",
+    ],
+  },
+  {
+    title: "Xu",
+    paragraphs: [
+      "Xu là đơn vị trao đổi nội bộ của Fillback. Xu không mua được bằng tiền, không đổi ra tiền và không chuyển giữa các tài khoản. Khi tạo tài khoản, bạn nhận 10 xu khởi đầu, dùng được ngay và có hạn 30 ngày. Xu nhận từ lượt điền được chấp nhận có hạn 24 tháng. Khi bạn dùng xu, hệ thống trừ xu gần hết hạn trước. Mỗi lượt điền được chấp nhận nhận 1 xu với form Ngắn từ 3 đến 5 phút, 2 xu với form Vừa từ 6 đến 10 phút và 3 xu với form Dài từ 11 đến 15 phút.",
+    ],
+  },
+  {
+    title: "Khi bạn đăng form",
+    paragraphs: [
+      "Mỗi tài khoản chỉ có một form ở trạng thái chờ duyệt, chờ tài trợ, đang mở hoặc tạm dừng. Hạn chót của form không muộn hơn 23:59 ngày 15/12/2026. Nhóm vận hành duyệt mọi form trước khi mở, chạy thử để chốt thời lượng và mức xu, và có thể trả về hoặc từ chối form kèm lý do. Form phải dành cho sinh viên, có nội dung hợp pháp và không hỏi thông tin nhạy cảm. Khi form được duyệt, số xu bằng số lượt nhân với mức xu được giữ trước trong quỹ của form. Bạn chịu trách nhiệm về nội dung form và dữ liệu thu được trong Google Form của mình.",
+    ],
+  },
+  {
+    title: "Khi bạn điền form",
+    paragraphs: [
+      "Bạn tự điền, điền thật và chỉ điền một lượt cho mỗi form. Khi bạn bấm Bắt đầu, chỗ của bạn được giữ trong 60 phút. Với form dùng Mã Fillback, không xóa hay sửa mã đã điền sẵn, vì người đăng dùng mã này để đối chiếu lượt của bạn.",
+    ],
+  },
+  {
+    title: "Đối soát, chấp nhận và từ chối lượt",
+    paragraphs: [
+      "Người đăng chỉ được từ chối lượt vì một trong ba lý do: mã không có trong bảng phản hồi; không đúng tiêu chí đã hỏi ở câu sàng lọc hoặc đã có trong hồ sơ; trượt câu kiểm tra chú ý đã công bố. Với form điền ngay trong Fillback, lượt gửi thành công tới Google, không có cờ và trả lời đúng câu kiểm tra được chấp nhận ngay; trả lời sai câu kiểm tra quá ngưỡng thì lượt bị loại tự động. Với form dùng Mã Fillback, sau 48 giờ người đăng được nhắc, và form bị tạm dừng nếu người đăng chưa dán mã lần nào. Sau 72 giờ, lượt đã khớp mã và đủ điều kiện được tự chấp nhận. Sau 120 giờ, lượt chưa có quyết định được chuyển cho nhóm vận hành quyết định trong 24 giờ. Lượt có cờ điền nhanh bất thường, hoặc là lượt thứ 21 trở đi trong ngày của một người, không được tự chấp nhận và cũng không bị tự từ chối.",
+    ],
+  },
+  {
+    title: "Khiếu nại",
+    paragraphs: [
+      "Nếu lượt của bạn bị từ chối, bạn được khiếu nại một lần trong 48 giờ kể từ lúc từ chối, bằng nút Khiếu nại ở trang Lượt đã điền, mục góp ý trong ứng dụng hoặc email fillback.team@gmail.com. Nhóm vận hành trả lời trong 48 giờ và đó là quyết định cuối cùng. Nếu khiếu nại được chấp nhận, bạn nhận xu của lượt đó đúng một lần.",
+    ],
+  },
+  {
+    title: "Gói Tăng tốc",
+    paragraphs: [
+      "Gói Tăng tốc là dịch vụ trả phí bán lượt trả lời đã xác minh cho một form, chỉ mở bán khi Fillback thông báo. Giá, cách giao lượt và hoàn tiền được nêu ở trang Chính sách thanh toán và hoàn tiền. Form có Gói Tăng tốc được ưu tiên hiển thị, xếp xen kẽ với form thường trong danh sách Hợp với bạn. Người điền lượt Tăng tốc được chấp nhận nhận thêm số xu thưởng bằng số xu cơ bản của lượt đó.",
+    ],
+  },
+  {
+    title: "Hành vi bị cấm",
+    paragraphs: [
+      "Không dùng nhiều tài khoản, điền bừa, điền hộ, chia sẻ hay mua bán mã lượt, tạo phản hồi giả, hoặc đăng form lừa đảo, quảng cáo hay thu thập thông tin nhạy cảm. Khi phát hiện, nhóm vận hành có thể từ chối lượt, gỡ form, hạn chế hoặc khóa tài khoản. Mọi quyết định đều ghi người quyết định, thời điểm và lý do.",
+    ],
+  },
+  {
+    title: "Giới hạn trách nhiệm",
+    paragraphs: [
+      "Fillback đang chạy thử nên có thể gián đoạn hoặc có lỗi. Với lượt dùng xu, Fillback không bảo đảm form nhận đủ số lượt trước hạn chót. Fillback không chịu trách nhiệm về nội dung form và cách người đăng dùng dữ liệu trong Google Form của họ. Khi phát hiện sai sót về xu, nhóm sửa bằng một giao dịch điều chỉnh có ghi lý do, không xóa lịch sử giao dịch.",
+    ],
+  },
+  {
+    title: "Thay đổi điều khoản",
+    paragraphs: [
+      "Khi điều khoản thay đổi, Fillback đăng bản mới trên trang này kèm ngày cập nhật trước khi áp dụng. Nếu bạn tiếp tục dùng Fillback sau ngày áp dụng, nghĩa là bạn đồng ý với bản mới.",
+    ],
+  },
+  {
+    title: "Liên hệ",
+    paragraphs: ["Email: fillback.team@gmail.com. Bạn cũng có thể gửi góp ý ngay trong ứng dụng."],
+  },
+];
 
 export default function Page() {
   return (
     <>
       <h1 className="t-lt">Điều khoản sử dụng</h1>
-      <p className="t-cap inline-flex w-fit items-center rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">
-        Bản nháp · chờ nội dung chính thức
-      </p>
-      <p className="t-sub c2">
-        Đây là trang giữ chỗ để màn hình đồng ý có link dẫn tới đúng chỗ. Nội dung dưới đây
-        chỉ là khung mục, chưa phải văn bản có hiệu lực. Người phụ trách pháp lý của nhóm
-        điền nội dung thật trước khi mở cho người dùng ngoài nhóm.
-      </p>
+      <p className="t-cap c2">Cập nhật ngày {UPDATED}</p>
 
-      <h2 className="t-t2 mt-2">Khung mục cần viết</h2>
-      <ol className="t-sub flex list-decimal flex-col gap-2 pl-5">
-        <li>Phạm vi dịch vụ: nền tảng trao đổi lượt điền khảo sát giữa sinh viên bằng xu.</li>
-        <li>Điều kiện tham gia: từ 18 tuổi, 1 người 1 tài khoản.</li>
-        <li>Xu: cách nhận, cách dùng, 10 xu khởi đầu tặng khi tạo tài khoản, thời hạn của lô xu.</li>
-        <li>Nghĩa vụ của người điền: điền thật, nộp mã, không điền hộ.</li>
-        <li>Nghĩa vụ của người đăng bài: nội dung hợp pháp, đối soát trong 48 giờ.</li>
-        <li>Hành vi bị cấm và hệ quả: hạn chế tài khoản, từ chối lượt, khoá tài khoản.</li>
-        <li>Đối soát, từ chối lượt và khiếu nại: mốc thời gian, cách mở tranh chấp.</li>
-        <li>Gói trả phí, hoàn tiền và cam kết 7 ngày.</li>
-        <li>Giới hạn trách nhiệm của nhóm vận hành.</li>
-        <li>Thay đổi điều khoản và cách thông báo.</li>
-        <li>Liên hệ và cơ chế giải quyết khiếu nại.</li>
-      </ol>
+      {SECTIONS.map((s, i) => (
+        <section key={s.title} className="flex flex-col gap-2">
+          <h2 className="t-t2 mt-2">
+            {i + 1}. {s.title}
+          </h2>
+          {s.paragraphs.map((p) => (
+            <p key={p} className="t-sub">
+              {p}
+            </p>
+          ))}
+        </section>
+      ))}
+
+      <LegalLinks current="/legal/terms" />
     </>
   );
 }

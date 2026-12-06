@@ -3,20 +3,30 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/brand/icons";
+import { PAID_ENABLED } from "@/lib/cqcl";
 import { cn } from "@/lib/utils";
 
 // 4 mục chính. "Đăng form" là nút riêng (nút tròn trên điện thoại, nút lớn trên máy tính).
 // tour: điểm neo data-tour của hướng dẫn sử dụng (lib/tour.ts); cả thanh bên và thanh dưới cùng mang.
 type NavItem = { href: string; label: string; short: string; icon: IconName; match: string[]; tour?: string };
 
+// Batch UX3 (ngoại lệ Hạo chốt 06/12, hướng C, xem CLAUDE.md): đã mở thu tiền thì có mục "Gói Tăng tốc" riêng.
+// Máy tính: mục thứ 5 ở thanh bên. Điện thoại: thanh dưới không đủ chỗ cho 5 mục (màn 360px), nên là nút
+// <BoostNavButton /> trên thanh đầu trang. Chưa mở thu tiền thì không có mục này, /pricing vẫn thuộc Tài khoản.
+const BOOST: NavItem = { href: "/pricing", label: "Gói Tăng tốc", short: "Gói", icon: "spark", match: ["/pricing"], tour: "nav-goi" };
+
+const ACCOUNT_MATCH = ["/account", "/wallet", "/profile", "/settings", "/admin", ...(PAID_ENABLED ? [] : ["/pricing"])];
+
 const MAIN: NavItem[] = [
   { href: "/surveys", label: "Khám phá", short: "Khám phá", icon: "explore", match: ["/surveys"] },
   { href: "/poster/surveys", label: "Form của tôi", short: "Form", icon: "forms", match: ["/poster"], tour: "nav-form" },
   { href: "/turns", label: "Lượt điền", short: "Lượt điền", icon: "turns", match: ["/turns"], tour: "nav-luot" },
-  { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ["/account", "/wallet", "/profile", "/settings", "/pricing", "/admin"], tour: "nav-tai-khoan" },
+  { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ACCOUNT_MATCH, tour: "nav-tai-khoan" },
 ];
 
-// Lối tắt phụ trong cột trái trên máy tính. Không có mục Gói Tăng tốc: lời chào bán chỉ ở 3 thời điểm (Batch A6, B1b).
+const SIDE: NavItem[] = PAID_ENABLED ? [...MAIN.slice(0, 3), BOOST, MAIN[3]] : MAIN;
+
+// Lối tắt phụ trong cột trái trên máy tính.
 const SUB: { href: string; label: string; icon: IconName }[] = [
   { href: "/wallet", label: "Ví xu", icon: "wallet" },
   { href: "/settings", label: "Cài đặt", icon: "gear" },
@@ -37,6 +47,31 @@ const PLUS = (
   </svg>
 );
 
+/**
+ * Batch UX3: nút "Gói Tăng tốc" trên thanh đầu trang ở điện thoại (thanh dưới đã đủ 4 mục + nút Đăng form).
+ * Màn hẹp hơn 400px (đo 06/12: iPhone 390px kèm 3 chữ số xu thì tràn 8px) chỉ hiện biểu tượng, aria-label vẫn đọc đủ tên. Chưa mở thu tiền thì không hiện.
+ */
+export function BoostNavButton() {
+  const pathname = usePathname();
+  if (!PAID_ENABLED) return null;
+  const active = under(pathname, BOOST.href);
+  return (
+    <Link
+      href={BOOST.href}
+      aria-label={BOOST.label}
+      aria-current={active ? "page" : undefined}
+      data-tour={BOOST.tour}
+      className={cn(
+        "press shadow-soft flex h-9 min-w-9 flex-none items-center justify-center gap-1 rounded-full px-2 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[400px]:pl-2 min-[400px]:pr-2.5",
+        active ? "bg-butter" : "bg-butter-soft",
+      )}
+    >
+      <Icon name={BOOST.icon} size={18} />
+      <span className="hidden min-[400px]:inline">{BOOST.label}</span>
+    </Link>
+  );
+}
+
 export function AppNav({ variant }: { variant: "side" | "bottom" }) {
   const pathname = usePathname();
   const postActive = under(pathname, "/poster/surveys/new");
@@ -53,7 +88,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
           {PLUS}
           Đăng form
         </Link>
-        {MAIN.map((item) => {
+        {SIDE.map((item) => {
           const active = isActive(pathname, item);
           return (
             <Link

@@ -9,6 +9,9 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 | `chung` | `/surveys` (Khám phá) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn chung (`/surveys?tour=chung`) |
 | `dang-form` | `/poster/surveys/new` (Đăng form) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn đăng form (`/poster/surveys/new?tour=dang-form`) |
 | `tai-khoan` | `/account` (Tài khoản) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn trang Tài khoản (`/account?tour=tai-khoan`) |
+| `goi-tang-toc` | `/pricing` (Gói Tăng tốc), chỉ khi đã mở thu tiền | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn Gói Tăng tốc (`/pricing?tour=goi-tang-toc`) |
+
+`goi-tang-toc` thêm ở Batch UX3 (06/12, hướng C, xem CLAUDE.md): Gói Tăng tốc là gì, giá và số lượt (`goi-gia`), mua cho form nào (`goi-mua`), thanh toán và người nhận tiền (`goi-thanh-toan`), đơn của bạn (`goi-don`, chỉ khi đã có đơn), giao lượt và hoàn tiền (`goi-hoi-dap`). Chưa mở thu tiền thì trang `/pricing` không có neo `goi-gia`, tour không chạy. Tour `chung` có thêm bước `nav-goi` chỉ vào mục Gói Tăng tốc (thanh bên trên máy tính, nút trên thanh đầu trang ở điện thoại); chưa mở thu tiền thì bước này bị bỏ qua.
 
 `tai-khoan` thêm ở Batch UX2 (06/12): giới thiệu xu, dòng **Bảng giá Gói Tăng tốc** (ngoại lệ nhóm chốt, xem CLAUDE.md), đơn Gói Tăng tốc (chỉ khi đã có đơn), hồ sơ, cài đặt, góp ý. Tour `chung` có thêm bước `nav-tai-khoan` chỉ vào mục Tài khoản trên thanh điều hướng. Người đã xem tour `chung` (khóa v1) không thấy bước mới này, nhưng sẽ thấy tour `tai-khoan` lần đầu mở trang Tài khoản.
 

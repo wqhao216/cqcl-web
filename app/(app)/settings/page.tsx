@@ -88,6 +88,10 @@ async function Body() {
         <LinkRow href="/surveys?tour=chung" label="Xem lại hướng dẫn chung" note="Các nút chính: xu, điền form, đăng form, thông báo" />
         <LinkRow href="/poster/surveys/new?tour=dang-form" label="Xem lại hướng dẫn đăng form" note="Từng phần của trang Đăng form" />
         <LinkRow href="/account?tour=tai-khoan" label="Xem lại hướng dẫn trang Tài khoản" note="Xu, bảng giá Gói Tăng tốc, hồ sơ, góp ý" />
+        {/* Batch UX3: tour trang Gói Tăng tốc chỉ chạy khi đã mở thu tiền */}
+        {PAID_ENABLED && (
+          <LinkRow href="/pricing?tour=goi-tang-toc" label="Xem lại hướng dẫn Gói Tăng tốc" note="Giá, cách mua, thanh toán, giao lượt và hoàn tiền" />
+        )}
       </Group>
 
       <Group title="Hỗ trợ">

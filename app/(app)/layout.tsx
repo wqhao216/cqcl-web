@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { AppNav } from "@/components/app-nav";
+import { AppNav, BoostNavButton } from "@/components/app-nav";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
 import { NotificationBell } from "@/components/notification-bell";
@@ -29,6 +29,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Wordmark height={24} />
           </Link>
           <div className="flex items-center gap-2">
+            {/* Batch UX3: chỉ hiện khi đã mở thu tiền (ngoại lệ hướng C, CLAUDE.md) */}
+            <Suspense fallback={null}><BoostNavButton /></Suspense>
             <Suspense fallback={null}><NotificationBell /></Suspense>
             <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-full bg-muted" />}>
               <HeaderPoints />

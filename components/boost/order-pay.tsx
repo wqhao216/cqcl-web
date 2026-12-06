@@ -6,7 +6,17 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { rpc, vnd } from "@/lib/cqcl";
-import { BANK, BOOST_SUPPORT_EMAIL, REFUND_POLICY_HREF, boostErrorText, secondsLeft, vietqrUrl, type Bank, type BoostOrder } from "@/lib/boost";
+import {
+  BANK,
+  BOOST_SUPPORT_EMAIL,
+  REFUND_POLICY_HREF,
+  boostErrorText,
+  payeeNote,
+  secondsLeft,
+  vietqrUrl,
+  type Bank,
+  type BoostOrder,
+} from "@/lib/boost";
 
 export function CopyText({ value, label, mono }: { value: string; label: string; mono?: boolean }) {
   const [ok, setOk] = useState(false);
@@ -85,6 +95,8 @@ export function OrderPay({
   const left = now === null ? null : secondsLeft(order.qr_expires_at, now);
   const expired = left !== null && left <= 0;
   const qr = vietqrUrl(order, bank);
+  // Batch PG: thiếu biến BANK (kể cả trang minh họa) thì không hiện thẻ, để không có tên rỗng
+  const payee = payeeNote(bank);
 
   async function markPaid() {
     if (busy || expired) return;
@@ -138,6 +150,14 @@ export function OrderPay({
         <CopyText label="Số tiền" value={String(order.amount_vnd)} />
         <CopyText label="Nội dung" value={order.transfer_code ?? ""} mono />
       </div>
+      {payee && (
+        <div className="t-foot space-y-1 rounded-2xl bg-warning-soft px-4 py-3">
+          <p>{payee}</p>
+          <p>
+            Tên chủ tài khoản trong app ngân hàng phải là <b>{bank.holder}</b>. Khác tên thì đừng chuyển và báo {BOOST_SUPPORT_EMAIL}.
+          </p>
+        </div>
+      )}
       <p className="t-cap c2">
         Ghi đúng nội dung <b className="font-mono text-foreground">{order.transfer_code}</b> và đúng số tiền để Fillback nhận ra đơn. Mỗi đơn có một
         nội dung riêng, không dùng lại cho đơn khác.

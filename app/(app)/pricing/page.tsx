@@ -9,7 +9,7 @@ import { OrderList } from "@/components/boost/order-list";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
 import { BUYABLE_STATUS, LENGTH_TIERS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
-import { BOOST_LABEL, type BoostOrder } from "@/lib/boost";
+import { BOOST_LABEL, COURSE_PROJECT_NOTE, REFUND_POLICY_HREF, payeeNote, type BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Tăng tốc" };
@@ -25,6 +25,7 @@ export default function PricingPage({ searchParams }: { searchParams: Search }) 
     return (
       <div className="space-y-6">
         <FreePilot />
+        <PaymentNote />
         {/* Đơn đã có (nếu sau Paid GO lại tắt cờ) vẫn phải theo dõi được tới khi quyết toán và hoàn tiền */}
         <Suspense fallback={null}>
           <MyOrders />
@@ -39,7 +40,8 @@ export default function PricingPage({ searchParams }: { searchParams: Search }) 
         <p className="t-cap c2">Bảng giá</p>
         <h1 className="t-lt mt-1 max-w-[600px]">Chọn gói phù hợp với tiến độ khảo sát</h1>
         <p className="t-sub mt-2 max-w-[560px] text-foreground/80">
-          Đổi lượt điền trong cộng đồng hoàn toàn miễn phí. Cần đủ mẫu gấp thì mua thêm lượt, chỉ trả cho lượt được duyệt.
+          Đổi lượt điền trong cộng đồng hoàn toàn miễn phí. Cần đủ mẫu gấp thì mua thêm lượt: trả trước, lượt không giao được hoàn tiền theo
+          đơn giá.
         </p>
       </section>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
@@ -66,6 +68,27 @@ function FreePilot() {
         Điền form kiếm xu
       </a>
     </section>
+  );
+}
+
+/**
+ * Batch PG: ghi chú ngay dưới bảng giá. Câu dự án môn học luôn hiện (điều kiện giảng viên, Bảng 16).
+ * Câu người nhận tiền chỉ hiện khi đã mở thu tiền và đủ 4 biến BANK (tên đọc từ biến, không ghi cứng).
+ */
+function PaymentNote() {
+  const payee = PAID_ENABLED ? payeeNote() : null;
+  return (
+    <aside className="card-soft mx-auto max-w-[880px] space-y-1.5 px-6 py-4">
+      <p className="t-sub">{COURSE_PROJECT_NOTE}</p>
+      {payee && <p className="t-sub">{payee}</p>}
+      <p className="t-foot c2">
+        Xem{" "}
+        <a href={REFUND_POLICY_HREF} className="font-semibold text-foreground underline underline-offset-2">
+          Chính sách thanh toán và hoàn tiền
+        </a>
+        .
+      </p>
+    </aside>
   );
 }
 
@@ -191,6 +214,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
           />
         </PlanCard>
       </div>
+      <PaymentNote />
       <p className="t-foot c2 text-center">
         Cần số lượng lớn cho cả lớp hoặc nhóm nghiên cứu?{" "}
         <a

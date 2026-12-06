@@ -111,3 +111,20 @@ Câu trả lời bạn gửi tới Google Form thuộc quyền quản lý của 
 ### 10. Thay đổi thông báo
 
 Khi thông báo này thay đổi, Fillback đăng bản mới trên trang này kèm ngày cập nhật trước khi áp dụng.
+
+---
+
+## Chính sách thanh toán và hoàn tiền
+
+Nguồn: `app/legal/refund/page.tsx`. Chỉ chép mục mới; mục 1 đến 6 và mục Kênh liên hệ (nay là mục 8) giữ nguyên.
+
+### 7. Đơn vị bán và tài khoản nhận tiền
+
+> Thêm 06/12, chờ nhóm duyệt (Batch PG). Nguồn: Product Document 1.0, Bảng 13 vai trò Thanh toán; Bảng 16 điều kiện giảng viên.
+
+Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử đến ngày 15/12/2026. Tiền chuyển vào tài khoản cá nhân của `{NEXT_PUBLIC_BANK_HOLDER}` (`{NEXT_PUBLIC_BANK_NAME}`), thành viên nhóm phụ trách thanh toán và hoàn tiền. Fillback chỉ nhận tiền qua mã QR trong ứng dụng, vào đúng tài khoản này. Fillback không nhắn tin hay gọi điện yêu cầu chuyển khoản. Mọi khoản thanh toán đều đi qua mã QR trong ứng dụng, mỗi đơn có một nội dung chuyển khoản riêng. Người phụ trách thanh toán cũng là người chuyển tiền hoàn, vào đúng tài khoản bạn đã dùng để thanh toán.
+
+Ghi chú cho nhóm:
+- Tên chủ tài khoản và tên ngân hàng trên trang thật lấy từ biến môi trường trên Vercel, không ghi cứng trong code hay tài liệu.
+- Khi chưa nhập đủ 4 biến `NEXT_PUBLIC_BANK_*`, câu thứ hai được thay bằng: "Tài khoản nhận tiền hiện trong mã QR của từng đơn."
+- Cùng câu dự án môn học và câu người nhận tiền cũng hiện ở trang Gói, bảng mua (bản rút gọn: "Fillback là dự án môn học của nhóm sinh viên, đang chạy thử.") và màn mã QR (kèm: "Tên chủ tài khoản trong app ngân hàng phải là `{NEXT_PUBLIC_BANK_HOLDER}`. Khác tên thì đừng chuyển và báo fillback.team@gmail.com.").

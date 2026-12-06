@@ -18,11 +18,11 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Dữ liệu Fillback thu thập",
     paragraphs: [
-      "Từ tài khoản Google: địa chỉ email.",
+      "Từ tài khoản Google: địa chỉ email, tên hiển thị và ảnh đại diện do Google cung cấp khi bạn đăng nhập.",
       "Khi đăng ký: xác nhận bạn đủ 18 tuổi và thời điểm bạn đồng ý Điều khoản sử dụng và thông báo này.",
       "Hồ sơ bắt buộc: trường học, năm học, nhóm ngành. Hồ sơ không bắt buộc: giới tính, độ tuổi, tình trạng đi làm, nhu cầu và lựa chọn nhận lời mời khảo sát.",
       "Khi bạn dùng dịch vụ: form bạn đăng, kể cả danh sách email bạn muốn loại trừ; lượt bạn điền gồm Mã Fillback, thời điểm bắt đầu và báo đã gửi, kết quả câu sàng lọc và cờ kiểm tra; lịch sử xu; khiếu nại, góp ý và thông báo; một số sự kiện sử dụng như việc xem hoặc bấm vào lời chào Gói Tăng tốc.",
-      "Khi bạn mua Gói Tăng tốc: mã chuyển khoản, số tiền và thông tin tài khoản chuyển tiền hiện trên sao kê, để xác nhận thanh toán và hoàn tiền.",
+      "Khi bạn mua Gói Tăng tốc: mã chuyển khoản và số tiền. Để hoàn tiền đúng tài khoản đã chuyển, nhóm Thanh toán xem tên và số tài khoản chuyển tiền trên sao kê ngân hàng của Fillback và không nhập vào hệ thống.",
       "Fillback không thu số điện thoại, mã số sinh viên hay ảnh thẻ.",
     ],
   },
@@ -47,7 +47,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Ai thấy dữ liệu của bạn",
     paragraphs: [
-      "Người đăng form không thấy email hay hồ sơ của người điền, chỉ thấy mã lượt, trạng thái và cờ kiểm tra. Người điền không thấy email của người đăng. Nhóm vận hành xem dữ liệu khi duyệt form, đối soát, xử lý khiếu nại, thanh toán hoặc yêu cầu của bạn. Fillback không bán và không chia sẻ dữ liệu cho bên khác, trừ các nhà cung cấp hạ tầng: Supabase lưu cơ sở dữ liệu và xử lý đăng nhập, Vercel chạy website, Google cung cấp đăng nhập và nhận câu trả lời gửi tới Google Form.",
+      "Người đăng form không thấy email hay hồ sơ của người điền, chỉ thấy mã lượt, trạng thái, thời gian điền, số xu và cờ kiểm tra. Người điền không thấy email của người đăng. Nhóm vận hành xem dữ liệu khi duyệt form, đối soát, xử lý khiếu nại, thanh toán hoặc yêu cầu của bạn. Fillback không bán và không chia sẻ dữ liệu cho bên khác, trừ các nhà cung cấp hạ tầng: Supabase lưu cơ sở dữ liệu và xử lý đăng nhập, Vercel chạy website, Google cung cấp đăng nhập và nhận câu trả lời gửi tới Google Form. Khi bạn mua Gói Tăng tốc, mã QR chuyển khoản được tạo qua dịch vụ VietQR.",
     ],
   },
   {
@@ -59,7 +59,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Quyền của bạn",
     paragraphs: [
-      "Bạn xem và sửa hồ sơ ở trang Hồ sơ. Bạn có thể yêu cầu bản sao dữ liệu, sửa dữ liệu, xóa tài khoản hoặc rút đồng ý qua email fillback.team@gmail.com. Fillback xác nhận yêu cầu trong 72 giờ.",
+      "Bạn xem và sửa hồ sơ ở trang Hồ sơ. Bạn có thể yêu cầu bản sao dữ liệu, sửa dữ liệu, xóa tài khoản hoặc rút đồng ý qua email fillback.team@gmail.com. Fillback xác nhận yêu cầu trong 72 giờ và thực hiện trong 7 ngày.",
     ],
   },
   {

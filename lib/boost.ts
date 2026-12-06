@@ -143,6 +143,21 @@ export function bankReady(bank: Bank = BANK): boolean {
   return !!(bank.id && bank.name && bank.account && bank.holder);
 }
 
+// Batch PG (điều kiện Paid GO, Bảng 16): giảng viên cho thu tiền khi website nói rõ đây là dự án môn học
+// ở mọi chỗ người dùng thấy giá hoặc trả tiền. Câu chuẩn khớp Điều khoản sử dụng mục 1. Dùng lại đúng chữ, không viết lại.
+export const COURSE_PROJECT_NOTE =
+  "Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử đến ngày 15/12/2026.";
+
+/**
+ * Câu người nhận tiền: tiền vào tài khoản CÁ NHÂN của một thành viên nhóm, nên phải nói rõ để người mua đối chiếu
+ * tên trên mã QR và chống giả mạo. Tên lấy từ biến môi trường (BANK), không ghi cứng. Thiếu biến thì trả null
+ * để không chỗ nào hiện tên rỗng.
+ */
+export function payeeNote(bank: Bank = BANK): string | null {
+  if (!bankReady(bank)) return null;
+  return `Tiền chuyển vào tài khoản cá nhân của ${bank.holder} (${bank.name}), thành viên nhóm phụ trách thanh toán và hoàn tiền. Fillback chỉ nhận tiền qua mã QR trong ứng dụng, vào đúng tài khoản này.`;
+}
+
 /** Ảnh mã VietQR: số tiền và nội dung lấy từ đơn database trả về, mỗi đơn đúng 1 nội dung (mã chuyển khoản). */
 export function vietqrUrl(o: Pick<BoostOrder, "amount_vnd" | "transfer_code">, bank: Bank = BANK): string | null {
   if (!bankReady(bank) || !o.transfer_code || !(o.amount_vnd > 0)) return null;

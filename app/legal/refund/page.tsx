@@ -5,6 +5,7 @@
 // Không viết cam kết pháp lý, số tiền hay mốc thời gian vào phần nội dung: các con số trong dòng hướng dẫn chỉ là gợi ý để nhóm đối chiếu.
 import type { Metadata } from "next";
 import { LegalLinks } from "@/components/legal-links";
+import { COURSE_PROJECT_NOTE, payeeNote } from "@/lib/boost";
 
 type Section = {
   title: string;
@@ -60,6 +61,18 @@ const SECTIONS: Section[] = [
     guide:
       "Ghi thời hạn chuyển tiền hoàn, hoàn vào tài khoản nào và trường hợp chuyển khoản sai số tiền hoặc sai nội dung. Gợi ý: hoàn trong 7 ngày kể từ ngày quyết toán, vào tài khoản đã thanh toán, có lưu chứng từ; chuyển sai thì liên hệ trong 2 giờ (08:00–22:00). Nhóm cân nhắc có công bố mốc hoàn chậm nhất của đợt pilot hay không.",
     source: "Mục 3.5 (đoạn cuối và dòng chuyển khoản sai); Bảng 13, vai trò Thanh toán",
+  },
+  // Batch PG (06/12): người nhận tiền đọc từ biến NEXT_PUBLIC_BANK_* (gắn lúc build), không ghi cứng tên hay số tài khoản.
+  {
+    title: "Đơn vị bán và tài khoản nhận tiền",
+    body: [
+      COURSE_PROJECT_NOTE,
+      payeeNote() ?? "Tài khoản nhận tiền hiện trong mã QR của từng đơn.",
+      "Fillback không nhắn tin hay gọi điện yêu cầu chuyển khoản. Mọi khoản thanh toán đều đi qua mã QR trong ứng dụng, mỗi đơn có một nội dung chuyển khoản riêng. Người phụ trách thanh toán cũng là người chuyển tiền hoàn, vào đúng tài khoản bạn đã dùng để thanh toán.",
+    ].join(" "),
+    guide:
+      "Ghi rõ Fillback là dự án môn học của nhóm sinh viên, tiền chuyển vào tài khoản cá nhân của thành viên nhóm phụ trách thanh toán (tên đọc từ biến môi trường), và Fillback chỉ nhận tiền qua mã QR trong ứng dụng.",
+    source: "Bảng 13 vai trò Thanh toán; Bảng 16 điều kiện giảng viên",
   },
   {
     title: "Kênh liên hệ",

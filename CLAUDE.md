@@ -3,7 +3,7 @@
 ## Dự án
 Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12, Paid GO sớm nhất 09/12). Người dùng thật, xu thật, sau này có tiền thật.
 
-Stack: Next.js (App Router) + Supabase (Postgres, RLS, hàm security definer) + Vercel. Tác vụ định kỳ: GitHub Actions `.github/workflows/fillback-sync.yml` gọi `/api/google-form/sync` mỗi 5 phút (thay cho pg_cron; giữ cách này).
+Stack: Next.js (App Router) + Supabase (Postgres, RLS, hàm security definer) + Vercel. Tác vụ định kỳ: pg_cron trong Supabase, job `fillback-deadlines` mỗi 5 phút gọi `public.fn__run_scheduled()` (Batch CRON). GitHub Actions `.github/workflows/fillback-sync.yml` chỉ còn chạy tay dự phòng (workflow_dispatch) qua `/api/google-form/sync`.
 
 Người làm việc với em là Hạo (sinh viên năm 3, nền tảng code chưa vững). Sau mỗi batch, giải thích ngắn bằng tiếng Việt: mỗi thay đổi làm gì, vì sao đặt ở đó.
 

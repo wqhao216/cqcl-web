@@ -1,9 +1,12 @@
 // Đọc câu trả lời mới từ các Google Form đã kết nối robot, tự chấm câu bẫy và tự đối soát.
 // Gọi theo 2 cách:
-//   1. Lịch chạy (GitHub Actions mỗi 5 phút): header Authorization: Bearer <CRON_SECRET>, đọc mọi form.
+//   1. Chạy tay dự phòng (GitHub Actions, workflow_dispatch): header Authorization: Bearer <CRON_SECRET>,
+//      đọc mọi form. Lịch chính mỗi 5 phút là pg_cron trong Supabase (job 'fillback-deadlines' gọi
+//      fn__run_scheduled, Batch CRON), không đi qua route này.
 //      Lần này cũng chạy fn_run_deadlines: hết giữ chỗ, tạm dừng form chưa dán mã, tự chấp nhận,
 //      chuyển vận hành, đóng form quá hạn (mốc lấy từ bảng app_config, mỗi lần chạy ghi 1 dòng job_runs).
 //      Sau đó chạy fn_run_boost_orders (Batch B1a): QR hết hạn, đóng giao, quyết toán đơn Gói Tăng tốc.
+//      Hai hàm lấy cùng khóa với pg_cron: nếu pg_cron đang chạy thì trả { skipped: true }, không chạy chồng.
 //   2. Người dùng đã đăng nhập (vừa bấm "Tôi đã gửi form"): body { surveyId }, chỉ đọc form đó.
 import { NextResponse } from "next/server";
 import { countWrong, type Trap } from "@/lib/form-schema";
@@ -13,7 +16,8 @@ import { createClient } from "@/lib/supabase/server";
 type Target = { survey_id: string; form_id: string; question_id: string; synced_at: string | null; traps: Trap[]; trap_limit: number };
 type SubmitResult = { result: string; code?: string; turn_id?: string };
 type Deadlines = {
-  run_id: number;
+  skipped?: boolean;
+  run_id: number | null;
   holds_expired: number;
   forms_paused: number;
   auto_accepted: number;
@@ -21,7 +25,7 @@ type Deadlines = {
   forms_closed: number;
   error: string | null;
 };
-type BoostRun = { payments_expired: number; deliveries_closed: number; orders_settled: number; error: string | null };
+type BoostRun = { skipped?: boolean; payments_expired: number; deliveries_closed: number; orders_settled: number; error: string | null };
 
 export const maxDuration = 60;
 
@@ -48,6 +52,7 @@ export async function POST(request: Request) {
       console.error("[fillback-sync] fn_run_deadlines lỗi:", runError.message);
     } else {
       deadlines = data as Deadlines;
+      if (deadlines?.skipped) console.info("[fillback-sync] pg_cron đang chạy tác vụ định kỳ, lần chạy tay này bỏ qua.");
       if (deadlines?.error) {
         deadlineError = deadlines.error;
         console.error(`[fillback-sync] fn_run_deadlines (job_runs #${deadlines.run_id}) có khối lỗi:`, deadlines.error);

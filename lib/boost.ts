@@ -6,6 +6,9 @@ import { errorCode, formatDate, vnd } from "@/lib/cqcl";
 /** Hộp thư nhận báo chuyển khoản trễ hoặc sai (Product Document Bảng 13: email hỗ trợ chính thức). Đổi ở đây là đủ. */
 export const BOOST_SUPPORT_EMAIL = "fillback.team@gmail.com";
 
+/** Trang Chính sách thanh toán và hoàn tiền (Batch B2). Luồng mua mở trang này ở tab mới để không mất đơn đang làm. */
+export const REFUND_POLICY_HREF = "/legal/refund";
+
 /** Nhãn thẻ form còn suất Paid (Product Document mục 3.4 và E5). */
 export const BOOST_LABEL = "Tăng tốc · gấp đôi xu";
 

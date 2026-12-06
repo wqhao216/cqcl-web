@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { rpc, vnd } from "@/lib/cqcl";
-import { BANK, BOOST_SUPPORT_EMAIL, boostErrorText, secondsLeft, vietqrUrl, type Bank, type BoostOrder } from "@/lib/boost";
+import { BANK, BOOST_SUPPORT_EMAIL, REFUND_POLICY_HREF, boostErrorText, secondsLeft, vietqrUrl, type Bank, type BoostOrder } from "@/lib/boost";
 
 export function CopyText({ value, label, mono }: { value: string; label: string; mono?: boolean }) {
   const [ok, setOk] = useState(false);
@@ -34,6 +34,19 @@ export function CopyText({ value, label, mono }: { value: string; label: string;
         )}
       </span>
     </div>
+  );
+}
+
+/** Batch B2: link tới Chính sách thanh toán và hoàn tiền, đặt ngay dưới nút xác nhận đơn và nút đã chuyển khoản. */
+export function PolicyNote() {
+  return (
+    <p className="t-cap c2 text-center">
+      Trước khi chuyển khoản, xem{" "}
+      <a href={REFUND_POLICY_HREF} target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">
+        Chính sách thanh toán và hoàn tiền
+      </a>
+      .
+    </p>
   );
 }
 
@@ -148,6 +161,7 @@ export function OrderPay({
       >
         {busy ? "Đang gửi..." : "Tôi đã chuyển khoản"}
       </button>
+      <PolicyNote />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { InviteToggle } from "@/components/account/invite-toggle";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon } from "@/components/brand/icons";
+import { PAID_ENABLED } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Cài đặt" };
@@ -101,6 +102,8 @@ async function Body() {
       <Group title="Pháp lý">
         <LinkRow href="/legal/terms" label="Điều khoản sử dụng" />
         <LinkRow href="/legal/data-notice" label="Thông báo xử lý dữ liệu" />
+        {/* Batch B2: giai đoạn Free (cờ tắt) không hiện, để người dùng không gặp trang còn chỗ trống; vẫn vào được bằng URL */}
+        {PAID_ENABLED && <LinkRow href="/legal/refund" label="Chính sách thanh toán và hoàn tiền" />}
       </Group>
 
       <div className="card-soft overflow-hidden p-0">

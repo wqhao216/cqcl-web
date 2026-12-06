@@ -13,7 +13,7 @@ const MAIN: NavItem[] = [
   { href: "/surveys", label: "Khám phá", short: "Khám phá", icon: "explore", match: ["/surveys"] },
   { href: "/poster/surveys", label: "Form của tôi", short: "Form", icon: "forms", match: ["/poster"], tour: "nav-form" },
   { href: "/turns", label: "Lượt điền", short: "Lượt điền", icon: "turns", match: ["/turns"], tour: "nav-luot" },
-  { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ["/account", "/wallet", "/profile", "/settings", "/pricing", "/admin"] },
+  { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ["/account", "/wallet", "/profile", "/settings", "/pricing", "/admin"], tour: "nav-tai-khoan" },
 ];
 
 // Lối tắt phụ trong cột trái trên máy tính. Không có mục Gói Tăng tốc: lời chào bán chỉ ở 3 thời điểm (Batch A6, B1b).

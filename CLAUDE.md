@@ -1,7 +1,7 @@
 # Fillback (repo cqcl-web) · Bối cảnh cho Claude Code
 
 ## Dự án
-Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12, Paid GO sớm nhất 09/12). Người dùng thật, xu thật, sau này có tiền thật.
+Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12; Paid GO cũng mở 06/12 theo quyết định của nhóm, sớm hơn kế hoạch 09/12). Người dùng thật, xu thật, sau này có tiền thật.
 
 Stack: Next.js (App Router) + Supabase (Postgres, RLS, hàm security definer) + Vercel. Tác vụ định kỳ: pg_cron trong Supabase, job `fillback-deadlines` mỗi 5 phút gọi `public.fn__run_scheduled()` (Batch CRON). GitHub Actions `.github/workflows/fillback-sync.yml` chỉ còn chạy tay dự phòng (workflow_dispatch) qua `/api/google-form/sync`.
 
@@ -20,7 +20,7 @@ Gặp chỗ quy tắc tự mâu thuẫn hoặc thiếu, mà chỗ đó đụng t
 - Mỗi batch viết 1 file test `supabase/manual-tests/<ten>_test.sql` theo kiểu các file test đang có (khối DO, sai thì raise exception, chạy xong ra "Success. No rows returned"), phủ đủ tiêu chí "Xong khi" của batch. Test phải tự dọn dữ liệu hoặc chạy trong transaction rollback.
 - Không chạy `supabase db push`, `npm run gen:types`, `git push`, không merge. Được tạo nhánh và commit trong máy. Hạo tự đẩy code và chạy migration.
 - Không đọc, in hay ghi giá trị bí mật (PLUGIN_SECRET, CRON_SECRET, khóa Google, khóa service role). Không thêm tiền tố NEXT_PUBLIC_ cho biến bí mật. Không commit `.env.local`. Robot Google Form giữ TẮT: không đặt GOOGLE_SA_EMAIL, GOOGLE_SA_PRIVATE_KEY, NEXT_PUBLIC_ROBOT_EMAIL.
-- Thu tiền giữ TẮT: `NEXT_PUBLIC_PAID_ENABLED` và `app_settings.paid_enabled` vẫn là false. Batch A không được mở bất kỳ luồng thu tiền nào.
+- Thu tiền ĐANG BẬT từ 06/12 (nhóm quyết định; Hạo chạy Khối B trong `docs/sql/paid-go-switch.sql`). Batch code không tự đổi `NEXT_PUBLIC_PAID_ENABLED` hay `app_settings.paid_enabled`: bật hay tắt chỉ qua file công tắc đó và Vercel, do Hạo làm.
 - Chữ trên giao diện: tiếng Việt, dùng "form", "xu", "Mã Fillback", "lượt". Không hiện "điểm" (nghĩa xu) hay "CQCL". Giờ theo Asia/Ho_Chi_Minh.
 - Gọi RPC theo kiểu đang dùng trong `lib/cqcl.ts` (hàm `rpc`). Báo lỗi theo mã lỗi có sẵn trong `lib/errors.ts`, thêm mã mới vào đó nếu cần.
 - Kết thúc mỗi batch phải chạy `npm run lint`, `npx tsc --noEmit`, `npm run build` và sửa cho sạch.
@@ -88,6 +88,7 @@ Gói Tăng tốc (sau Paid GO)
   (a) thiếu xu khi gửi duyệt;
   (b) còn dưới 72 giờ tới hạn chót mà chưa đạt 70% mục tiêu;
   (c) form tạm dừng vì hết suất.
+- Ngoại lệ nhóm chốt 06/12 (hướng B): trang Tài khoản có dòng "Bảng giá Gói Tăng tốc" dẫn tới /pricing, và hướng dẫn trang Tài khoản giới thiệu dòng đó. Đây là thông tin người dùng tự mở, không phải lời chào bán. Không thêm Gói Tăng tốc vào menu chính hay chỗ khác.
 - Trước Paid GO, đúng 3 thời điểm đó hiện thẻ "Gói Tăng tốc sắp mở" và nút "Báo tôi khi mở bán". Không hiện mã QR, không hứa số lượt.
 
 Vận hành và dữ liệu

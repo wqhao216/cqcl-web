@@ -6,12 +6,13 @@ import { Icon, type IconName } from "@/components/brand/icons";
 import { cn } from "@/lib/utils";
 
 // 4 mục chính. "Đăng form" là nút riêng (nút tròn trên điện thoại, nút lớn trên máy tính).
-type NavItem = { href: string; label: string; short: string; icon: IconName; match: string[] };
+// tour: điểm neo data-tour của hướng dẫn sử dụng (lib/tour.ts); cả thanh bên và thanh dưới cùng mang.
+type NavItem = { href: string; label: string; short: string; icon: IconName; match: string[]; tour?: string };
 
 const MAIN: NavItem[] = [
   { href: "/surveys", label: "Khám phá", short: "Khám phá", icon: "explore", match: ["/surveys"] },
-  { href: "/poster/surveys", label: "Form của tôi", short: "Form", icon: "forms", match: ["/poster"] },
-  { href: "/turns", label: "Lượt điền", short: "Lượt điền", icon: "turns", match: ["/turns"] },
+  { href: "/poster/surveys", label: "Form của tôi", short: "Form", icon: "forms", match: ["/poster"], tour: "nav-form" },
+  { href: "/turns", label: "Lượt điền", short: "Lượt điền", icon: "turns", match: ["/turns"], tour: "nav-luot" },
   { href: "/account", label: "Tài khoản", short: "Tài khoản", icon: "profile", match: ["/account", "/wallet", "/profile", "/settings", "/pricing", "/admin"] },
 ];
 
@@ -46,6 +47,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
         <Link
           href="/poster/surveys/new"
           aria-current={postActive ? "page" : undefined}
+          data-tour="dang-form"
           className="press bg-fab mb-3 flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-bold shadow-[0_8px_18px_rgba(111,143,232,0.28)]"
         >
           {PLUS}
@@ -58,6 +60,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
+              data-tour={item.tour}
               className={cn(
                 "press flex min-h-[44px] items-center gap-3 rounded-full px-4 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-secondary font-semibold text-foreground" : "text-foreground/80 hover:bg-black/[0.04]",
@@ -103,6 +106,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               aria-label={item.label}
+              data-tour={item.tour}
               className={cn(
                 "press flex h-11 items-center gap-1.5 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 active ? "bg-secondary pl-3 pr-3.5" : "w-11 justify-center text-foreground/75",
@@ -118,6 +122,7 @@ export function AppNav({ variant }: { variant: "side" | "bottom" }) {
         href="/poster/surveys/new"
         aria-label="Đăng form"
         aria-current={postActive ? "page" : undefined}
+        data-tour="dang-form"
         className="press bg-fab flex h-14 w-14 flex-none items-center justify-center rounded-full text-foreground shadow-[0_10px_22px_rgba(111,143,232,0.35),inset_0_1px_0_rgba(255,255,255,0.6)]"
       >
         {PLUS}

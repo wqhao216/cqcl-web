@@ -26,6 +26,14 @@ type Item = {
 
 type WalletLite = { available: number; locked: number; in_funds: number } | null;
 
+// Phần cần cho dải nhắc lượt đang điền dở (fn_my_turns, xem app/(app)/turns/page.tsx)
+type TurnLite = { id: string; status: string; hold_until: string; title: string | null; share_slug: string | null };
+
+/** "14:05" theo giờ Việt Nam */
+function vnTime(iso: string): string {
+  return new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+}
+
 const TINTS = ["bg-butter-soft", "bg-peri-soft", "bg-peach-soft"];
 const ICONS: IconName[] = ["post", "explore", "forms"];
 
@@ -41,12 +49,19 @@ export default function SurveysPage() {
 
 async function Body() {
   const supabase = await createClient();
-  const [items, mine, wallet] = await Promise.all([
+  const [items, mine, wallet, turns] = await Promise.all([
     rpc<Item[]>(supabase, "fn_list_surveys_for_me"),
     rpc<MySurvey[]>(supabase, "fn_my_surveys").catch(() => [] as MySurvey[]),
     rpc<WalletLite>(supabase, "fn_my_wallet").catch(() => null),
+    // Lỗi thì bỏ qua, không hiện dải nhắc
+    rpc<TurnLite[]>(supabase, "fn_my_turns").catch(() => [] as TurnLite[]),
   ]);
   const active = mine.find((s) => s.status === "open" || s.status === "paused");
+  // Lượt đang điền còn giờ giữ chỗ (fn_my_turns đã đổi lượt quá giờ thành hold_expired). Nhiều lượt: lấy lượt hết hạn sớm nhất.
+  const now = Date.now();
+  const filling = (turns ?? [])
+    .filter((t) => t.status === "filling" && t.share_slug && new Date(t.hold_until).getTime() > now)
+    .sort((a, b) => new Date(a.hold_until).getTime() - new Date(b.hold_until).getTime())[0];
 
   return (
     <>
@@ -60,6 +75,7 @@ async function Body() {
             href="/wallet"
             className="press shadow-soft flex flex-none items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-4"
             aria-label={`Ví: ${wallet.available} xu dùng được`}
+            data-tour="xu"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-butter text-sm font-extrabold">★</span>
             <span className="text-[15px] font-extrabold">{wallet.available}</span>
@@ -69,7 +85,8 @@ async function Body() {
 
       {active ? <MyFormCard s={active} /> : <PostCta available={wallet?.available ?? 0} />}
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-tour="danh-sach">
+        {filling && <FillingReminder t={filling} />}
         <div className="flex items-baseline justify-between">
           <h2 className="t-t2">Hợp với bạn</h2>
           {items.length > 0 && <span className="t-foot c2">{items.length} form</span>}
@@ -142,10 +159,28 @@ function PostCta({ available }: { available: number }) {
   );
 }
 
+/** Batch UX1: nhắc lượt đang điền dở. Thẻ trắng viền mảnh, không thêm bg-glow (trang đã có 1 thẻ nổi bật). */
+function FillingReminder({ t }: { t: TurnLite }) {
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-3xl border border-border bg-card px-5 py-4">
+      <p className="t-sub min-w-0 flex-1">
+        Bạn đang điền dở <b>“{t.title || "Form không có tiêu đề"}”</b>. Giữ chỗ tới {vnTime(t.hold_until)}.
+      </p>
+      <Link
+        href={`/s/${t.share_slug}`}
+        className="press inline-flex h-10 flex-none items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground"
+      >
+        Tiếp tục
+      </Link>
+    </div>
+  );
+}
+
 function SurveyRow({ s, i }: { s: Item; i: number }) {
   return (
     <Link
       href={`/s/${s.share_slug}`}
+      data-tour={i === 0 ? "form-dau-tien" : undefined}
       className="press shadow-soft group flex items-center gap-3.5 rounded-3xl bg-card p-3.5 pr-4 transition-shadow hover:shadow-md"
     >
       <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${TINTS[i % 3]}`}>

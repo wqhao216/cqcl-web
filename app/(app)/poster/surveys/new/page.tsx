@@ -22,10 +22,19 @@ export default function NewSurveyPage() {
 
 async function Body() {
   const supabase = await createClient();
-  const [{ schools, majorGroups }, mine] = await Promise.all([
+  const [{ schools, majorGroups }, mine, wallet] = await Promise.all([
     loadCatalogs(),
     // Đọc lỗi thì bỏ qua: lúc bấm Gửi duyệt form vẫn kiểm tra lại.
     rpc<MySurvey[]>(supabase, "fn_my_surveys").catch(() => [] as MySurvey[]),
+    // Số xu để báo sớm khi thiếu. Cùng wallet_available mà fn_submit_survey so. Lỗi thì không hiện.
+    rpc<{ available: number } | null>(supabase, "fn_my_wallet").catch(() => null),
   ]);
-  return <SurveyForm schools={schools} majorGroups={majorGroups} activeForm={activeSurveyOf(mine)} />;
+  return (
+    <SurveyForm
+      schools={schools}
+      majorGroups={majorGroups}
+      activeForm={activeSurveyOf(mine)}
+      availablePoints={wallet?.available ?? null}
+    />
+  );
 }

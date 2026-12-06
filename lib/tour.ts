@@ -1,0 +1,167 @@
+// Batch UX1: hướng dẫn sử dụng từng bước (product tour). Xem docs/tour.md.
+// File này chỉ chứa dữ liệu và hàm thuần: danh sách bước, khóa localStorage, hàm tìm phần tử đang hiển thị.
+// Phần chạy driver.js ở components/tour/tour-launcher.tsx.
+//
+// Chữ trong tour đã đối chiếu với code và "Quy tắc sản phẩm" (CLAUDE.md): mức xu theo thời lượng,
+// 10 xu khởi đầu hạn 30 ngày, giữ chỗ 60 phút, khiếu nại 48 giờ, 1 form một lúc, mốc 72 giờ.
+
+/** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
+export const TOUR_VERSION = "v1";
+
+export type TourName = "chung" | "dang-form";
+
+export type TourStep = {
+  /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
+  anchor?: string;
+  title: string;
+  body: string;
+};
+
+export type Tour = {
+  /** Trang tự chạy tour lần đầu. */
+  path: string;
+  /** Neo báo nội dung trang (sau Suspense) đã tải xong; chờ neo này rồi mới bắt đầu. */
+  ready: string;
+  steps: TourStep[];
+};
+
+export const TOURS: Record<TourName, Tour> = {
+  chung: {
+    path: "/surveys",
+    ready: "danh-sach",
+    steps: [
+      {
+        title: "Chào mừng tới Fillback",
+        body: "Ở đây bạn điền form của người khác để kiếm xu, rồi dùng xu tìm người điền form của mình. Mất chưa tới 1 phút để xem qua các nút chính.",
+      },
+      {
+        anchor: "xu",
+        title: "Số xu của bạn",
+        body: "Tài khoản mới có sẵn 10 xu, dùng được ngay trong 30 ngày. Bấm vào đây để xem lịch sử xu.",
+      },
+      {
+        anchor: "danh-sach",
+        title: "Form hợp với bạn",
+        body: "Mỗi thẻ ghi thời lượng và số xu bạn nhận: 3–5 phút được 1 xu, 6–10 phút được 2 xu, 11–15 phút được 3 xu.",
+      },
+      {
+        anchor: "form-dau-tien",
+        title: "Điền một form",
+        // Câu sàng lọc không bắt buộc với người đăng, nên ghi "nếu có"
+        body: "Bấm vào thẻ, trả lời câu sàng lọc nếu có rồi bấm Bắt đầu điền. Fillback giữ chỗ cho bạn 60 phút. Lượt được duyệt thì xu vào ví.",
+      },
+      {
+        anchor: "dang-form",
+        title: "Đăng form của bạn",
+        // Chỉ Google Form đọc được mới tự điền tiêu đề và thời lượng; nền tảng khác người đăng tự nhập
+        body: "Dán link form. Với Google Form, Fillback tự đọc tiêu đề và thời lượng. Nhóm Fillback mở thử và duyệt form trước khi cho người khác điền.",
+      },
+      {
+        anchor: "nav-form",
+        title: "Theo dõi form đã đăng",
+        body: "Xem số lượt đã nhận và các lượt cần bạn xem. Mỗi tài khoản chạy 1 form tại một thời điểm.",
+      },
+      {
+        anchor: "nav-luot",
+        title: "Lượt bạn đã điền",
+        body: "Xem lượt nào đang chờ, đã duyệt hay bị từ chối. Lượt bị từ chối được khiếu nại trong 48 giờ.",
+      },
+      {
+        anchor: "chuong",
+        title: "Thông báo",
+        body: "Fillback báo ở đây khi lượt của bạn được duyệt, form được mở, hoặc có việc cần bạn xử lý.",
+      },
+      {
+        title: "Sẵn sàng rồi",
+        body: "Bắt đầu bằng một form ngắn để kiếm xu đầu tiên. Bạn xem lại hướng dẫn này trong Cài đặt.",
+      },
+    ],
+  },
+  "dang-form": {
+    path: "/poster/surveys/new",
+    ready: "link-form",
+    steps: [
+      {
+        anchor: "link-form",
+        title: "Dán link form",
+        // Chỉ Google Form đọc được mới điền sẵn được tiêu đề, mô tả, thời lượng
+        body: "Dán link rồi bấm Kiểm tra. Fillback tự chọn cách điền phù hợp. Với Google Form đọc được, Fillback điền sẵn tiêu đề, mô tả và thời lượng.",
+      },
+      {
+        anchor: "so-luot",
+        title: "Thời lượng và số lượt",
+        body: "Thời lượng quyết định số xu cho mỗi lượt. Số xu cần bằng số xu mỗi lượt nhân số lượt. Bạn thấy ngay mình đang có bao nhiêu xu ở dải bên dưới.",
+      },
+      {
+        anchor: "doi-tuong",
+        title: "Chọn người điền",
+        body: "Không chọn gì nghĩa là mọi sinh viên đều điền được. Thêm câu sàng lọc nếu cần lọc kỹ hơn.",
+      },
+      {
+        anchor: "chat-luong",
+        title: "Giữ chất lượng câu trả lời",
+        body: "Thêm câu kiểm tra sự tập trung để lọc người điền ẩu, và chọn các lý do bạn được phép từ chối lượt. Người điền thấy trước các điều kiện này.",
+      },
+      {
+        anchor: "cam-ket",
+        // Code: lượt có cờ KHÔNG được tự duyệt ở mốc 72 giờ (fn_run_deadlines, điều kiện 3 và 4),
+        // tới 120 giờ chuyển nhóm vận hành. Lượt điền trên Fillback không cờ được duyệt ngay khi gửi.
+        title: "Cam kết xem lượt trong 72 giờ",
+        body: "Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay khi gửi. Lượt có cờ (ví dụ điền quá nhanh) cần bạn xem trong 72 giờ, Fillback không tự duyệt lượt có cờ.",
+      },
+      {
+        anchor: "gui-duyet",
+        title: "Gửi duyệt",
+        body: "Lưu nháp để làm tiếp sau. Gửi duyệt khi đã xong, nhóm Fillback thường duyệt trong vài giờ.",
+      },
+    ],
+  },
+};
+
+export function isTourName(v: string | null | undefined): v is TourName {
+  return !!v && Object.prototype.hasOwnProperty.call(TOURS, v);
+}
+
+export function tourKey(name: TourName): string {
+  return `fillback.tour.${TOUR_VERSION}.${name}`;
+}
+
+// localStorage có thể bị chặn (chế độ riêng tư, trình duyệt trong app). Khi đó coi như chưa xem,
+// nhưng biến này giữ trong bộ nhớ để không chạy lại liên tục trong cùng phiên.
+const seenInMemory = new Set<TourName>();
+
+export function hasSeen(name: TourName): boolean {
+  if (seenInMemory.has(name)) return true;
+  try {
+    return window.localStorage.getItem(tourKey(name)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markSeen(name: TourName): void {
+  seenInMemory.add(name);
+  try {
+    window.localStorage.setItem(tourKey(name), "1");
+  } catch {
+    // Không lưu được: đã nhớ trong bộ nhớ, đủ cho phiên này.
+  }
+}
+
+/**
+ * Phần tử đang hiển thị mang data-tour = anchor.
+ * Thanh điều hướng có 2 bản (thanh bên trên máy tính, thanh dưới trên điện thoại) cùng mang một data-tour:
+ * lấy cái đầu tiên thật sự đang vẽ trên màn hình (bản bị ẩn bằng display:none không có client rect).
+ */
+export function findVisible(anchor: string): Element | null {
+  const list = document.querySelectorAll(`[data-tour="${anchor}"]`);
+  for (const el of Array.from(list)) {
+    if (el.getClientRects().length > 0) return el;
+  }
+  return null;
+}
+
+/** Trang đang có hộp thoại mở (góp ý, khiếu nại, mua gói…): không chạy tour đè lên. */
+export function dialogOpen(): boolean {
+  return !!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]');
+}

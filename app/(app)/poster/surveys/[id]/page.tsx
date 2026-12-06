@@ -44,13 +44,23 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const { schools, majorGroups } = await loadCatalogs();
+  const [{ schools, majorGroups }, wallet] = await Promise.all([
+    loadCatalogs(),
+    // Số xu để báo sớm khi thiếu. Cùng wallet_available mà fn_submit_survey so. Lỗi thì không hiện.
+    rpc<{ available: number } | null>(supabase, "fn_my_wallet").catch(() => null),
+  ]);
   return (
     <div className="space-y-4">
       {survey.status === "returned" && survey.review_note && (
         <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">Lý do trả về: {survey.review_note}</p>
       )}
-      <SurveyForm initial={survey} schools={schools} majorGroups={majorGroups} activeForm={activeSurveyOf(list, survey.id)} />
+      <SurveyForm
+        initial={survey}
+        schools={schools}
+        majorGroups={majorGroups}
+        activeForm={activeSurveyOf(list, survey.id)}
+        availablePoints={wallet?.available ?? null}
+      />
     </div>
   );
 }

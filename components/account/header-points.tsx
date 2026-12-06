@@ -17,6 +17,7 @@ export async function HeaderPoints() {
     <Link
       href="/wallet"
       aria-label={`Ví: ${w.available} xu`}
+      data-tour="xu"
       className="press shadow-soft flex items-center gap-1.5 rounded-full bg-card py-1 pl-1 pr-3.5"
     >
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-butter text-xs font-extrabold">★</span>

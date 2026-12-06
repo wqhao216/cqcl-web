@@ -7,7 +7,7 @@
 //   - Nền tảng khác (MS Forms, Tally…) → người điền dán mã vào câu "Mã Fillback", người đăng dán cột mã để duyệt
 // Rồi thông tin, đối tượng, kiểm soát chất lượng (câu bẫy), gửi duyệt.
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
@@ -70,12 +70,15 @@ export function SurveyForm({
   schools,
   majorGroups,
   activeForm: activeAtLoad = null,
+  availablePoints = null,
 }: {
   initial?: MySurvey | null;
   schools: Option[];
   majorGroups: Option[];
   /** Form khác đang chiếm suất 1 form của tài khoản (đọc lúc mở trang). */
   activeForm?: ActiveForm | null;
+  /** Xu dùng được (fn_my_wallet.available = wallet_available, cùng số fn_submit_survey so). null: không đọc được, không hiện. */
+  availablePoints?: number | null;
 }) {
   const [surveyId, setSurveyId] = useState<string | null>(initial?.id ?? null);
   const [formUrl, setFormUrl] = useState(initial?.form_url ?? "");
@@ -114,12 +117,21 @@ export function SurveyForm({
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const [shortage, setShortage] = useState<{ needed: number; available: number; shortfall: number } | null>(null);
+  // turns: số lượt của lần gửi bị thiếu xu, để tính đúng xu mỗi lượt mà database dùng (needed / turns)
+  const [shortage, setShortage] = useState<{ needed: number; available: number; shortfall: number; turns: number } | null>(null);
+  // Đang gửi duyệt từ thẻ "Gửi duyệt với N lượt" (hiện trạng thái trên chính thẻ đó)
+  const [quickSubmitting, setQuickSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  // Số lượt đã gửi khi người đăng chọn gửi với ít lượt hơn (màn hình "Đã gửi duyệt" ghi rõ)
+  const [reducedTo, setReducedTo] = useState<number | null>(null);
   const [activeForm, setActiveForm] = useState<ActiveForm | null>(activeAtLoad);
+  // Số xu đang có: đọc lúc mở trang, cập nhật khi fn_submit_survey báo số mới
+  const [available, setAvailable] = useState<number | null>(availablePoints);
 
   const points = pointsFor(minutes);
   const needed = points * (turns || 0);
+  const perTurn = Math.max(1, points);
+  const affordableNow = available === null ? 0 : Math.floor(available / perTurn);
   const workerWarning = WORKER_RE.test([title, objective, ...questions.map((q) => q.text)].join(" "));
   const deadlineTooLate = !!deadline && new Date(deadline) > new Date(MAX_DEADLINE);
   // Câu bẫy chỉ dùng khi Fillback đọc được câu trả lời: điền trên Fillback hoặc robot đã kết nối
@@ -166,7 +178,9 @@ export function SurveyForm({
     }
   }
 
-  const problems = useMemo(() => {
+  // Kiểm tra trước khi gửi duyệt. Nhận số lượt làm tham số vì nút "Gửi duyệt với N lượt"
+  // gửi ngay với N, khi state turns chưa kịp đổi (xem onSubmit).
+  function problemsFor(t: number): string[] {
     const p: string[] = [];
     if (activeForm) p.push(`Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được`);
     if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push("Chưa có link form");
@@ -175,21 +189,21 @@ export function SurveyForm({
     else if (inspect.kind === "blocked" && robotOn && !PREFILL_RE.test(prefillUrl.trim()))
       p.push("Robot chưa tạo được link điền sẵn");
     if (!title.trim()) p.push("Thiếu tiêu đề");
-    if (!(turns >= 1 && turns <= 500)) p.push("Số lượt cần từ 1 đến 500");
+    if (!(t >= 1 && t <= 500)) p.push("Số lượt cần từ 1 đến 500");
     if (!deadline || new Date(deadline) <= new Date()) p.push("Hạn chót phải sau hiện tại");
     else if (deadlineTooLate) p.push(`Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`);
     if (!ack) p.push("Chưa xác nhận cam kết xem lượt trong 72 giờ");
     return p;
-  }, [activeForm, formUrl, prefillUrl, title, turns, deadline, deadlineTooLate, ack, robotOn, inspect]);
+  }
 
-  function fields() {
+  function fields(overrideTurns?: number) {
     return {
       title,
       objective,
       form_url: formUrl.trim(),
       prefill_url: inspect.kind === "blocked" || inspect.kind === "legacy" ? prefillUrl.trim() : "",
       declared_minutes: minutes,
-      turns_needed: turns,
+      turns_needed: overrideTurns ?? turns,
       deadline: deadline ? new Date(deadline).toISOString() : "",
       target_criteria: { schools: selSchools, years, major_groups: selMajors },
       // Câu sàng lọc không bắt buộc: bỏ câu để trống
@@ -202,9 +216,9 @@ export function SurveyForm({
     };
   }
 
-  async function save(): Promise<string> {
+  async function save(overrideTurns?: number): Promise<string> {
     const supabase = createClient();
-    const id = await rpc<string>(supabase, "fn_save_survey_draft", { p_survey_id: surveyId, p_fields: fields() });
+    const id = await rpc<string>(supabase, "fn_save_survey_draft", { p_survey_id: surveyId, p_fields: fields(overrideTurns) });
     setSurveyId(id);
     await rpc(supabase, "fn_set_survey_fill", {
       p_survey_id: id,
@@ -228,36 +242,55 @@ export function SurveyForm({
     }
   }
 
-  async function onSubmit() {
-    if (problems.length) {
-      setMessage({ kind: "error", text: problems.join(" · ") });
+  /**
+   * Gửi duyệt. overrideTurns: nút "Gửi duyệt với N lượt" gửi ngay với N trong một lần bấm.
+   * Không đọc state turns sau setTurns(N): trong lần chạy này hàm vẫn thấy giá trị cũ (closure),
+   * nên N được truyền thẳng vào problemsFor, save và fields.
+   */
+  async function onSubmit(overrideTurns?: number) {
+    const sendTurns = overrideTurns ?? turns;
+    const quick = overrideTurns !== undefined;
+    if (quick) setTurns(overrideTurns);
+    const p = problemsFor(sendTurns);
+    if (p.length) {
+      setShortage(null);
+      setMessage({ kind: "error", text: p.join(" · ") });
       return;
     }
     setBusy(true);
+    setQuickSubmitting(quick);
     setMessage(null);
-    setShortage(null);
+    // Gửi từ thẻ thiếu xu: giữ thẻ để hiện "Đang gửi duyệt..." trên chính nó tới khi có kết quả
+    if (!quick) setShortage(null);
     try {
-      const id = await save();
+      const id = await save(overrideTurns);
       const supabase = createClient();
       // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
       // Database vẫn chặn bằng FB005; kiểm tra trước ở đây để báo sớm, không phải chờ lỗi từ database.
       const other = activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
       if (other) {
+        setShortage(null);
         setActiveForm({ id: other.id, title: other.title, status: other.status });
         setMessage({ kind: "error", text: `Đã lưu nháp. ${ONE_FORM_RULE} Khi form “${other.title || "Chưa đặt tên"}” đóng, bạn quay lại gửi duyệt form này.` });
         return;
       }
       const r = await rpc<SubmitResult>(supabase, "fn_submit_survey", { p_survey_id: id });
       if (r.result === "insufficient_points") {
-        setShortage({ needed: r.needed, available: r.available, shortfall: r.shortfall });
+        // Số dư có thể vừa đổi: hiện lại thẻ với số mới. Chỉ chạy lại khi người dùng bấm, không tự lặp.
+        setAvailable(r.available);
+        setShortage({ needed: r.needed, available: r.available, shortfall: r.shortfall, turns: sendTurns });
         setMessage({ kind: "error", text: "Chưa đủ xu để gửi duyệt. Form vẫn được giữ ở Nháp." });
       } else {
+        setShortage(null);
+        setReducedTo(quick ? sendTurns : null);
         setSubmitted(true);
       }
     } catch (e) {
+      setShortage(null);
       setMessage({ kind: "error", text: (e as Error).message });
     } finally {
       setBusy(false);
+      setQuickSubmitting(false);
     }
   }
 
@@ -282,6 +315,8 @@ export function SurveyForm({
         <p className="t-sub c2 max-w-[440px]">
           Nhóm Fillback mở thử form và duyệt, thường trong vài giờ. Khi form được mở, {needed} xu được giữ trước cho các lượt điền.
         </p>
+        {/* Chưa có chức năng tăng số lượt khi form đang mở (trang sửa chỉ nhận form Nháp, Trả về), nên chỉ ghi số lượt đã gửi. */}
+        {reducedTo !== null && <p className="t-sub max-w-[440px] font-semibold">Form được gửi với {reducedTo} lượt.</p>}
         <Link href="/poster/surveys" className="press inline-flex h-12 items-center rounded-full bg-primary px-7 text-[15px] font-semibold text-primary-foreground">
           Xem form của tôi
         </Link>
@@ -308,7 +343,7 @@ export function SurveyForm({
           </p>
         </div>
       )}
-      <section className={box}>
+      <section className={box} data-tour="link-form">
         <Head n={1} title="Link form" note="Dán link form gửi cho người điền: Google Form, MS Forms, Tally, Typeform… Fillback tự chọn cách điền phù hợp." />
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -442,6 +477,7 @@ export function SurveyForm({
           <span className="text-[15px] font-bold">Mục tiêu ngắn</span>
           <textarea className={cn(input, "h-auto py-3")} rows={2} value={objective} onChange={(e) => setObjective(e.target.value)} maxLength={300} placeholder="Khảo sát phục vụ khóa luận ngành Tài chính…" />
         </label>
+        <div data-tour="so-luot" className="space-y-5">
         <div className="space-y-2">
           <span className="text-[15px] font-bold">Thời lượng ước tính</span>
           {estimate && !editMinutes ? (
@@ -515,17 +551,51 @@ export function SurveyForm({
             )}
           </label>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-butter-soft px-4 py-3">
-          <span className="t-sub">
-            Mỗi lượt <b>{points} xu</b> cho người điền
-          </span>
-          <span className="t-sub">
-            Cần giữ trước <b>{needed} xu</b>
-          </span>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-butter-soft px-4 py-3">
+            <span className="t-sub">
+              Mỗi lượt <b>{points} xu</b> cho người điền
+            </span>
+            <span className="t-sub">
+              Cần giữ trước <b>{needed} xu</b>
+            </span>
+            {available !== null && (
+              <span className="t-sub">
+                Bạn đang có <b>{available} xu</b>
+              </span>
+            )}
+          </div>
+          {/* Báo sớm, không chặn nút Gửi duyệt: database vẫn kiểm tra lần cuối. */}
+          {available !== null && needed > available && (
+            <div role="status" className="t-sub flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-warning-soft px-4 py-3">
+              {affordableNow >= 1 ? (
+                <>
+                  <span>
+                    Bạn còn thiếu <b>{needed - available} xu</b>. Với {available} xu, bạn đăng được tối đa {affordableNow} lượt.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTurns(affordableNow)}
+                    className="press h-9 flex-none rounded-full border border-border bg-card px-4 text-sm font-semibold"
+                  >
+                    Đổi thành {affordableNow} lượt
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>Bạn chưa đủ xu cho lượt nào.</span>
+                  <Link href="/surveys" className="flex-none font-semibold underline underline-offset-2">
+                    Điền form để kiếm xu
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+        </div>
         </div>
       </section>
 
-      <section className={box}>
+      <section className={box} data-tour="doi-tuong">
         <Head n={3} title="Ai được điền" note="Không chọn gì nghĩa là mọi sinh viên đều điền được." />
         <Chips title="Trường" options={schools} value={selSchools} onToggle={(v) => setSelSchools(toggle(selSchools, v))} />
         <Chips
@@ -586,7 +656,7 @@ export function SurveyForm({
         </div>
       </section>
 
-      <section className={box}>
+      <section className={box} data-tour="chat-luong">
         <Head n={4} title="Kiểm soát chất lượng" note="Người điền thấy trước các điều kiện này trước khi bắt đầu." />
         {trapsOn ? (
           <TrapPicker items={trapItems} traps={traps} onChange={setTraps} points={points} />
@@ -622,7 +692,7 @@ export function SurveyForm({
               );
             })}
         </div>
-        <label className="t-sub flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
+        <label data-tour="cam-ket" className="t-sub flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[hsl(var(--primary))]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span>
             Tôi cam kết xem các lượt Fillback đánh dấu cần kiểm tra (ví dụ điền quá nhanh) trong vòng <b>72 giờ</b>. Quá 72 giờ, lượt được tự duyệt.
@@ -637,34 +707,43 @@ export function SurveyForm({
         </p>
       )}
       {shortage && (() => {
-        const missingTurns = Math.ceil(shortage.shortfall / Math.max(1, points));
-        const affordable = Math.floor(shortage.available / Math.max(1, points));
+        // Xu mỗi lượt theo đúng số database đã tính cho lần gửi này
+        const unit = Math.max(1, Math.round(shortage.needed / Math.max(1, shortage.turns)));
+        const missingTurns = Math.ceil(shortage.shortfall / unit);
+        const affordable = Math.floor(shortage.available / unit);
         return (
           <div className="card-soft space-y-4 p-5">
             <div className="space-y-1">
               <p className="t-hl">Bạn còn thiếu {shortage.shortfall} xu (khoảng {missingTurns} lượt)</p>
               <p className="t-sub c2">
-                Cần {shortage.needed} xu cho {turns} lượt, bạn đang có {shortage.available}. Chọn một trong hai cách:
+                Cần {shortage.needed} xu cho {shortage.turns} lượt, bạn đang có {shortage.available}. Bạn có thể:
               </p>
             </div>
+            {/* Hai nút hành động ngang hàng, không cái nào trông như đã chọn sẵn */}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/surveys" className="press rounded-2xl border border-border bg-card p-4">
+              <Link
+                href="/surveys"
+                aria-disabled={busy}
+                className={cn("press flex flex-col rounded-2xl border border-border bg-card p-4", busy && "pointer-events-none opacity-50")}
+              >
                 <span className="block text-[15px] font-bold">Điền thêm form</span>
                 <span className="t-foot c2 block">Khoảng {shortage.shortfall} form Ngắn, mỗi form 3–5 phút. Miễn phí.</span>
+                <span className="t-foot mt-auto block pt-2 font-semibold">Đi tới Khám phá ›</span>
               </Link>
               {affordable >= 1 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setTurns(affordable);
-                    setShortage(null);
-                  }}
-                  className="press rounded-2xl bg-butter-soft p-4 text-left ring-2 ring-foreground"
+                  disabled={busy}
+                  onClick={() => void onSubmit(affordable)}
+                  className="press flex flex-col rounded-2xl border border-border bg-butter-soft p-4 text-left disabled:opacity-70"
                 >
                   <span className="block text-[15px] font-bold">Gửi duyệt với {affordable} lượt</span>
                   <span className="t-foot c2 block">
                     Vừa đủ xu bạn đang có.
-                    {PAID_ENABLED ? " Khi form được duyệt và mở, bạn có thể mua Gói Tăng tốc cho phần còn lại." : " Điền thêm form để tăng số lượt sau."}
+                    {PAID_ENABLED ? " Khi form được duyệt và mở, bạn có thể mua Gói Tăng tốc cho phần còn lại." : ""}
+                  </span>
+                  <span className="t-foot mt-auto block pt-2 font-semibold" aria-live="polite">
+                    {quickSubmitting ? "Đang gửi duyệt..." : "Bấm để gửi duyệt ngay ›"}
                   </span>
                 </button>
               )}
@@ -675,11 +754,11 @@ export function SurveyForm({
         );
       })()}
 
-      <div className="glass fixed inset-x-0 bottom-[86px] z-30 flex gap-2 px-4 py-3 lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <div data-tour="gui-duyet" className="glass fixed inset-x-0 bottom-[86px] z-30 flex gap-2 px-4 py-3 lg:static lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <button type="button" disabled={busy} onClick={onSaveDraft} className="press h-12 flex-1 rounded-full border border-border bg-card text-[15px] font-semibold disabled:opacity-50 lg:flex-none lg:px-7">
           Lưu nháp
         </button>
-        <button type="button" disabled={busy} onClick={onSubmit} className="press h-12 flex-[2] rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 lg:flex-none lg:px-8">
+        <button type="button" disabled={busy} onClick={() => void onSubmit()} className="press h-12 flex-[2] rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 lg:flex-none lg:px-8">
           {busy ? "Đang xử lý..." : "Gửi duyệt"}
         </button>
       </div>

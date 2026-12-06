@@ -149,6 +149,79 @@ div.c2, a.c2 { color: hsl(var(--foreground)); background: hsl(var(--card)); bord
 .fb-spin { animation: fbSpin 3.6s cubic-bezier(.6, 0, .3, 1) infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes fbSpin { 0%, 55% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
 
+/*
+ * ---------- Hướng dẫn sử dụng (driver.js, Batch UX1) ----------
+ * Ô giải thích theo docs/design.md: thẻ trắng bo 24px, Be Vietnam Pro, tiêu đề như .t-hl, nội dung như .t-sub.
+ * Nút Tiếp/Xong màu chính xanh than, Quay lại viền mảnh. Không dùng màu mặc định của thư viện.
+ * Bộ chọn 2 lớp trở lên để thắng CSS gốc của driver.js (import trong components/tour/tour-launcher.tsx).
+ */
+.driver-popover.fillback-tour {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border-radius: 24px;
+  padding: 20px;
+  min-width: 0;
+  width: min(340px, calc(100vw - 24px));
+  max-width: min(340px, calc(100vw - 24px));
+  box-shadow: 0 1px 2px rgba(27, 35, 64, 0.06), 0 16px 40px rgba(27, 35, 64, 0.18);
+}
+.driver-popover.fillback-tour .driver-popover-title {
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-right: 28px;
+}
+.driver-popover.fillback-tour .driver-popover-description {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  color: hsl(var(--muted-foreground));
+}
+.driver-popover.fillback-tour .driver-popover-title:not([style*="none"]) + .driver-popover-description { margin-top: 6px; }
+.driver-popover.fillback-tour .driver-popover-close-btn {
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  font-size: 20px;
+  line-height: 32px;
+  color: hsl(var(--muted-foreground));
+}
+.driver-popover.fillback-tour .driver-popover-close-btn:hover,
+.driver-popover.fillback-tour .driver-popover-close-btn:focus-visible { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+.driver-popover.fillback-tour .driver-popover-footer { margin-top: 16px; gap: 8px; }
+.driver-popover.fillback-tour .driver-popover-progress-text {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+.driver-popover.fillback-tour .driver-popover-footer-btn {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 11px 18px;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  text-shadow: none;
+}
+.driver-popover.fillback-tour .driver-popover-footer-btn:hover { background: hsl(var(--muted)); }
+.driver-popover.fillback-tour .driver-popover-footer-btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.driver-popover.fillback-tour .driver-popover-next-btn {
+  background: hsl(var(--primary));
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.driver-popover.fillback-tour .driver-popover-next-btn:hover { background: hsl(var(--primary) / 0.9); }
+.driver-popover.fillback-tour .driver-popover-navigation-btns button + button { margin-inline-start: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   .fm-bob, .fm-blink, .fm-look, .fm-check, .fm-pop, .fm-z, .fm-dot, .fb-spin, .fm-wave, .fm-jump, .fm-cheer-l, .fm-cheer-r, .fm-flip { animation: none; opacity: 1; stroke-dashoffset: 0; }
 }

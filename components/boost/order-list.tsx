@@ -28,7 +28,7 @@ const SHOW_PROGRESS = ["delivering", "awaiting_settlement", "refund_due", "compl
 export function OrderList({ orders, title = "Đơn Gói Tăng tốc của bạn" }: { orders: BoostOrder[]; title?: string }) {
   if (!orders.length) return null;
   return (
-    <section id="orders" className="card-soft space-y-2 p-5 sm:p-6">
+    <section id="orders" data-tour="goi-don" className="card-soft space-y-2 p-5 sm:p-6">
       <h2 className="t-hl">{title}</h2>
       <ul className="divide-y divide-border">
         {orders.map((o) => {

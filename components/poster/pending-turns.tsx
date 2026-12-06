@@ -1,7 +1,8 @@
 "use client";
 
 // Lượt đang chờ người đăng xem: duyệt hoặc từ chối (chỉ với lý do đã khai báo khi đăng form).
-// Quá 72 giờ không xem thì Fillback tự duyệt.
+// Mốc 72 giờ: chỉ lượt đã khớp mã, không cờ, đủ điều kiện mới được tự duyệt. Lượt có cờ không tự duyệt;
+// quá 120 giờ chưa có quyết định thì nhóm vận hành Fillback quyết định (CLAUDE.md, Lượt và đối soát).
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -73,7 +74,7 @@ export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; a
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="t-hl">Lượt chờ bạn xem ({list.length})</p>
-          <p className="t-foot c2">Mở Sheet câu trả lời để xem nội dung. Quá 72 giờ không xem, lượt được tự duyệt.</p>
+          <p className="t-foot c2">Mở Sheet câu trả lời để xem nội dung. Sau 72 giờ, lượt đã khớp mã và không có cờ được tự duyệt. Lượt có cờ không tự duyệt: hãy xem trong 72 giờ, quá 120 giờ nhóm Fillback sẽ quyết định.</p>
         </div>
         {list.length > 0 && (
           <button type="button" onClick={() => setSelected(selected.length === all.length ? [] : all)} className="t-foot font-semibold underline underline-offset-4">
@@ -101,7 +102,10 @@ export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; a
                     {FLAG_LABEL[f] ?? f}
                   </span>
                 ))}
-                <span className="t-cap c2 ml-auto">tự duyệt lúc {formatDate(t.due_at)}</span>
+                {/* Batch UX3: lượt có cờ không bao giờ tự duyệt ở mốc 72 giờ (fn_auto_accept_due) */}
+                <span className="t-cap c2 ml-auto">
+                  {t.flags.length > 0 ? `có cờ, cần bạn xem trước ${formatDate(t.due_at)}` : `tự duyệt từ ${formatDate(t.due_at)} nếu đủ điều kiện`}
+                </span>
               </label>
             </li>
           ))}

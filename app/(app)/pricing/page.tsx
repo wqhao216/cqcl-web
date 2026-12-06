@@ -78,7 +78,7 @@ function FreePilot() {
 function PaymentNote() {
   const payee = PAID_ENABLED ? payeeNote() : null;
   return (
-    <aside className="card-soft mx-auto max-w-[880px] space-y-1.5 px-6 py-4">
+    <aside className="card-soft mx-auto max-w-[880px] space-y-1.5 px-6 py-4" data-tour="goi-thanh-toan">
       <p className="t-sub">{COURSE_PROJECT_NOTE}</p>
       {payee && <p className="t-sub">{payee}</p>}
       <p className="t-foot c2">
@@ -122,6 +122,7 @@ function PlanCard({
   note,
   badge,
   highlight,
+  tour,
   children,
 }: {
   name: string;
@@ -130,10 +131,12 @@ function PlanCard({
   note: string;
   badge?: string;
   highlight?: boolean;
+  tour?: string;
   children: React.ReactNode;
 }) {
   return (
     <article
+      data-tour={tour}
       className={
         highlight
           ? "shadow-soft relative flex flex-col gap-5 rounded-3xl bg-butter-soft p-6 ring-2 ring-foreground"
@@ -186,7 +189,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
           </a>
         </PlanCard>
 
-        <PlanCard name="Gói Tăng tốc" price={vnd(PACK_PRICE)} unit="/ gói" note="Khi cần đủ mẫu trước hạn chót" badge="Khi cần gấp" highlight>
+        <PlanCard name="Gói Tăng tốc" price={vnd(PACK_PRICE)} unit="/ gói" note="Khi cần đủ mẫu trước hạn chót" badge="Khi cần gấp" highlight tour="goi-gia">
           <div className="rounded-2xl bg-white/80 px-4 py-1">
             {LENGTH_TIERS.map((t) => (
               <div key={t.name} className="flex items-baseline justify-between gap-3 border-b border-border/70 py-2.5 last:border-0">
@@ -204,14 +207,17 @@ async function Body({ searchParams }: { searchParams: Search }) {
             <Feature>Form xếp xen kẽ với form khác, có nhãn “{BOOST_LABEL}”</Feature>
             <Feature>Lượt không giao được hoàn tiền theo đơn giá</Feature>
           </ul>
-          <BuySheet
-            loggedIn={loggedIn}
-            forms={forms}
-            defaultFormId={sp.survey}
-            defaultPacks={Number(sp.packs) || 1}
-            defaultOpen={!!sp.survey && loggedIn}
-            initialOrder={reopen}
-          />
+          {/* Batch UX3: neo tour "goi-tang-toc" (lib/tour.ts); BuySheet là client component nên bọc div */}
+          <div data-tour="goi-mua" className="flex flex-col">
+            <BuySheet
+              loggedIn={loggedIn}
+              forms={forms}
+              defaultFormId={sp.survey}
+              defaultPacks={Number(sp.packs) || 1}
+              defaultOpen={!!sp.survey && loggedIn}
+              initialOrder={reopen}
+            />
+          </div>
         </PlanCard>
       </div>
       <PaymentNote />
@@ -227,7 +233,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 
       <OrderList orders={orders} />
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-tour="goi-hoi-dap">
         <h2 className="t-t2">Câu hỏi thường gặp</h2>
         <div className="grid gap-3 md:grid-cols-2">
           {FAQ.map(([q, a]) => (

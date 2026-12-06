@@ -88,7 +88,8 @@ Gói Tăng tốc (sau Paid GO)
   (a) thiếu xu khi gửi duyệt;
   (b) còn dưới 72 giờ tới hạn chót mà chưa đạt 70% mục tiêu;
   (c) form tạm dừng vì hết suất.
-- Ngoại lệ nhóm chốt 06/12 (hướng B): trang Tài khoản có dòng "Bảng giá Gói Tăng tốc" dẫn tới /pricing, và hướng dẫn trang Tài khoản giới thiệu dòng đó. Đây là thông tin người dùng tự mở, không phải lời chào bán. Không thêm Gói Tăng tốc vào menu chính hay chỗ khác.
+- Ngoại lệ nhóm chốt 06/12 (hướng B): trang Tài khoản có dòng "Bảng giá Gói Tăng tốc" dẫn tới /pricing, và hướng dẫn trang Tài khoản giới thiệu dòng đó. Đây là thông tin người dùng tự mở, không phải lời chào bán.
+- Ngoại lệ Hạo chốt 06/12 (hướng C, Batch UX3), mở rộng hướng B: khi đã mở thu tiền, có mục "Gói Tăng tốc" dẫn tới /pricing ở thanh bên (máy tính) và nút trên thanh đầu trang (điện thoại), kèm hướng dẫn `goi-tang-toc` khi mở /pricing lần đầu và một bước trong hướng dẫn chung. Ở thời điểm (a) có link "Xem bảng giá Gói Tăng tốc". Chỗ này lệch với câu "Lời chào bán chỉ hiện ở 3 thời điểm" của Product Document 1.0: nhóm cần sửa Product Document cho khớp. Ngoài các chỗ trên, không thêm Gói Tăng tốc vào chỗ nào khác.
 - Trước Paid GO, đúng 3 thời điểm đó hiện thẻ "Gói Tăng tốc sắp mở" và nút "Báo tôi khi mở bán". Không hiện mã QR, không hứa số lượt.
 
 Vận hành và dữ liệu

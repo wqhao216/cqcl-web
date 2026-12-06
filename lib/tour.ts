@@ -8,7 +8,7 @@
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
 
-export type TourName = "chung" | "dang-form" | "tai-khoan";
+export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc";
 
 export type TourStep = {
   /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
@@ -71,6 +71,12 @@ export const TOURS: Record<TourName, Tour> = {
         anchor: "nav-tai-khoan",
         title: "Tài khoản",
         body: "Ví xu, bảng giá Gói Tăng tốc, hồ sơ, cài đặt và góp ý đều ở đây. Lần đầu mở, Fillback giới thiệu nhanh từng mục.",
+      },
+      {
+        // Batch UX3 (hướng C): mục Gói Tăng tốc chỉ có khi đã mở thu tiền; không có thì launcher bỏ bước này
+        anchor: "nav-goi",
+        title: "Gói Tăng tốc",
+        body: "Cần đủ mẫu gấp thì mua thêm lượt cho form đang mở. Đổi lượt bằng xu vẫn miễn phí, mua gói là tùy chọn. Lần đầu mở, Fillback giải thích từng bước mua.",
       },
       {
         anchor: "chuong",
@@ -162,6 +168,46 @@ export const TOURS: Record<TourName, Tour> = {
         anchor: "tk-ho-tro",
         title: "Góp ý, khiếu nại và chính sách",
         body: "Gửi góp ý hoặc khiếu nại cho nhóm Fillback, đọc Điều khoản sử dụng và Thông báo dữ liệu.",
+      },
+    ],
+  },
+  // Batch UX3 (Hạo chốt 06/12, hướng C): chạy lần đầu mở /pricing khi đã mở thu tiền. Chưa mở thu tiền thì trang
+  // không có neo "goi-gia", tour không chạy và không bị đánh dấu đã xem.
+  // Mọi con số lấy từ FAQ trang /pricing (đã ghi nguồn Product Document): 1–5 gói mỗi lần, gấp 2 số người phù hợp,
+  // đối chiếu 2 giờ khung 08:00–22:00, giao tối đa 7 ngày, hoàn trong 7 ngày. Không ghi giá: thẻ gói đã hiện.
+  // Mở /pricing?survey=… thì hộp mua tự mở, tour chờ lần sau (không chạy đè hộp thoại).
+  "goi-tang-toc": {
+    path: "/pricing",
+    ready: "goi-gia",
+    steps: [
+      {
+        title: "Gói Tăng tốc là gì",
+        body: "Fillback bán lượt trả lời đã xác minh cho form của bạn, không bán xu. Đổi lượt bằng xu vẫn miễn phí; mua gói là tùy chọn khi cần đủ mẫu gấp.",
+      },
+      {
+        anchor: "goi-gia",
+        title: "Giá và số lượt",
+        body: "Một gói có số lượt theo độ dài form nhóm Fillback chốt khi duyệt: form càng dài, gói càng ít lượt. Chỉ tính lượt được chấp nhận.",
+      },
+      {
+        anchor: "goi-mua",
+        title: "Mua cho form nào",
+        body: "Chọn form và số gói, mỗi lần 1 đến 5 gói. Chỉ mua được cho form của bạn đã duyệt, đang mở hoặc tạm dừng, còn hạn chót. Fillback chỉ bán khi số người phù hợp ít nhất gấp 2 lần số lượt mua.",
+      },
+      {
+        anchor: "goi-thanh-toan",
+        title: "Thanh toán",
+        body: "Chuyển khoản bằng mã QR rồi bấm “Tôi đã chuyển khoản”. Nhóm Fillback đối chiếu trong 2 giờ (khung 08:00–22:00) rồi mở lượt cho form. Ô này ghi rõ ai nhận tiền và chính sách hoàn tiền.",
+      },
+      {
+        anchor: "goi-don",
+        title: "Đơn của bạn",
+        body: "Theo dõi trạng thái thanh toán, tiến độ giao lượt và tiền hoàn của từng đơn.",
+      },
+      {
+        anchor: "goi-hoi-dap",
+        title: "Giao lượt và hoàn tiền",
+        body: "Mỗi đơn nhận lượt tối đa 7 ngày và không quá hạn chót. Lượt không giao được hoàn tiền theo đơn giá, chuyển trong 7 ngày sau khi quyết toán. Chi tiết ở các câu hỏi này.",
       },
     ],
   },

@@ -695,8 +695,9 @@ export function SurveyForm({
         <label data-tour="cam-ket" className="t-sub flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[hsl(var(--primary))]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span>
-            Tôi cam kết xem các lượt Fillback đánh dấu cần kiểm tra (ví dụ điền quá nhanh) trong vòng <b>72 giờ</b>. Quá 72 giờ, lượt được tự duyệt.
-            Lượt bình thường được duyệt ngay.
+            {/* Batch UX3: lượt có cờ KHÔNG tự duyệt ở mốc 72 giờ; quá 120 giờ nhóm vận hành quyết định (CLAUDE.md) */}
+            Tôi cam kết xem các lượt Fillback đánh dấu cần kiểm tra (ví dụ điền quá nhanh) trong vòng <b>72 giờ</b>. Fillback không tự duyệt
+            lượt có cờ; quá 120 giờ, nhóm Fillback sẽ quyết định. Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay.
           </span>
         </label>
       </section>
@@ -748,8 +749,19 @@ export function SurveyForm({
                 </button>
               )}
             </div>
-            {/* Thời điểm (a): thiếu xu khi gửi duyệt. Chưa mở thu tiền thì hiện thẻ "Gói Tăng tốc sắp mở" (Batch A6). */}
+            {/* Thời điểm (a): thiếu xu khi gửi duyệt. Chưa mở thu tiền thì hiện thẻ "Gói Tăng tốc sắp mở" (Batch A6).
+                Đã mở thu tiền (Batch UX3): link xem bảng giá, đặt ngoài nút "Gửi duyệt" để không lồng link trong button.
+                Chỉ mua được khi form đã duyệt và đang mở, nên link dẫn tới bảng giá, không mở sẵn hộp mua. */}
             {!PAID_ENABLED && surveyId && <BoostComingSoon surveyId={surveyId} moment="a" />}
+            {PAID_ENABLED && (
+              <p className="t-foot c2">
+                Cần đủ mẫu gấp?{" "}
+                <Link href="/pricing" className="font-semibold text-foreground underline underline-offset-2">
+                  Xem bảng giá Gói Tăng tốc
+                </Link>
+                . Gói mua được khi form đã duyệt và đang mở.
+              </p>
+            )}
           </div>
         );
       })()}

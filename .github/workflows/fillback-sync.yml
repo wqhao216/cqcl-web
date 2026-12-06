@@ -1,12 +1,13 @@
-# Mỗi 5 phút: chạy các mốc thời gian (fn_run_deadlines, Batch A3) và gọi robot Fillback đọc câu trả lời
-# mới của các Google Form đã kết nối.
+# CHẠY TAY DỰ PHÒNG (Batch CRON). Lịch chính mỗi 5 phút đã chuyển sang pg_cron trong Supabase
+# (job 'fillback-deadlines' gọi public.fn__run_scheduled), vì GitHub Actions bỏ nhiều lần chạy của lịch */5.
+# Workflow này giữ lại để bấm Run workflow (tab Actions) khi cần chạy ngay: gọi /api/google-form/sync để chạy
+# các mốc thời gian (fn_run_deadlines), đơn Gói Tăng tốc (fn_run_boost_orders) và robot Fillback (đang tắt).
+# Chạy cùng lúc với pg_cron không bị chồng: hai bên lấy cùng một khóa, bên đến sau bỏ qua.
 # Cần 2 secret trong GitHub repo (Settings → Secrets and variables → Actions):
 #   FILLBACK_URL   ví dụ https://cqcl-web.vercel.app
 #   CRON_SECRET    giống biến CRON_SECRET trên Vercel
 name: fillback-sync
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch: {}
 jobs:
   sync:

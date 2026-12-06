@@ -497,3 +497,39 @@ Chỉ dùng giao diện. Không chạy SQL ghi dữ liệu.
 3. Lượt bị từ chối còn trong 48 giờ khiếu nại không nằm trong FG14 (đã có kết quả) nhưng xu còn khóa trong quỹ cho tới khi hết hạn: không cần làm gì.
 4. [Supabase SQL Editor] chạy lại `docs/sql/free-go-checks.sql`. FG13 và FG14 phải `true` (trừ lượt `filling` chưa hết 60 phút: đợi rồi chạy lại). Muốn xem danh sách đầy đủ thì dùng khối phụ lục P13-14 ở cuối file.
 5. Ghi tổng kết: số tình huống Đạt / Lỗi, link thư mục ảnh, ai chạy, ngày giờ.
+
+## 6. Kiểm tra tác vụ định kỳ (pg_cron, Batch CRON)
+
+Từ Batch CRON, các mốc thời gian (hết giữ chỗ, 6 giờ, 48 giờ, 72 giờ, 120 giờ, đóng form quá hạn) và đơn Gói Tăng tốc chạy bằng pg_cron trong Supabase: job `fillback-deadlines`, mỗi 5 phút, gọi `public.fn__run_scheduled()`. GitHub Actions `fillback-sync` không còn lịch, chỉ để bấm **Run workflow** khi cần chạy ngay.
+
+Kiểm tra trong [Supabase SQL Editor]: dán cả khối, bấm **Run**. Khối chỉ đọc, bọc trong giao dịch read only.
+
+```sql
+begin;
+set transaction read only;
+
+-- Câu 1. Job đã lên lịch: phải có đúng 1 dòng fillback-deadlines, schedule */5 * * * *, active = true
+select jobid, jobname, schedule, command, active
+from cron.job
+order by jobid;
+
+-- Câu 2. 5 lần chạy gần nhất (giờ VN): status phải là succeeded, cách nhau khoảng 5 phút
+select d.runid, d.status, d.return_message,
+       d.start_time at time zone 'Asia/Ho_Chi_Minh' as bat_dau_gio_vn,
+       d.end_time   at time zone 'Asia/Ho_Chi_Minh' as ket_thuc_gio_vn
+from cron.job_run_details d
+join cron.job j on j.jobid = d.jobid
+where j.jobname = 'fillback-deadlines'
+order by d.start_time desc
+limit 5;
+
+rollback;
+```
+
+SQL Editor chỉ hiện kết quả của câu cuối có dòng (câu 2). Muốn xem câu 1 thì bôi đen câu 1 rồi bấm **Run**.
+
+Đọc kết quả:
+- Câu 1 không có dòng nào: migration `pg_cron_scheduled` chưa chạy, hoặc extension pg_cron chưa bật. Bật pg_cron (Database → Extensions), rồi chạy lại `supabase db push --remote`.
+- Câu 2 trống dù job đã có hơn 5 phút: pg_cron chưa chạy. Xem Database → Extensions xem pg_cron còn bật không.
+- `status = failed`: đọc `return_message`, chép nguyên văn gửi Claude Code. Lỗi của từng khối (một form, một lượt) không làm job failed; chúng nằm ở cột `error` của bảng `public.job_runs` (lỗi phần đơn gói có tiền tố `boost:`).
+- Lần chạy gần nhất cách giờ hiện tại hơn 10 phút: báo nhóm, rồi vào GitHub → Actions → fillback-sync → **Run workflow** để chạy tay trong lúc tìm nguyên nhân.

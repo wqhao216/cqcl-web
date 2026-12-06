@@ -4,6 +4,7 @@
 // Còn bất kỳ chỗ trống nào thì trang có noindex và nhãn "Bản nháp". Link ở trang Cài đặt chỉ hiện khi bật NEXT_PUBLIC_PAID_ENABLED.
 // Không viết cam kết pháp lý, số tiền hay mốc thời gian vào phần nội dung: các con số trong dòng hướng dẫn chỉ là gợi ý để nhóm đối chiếu.
 import type { Metadata } from "next";
+import { LegalLinks } from "@/components/legal-links";
 
 type Section = {
   title: string;
@@ -112,6 +113,8 @@ export default function Page() {
           </section>
         );
       })}
+
+      <LegalLinks current="/legal/refund" />
     </>
   );
 }

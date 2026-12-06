@@ -7,7 +7,9 @@
 --   Postgres từ chối mọi lệnh ghi trong giao dịch read only, và rollback ở cuối bỏ mọi thiết lập tạm.
 --   File không đọc bảng app_secrets và không in giá trị bí mật nào.
 -- KẾT QUẢ: MỘT bảng, mỗi dòng một kiểm tra: ma (FG01...), kiem_tra, dat (true/false), chi_tiet.
---   Nếu SQL Editor chỉ báo "Success. No rows returned": bôi đen từ dòng "do $$" tới hết câu select cuối
+--   File chỉ có MỘT câu select (FG01 đến FG15), không có khối do, không có hàm tạm.
+--   FG16 (gọi fn_admin_metrics với phiên quản trị) nằm ở file riêng docs/sql/free-go-check-fg16.sql.
+--   Nếu SQL Editor chỉ báo "Success. No rows returned": bôi đen từ dòng "with" tới hết câu select cuối
 --   (trước "rollback;"), bấm Run lại. Phần bôi đen vẫn chỉ đọc.
 --
 -- KHI dat = false (gợi ý xử lý; KHÔNG sửa dữ liệu bằng SQL tay, ghi lại và báo Claude Code / nhóm):
@@ -36,39 +38,13 @@
 --   FG15 robot còn kết nối   → form đang chạy có google_form_id: robot đang TẮT nên form này không được tự đối soát.
 --                               Báo người đăng đối soát bằng mã. [Vercel] xác nhận KHÔNG có GOOGLE_SA_EMAIL,
 --                               GOOGLE_SA_PRIVATE_KEY, NEXT_PUBLIC_ROBOT_EMAIL (docs/env-checklist.md).
---   FG16 chỉ số quản trị lỗi → trang /admin sẽ lỗi. Ghi nguyên văn chi_tiet và báo Claude Code.
+--   FG16                     → chạy riêng docs/sql/free-go-check-fg16.sql.
 --
 -- PHỤ LỤC ở cuối file: các truy vấn xem danh sách đầy đủ (đều chỉ đọc), bỏ dấu "--" rồi chạy riêng khi cần.
 -- =====================================================================================================
 
 begin;
 set transaction read only;
-
--- FG16 cần giả lập phiên đăng nhập của một quản trị để gọi fn_admin_metrics (hàm stable, chỉ đọc).
--- Kết quả cất vào biến phiên tạm "fg.fg16" (mất khi rollback), câu select cuối đọc lại.
-do $$
-declare
-  v_admin uuid;
-  v_res   jsonb;
-begin
-  select p.id into v_admin from public.profiles p where p.is_admin order by p.created_at limit 1;
-  if v_admin is null then
-    perform set_config('fg.fg16', 'loi: không có tài khoản nào is_admin = true', true);
-    return;
-  end if;
-  perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', v_admin::text, true);
-  begin
-    v_res := public.fn_admin_metrics();
-    perform set_config('fg.fg16',
-      'ok: trả về các khóa ' || coalesce((select string_agg(k, ', ' order by k) from jsonb_object_keys(v_res) k), '(rỗng)'), true);
-  exception when others then
-    perform set_config('fg.fg16', 'loi ' || sqlstate || ': ' || sqlerrm, true);
-  end;
-  perform set_config('request.jwt.claims', '', true);
-  perform set_config('request.jwt.claim.sub', '', true);
-end;
-$$;
 
 with
 -- ---------------------------------------------------------------- FG01. Migration đã chạy
@@ -400,11 +376,6 @@ fg15 as (
          'form đang chạy còn kết nối robot: ' || (select count(*) from fg15_forms)
          || coalesce(' (' || (select string_agg(id::text || ' ' || status, '; ') from fg15_forms) || ')', '')
          || ' | robot bật/tắt do biến môi trường: kiểm tra trên Vercel không có GOOGLE_SA_EMAIL, GOOGLE_SA_PRIVATE_KEY, NEXT_PUBLIC_ROBOT_EMAIL' as chi_tiet
-),
--- ---------------------------------------------------------------- FG16. Chỉ số quản trị chạy được
-fg16 as (
-  select coalesce(current_setting('fg.fg16', true), '') like 'ok%' as dat,
-         coalesce(nullif(current_setting('fg.fg16', true), ''), 'khối do $$ ở trên chưa chạy') as chi_tiet
 )
 select ma, kiem_tra, dat, left(chi_tiet, 300) as chi_tiet
 from (
@@ -423,7 +394,6 @@ from (
   union all select 'FG13', 'Không còn form test ở trạng thái chờ duyệt, đang mở hoặc tạm dừng', dat, chi_tiet from fg13
   union all select 'FG14', 'Không còn lượt của form test chưa có kết quả cuối', dat, chi_tiet from fg14
   union all select 'FG15', 'Robot Google Form tắt: không form đang chạy nào còn kết nối robot', dat, chi_tiet from fg15
-  union all select 'FG16', 'fn_admin_metrics chạy được với phiên quản trị', dat, chi_tiet from fg16
 ) x
 order by ma;
 

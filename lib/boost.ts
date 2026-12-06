@@ -147,8 +147,6 @@ export function bankReady(bank: Bank = BANK): boolean {
 // ở mọi chỗ người dùng thấy giá hoặc trả tiền. Câu chuẩn khớp Điều khoản sử dụng mục 1. Dùng lại đúng chữ, không viết lại.
 export const COURSE_PROJECT_NOTE =
   "Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử đến ngày 15/12/2026.";
-/** Bản rút gọn cho chỗ chật (bảng mua). */
-export const COURSE_PROJECT_SHORT = "Fillback là dự án môn học của nhóm sinh viên, đang chạy thử.";
 
 /**
  * Câu người nhận tiền: tiền vào tài khoản CÁ NHÂN của một thành viên nhóm, nên phải nói rõ để người mua đối chiếu

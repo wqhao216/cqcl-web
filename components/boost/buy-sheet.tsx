@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, errorCode, formatDate, packTurns, rpc, vnd } from "@/lib/cqcl";
 import {
   BANK,
-  COURSE_PROJECT_SHORT,
+  COURSE_PROJECT_NOTE,
   ORDER_STATUS,
   REFUND_POLICY_HREF,
   bankReady,
@@ -248,7 +248,7 @@ export function BuySheet({
       )}
       {/* Batch PG: nói rõ dự án môn học ngay chỗ tạo đơn (điều kiện giảng viên, Bảng 16) */}
       <p className="t-cap c2">
-        {COURSE_PROJECT_SHORT}{" "}
+        {COURSE_PROJECT_NOTE}{" "}
         <a href={REFUND_POLICY_HREF} target="_blank" rel="noopener" className="font-semibold text-foreground underline underline-offset-2">
           Chính sách hoàn tiền
         </a>

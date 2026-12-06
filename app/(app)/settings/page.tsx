@@ -87,6 +87,7 @@ async function Body() {
       <Group title="Hướng dẫn sử dụng">
         <LinkRow href="/surveys?tour=chung" label="Xem lại hướng dẫn chung" note="Các nút chính: xu, điền form, đăng form, thông báo" />
         <LinkRow href="/poster/surveys/new?tour=dang-form" label="Xem lại hướng dẫn đăng form" note="Từng phần của trang Đăng form" />
+        <LinkRow href="/account?tour=tai-khoan" label="Xem lại hướng dẫn trang Tài khoản" note="Xu, bảng giá Gói Tăng tốc, hồ sơ, góp ý" />
       </Group>
 
       <Group title="Hỗ trợ">

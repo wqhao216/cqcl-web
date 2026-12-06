@@ -8,7 +8,7 @@
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
 
-export type TourName = "chung" | "dang-form";
+export type TourName = "chung" | "dang-form" | "tai-khoan";
 
 export type TourStep = {
   /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
@@ -67,6 +67,12 @@ export const TOURS: Record<TourName, Tour> = {
         body: "Xem lượt nào đang chờ, đã duyệt hay bị từ chối. Lượt bị từ chối được khiếu nại trong 48 giờ.",
       },
       {
+        // Batch UX2: cho người mới biết trang Tài khoản có bảng giá và các thông tin khác
+        anchor: "nav-tai-khoan",
+        title: "Tài khoản",
+        body: "Ví xu, bảng giá Gói Tăng tốc, hồ sơ, cài đặt và góp ý đều ở đây. Lần đầu mở, Fillback giới thiệu nhanh từng mục.",
+      },
+      {
         anchor: "chuong",
         title: "Thông báo",
         body: "Fillback báo ở đây khi lượt của bạn được duyệt, form được mở, hoặc có việc cần bạn xử lý.",
@@ -113,6 +119,49 @@ export const TOURS: Record<TourName, Tour> = {
         anchor: "gui-duyet",
         title: "Gửi duyệt",
         body: "Lưu nháp để làm tiếp sau. Gửi duyệt khi đã xong, nhóm Fillback thường duyệt trong vài giờ.",
+      },
+    ],
+  },
+  // Batch UX2 (nhóm chốt 06/12, hướng B): giới thiệu trang Tài khoản, nhất là dòng Bảng giá Gói Tăng tốc.
+  // Chữ không ghi giá hay số lượt (dòng Bảng giá trên trang đã hiện, đọc từ lib/cqcl), nên đổi giá không phải sửa tour.
+  // Bước "tk-don" chỉ có khi người dùng đã có đơn; không có thì launcher tự bỏ bước đó.
+  "tai-khoan": {
+    path: "/account",
+    ready: "tk-bang-gia",
+    steps: [
+      {
+        title: "Trang Tài khoản",
+        body: "Đây là nơi xem xu, bảng giá Gói Tăng tốc, hồ sơ và các thông tin khác của Fillback. Xem nhanh từng mục nhé.",
+      },
+      {
+        anchor: "tk-xu",
+        title: "Xu của bạn",
+        body: "Xu dùng được ngay để đăng form. Xu đang khóa là xu đang giữ cho form của bạn. Bấm Xem ví để xem lịch sử xu.",
+      },
+      {
+        anchor: "tk-bang-gia",
+        title: "Bảng giá Gói Tăng tốc",
+        body: "Cần đủ mẫu gấp? Mở mục này để xem giá mỗi gói, số lượt theo độ dài form và chính sách hoàn tiền. Đổi lượt bằng xu vẫn miễn phí, mua gói là tùy chọn.",
+      },
+      {
+        anchor: "tk-don",
+        title: "Đơn Gói Tăng tốc của bạn",
+        body: "Theo dõi đơn đã mua: trạng thái thanh toán, tiến độ giao lượt và tiền hoàn.",
+      },
+      {
+        anchor: "tk-ho-so",
+        title: "Hồ sơ",
+        body: "Trường, năm học và nhóm ngành giúp Fillback chỉ hiện form đúng đối tượng của bạn.",
+      },
+      {
+        anchor: "tk-cai-dat",
+        title: "Cài đặt",
+        body: "Chỉnh thông báo, quyền riêng tư và xem lại các hướng dẫn này bất cứ lúc nào.",
+      },
+      {
+        anchor: "tk-ho-tro",
+        title: "Góp ý, khiếu nại và chính sách",
+        body: "Gửi góp ý hoặc khiếu nại cho nhóm Fillback, đọc Điều khoản sử dụng và Thông báo dữ liệu.",
       },
     ],
   },

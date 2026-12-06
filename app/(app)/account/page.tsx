@@ -1,11 +1,13 @@
-// Trang Tài khoản: gom Ví xu, đơn Gói Tăng tốc (chỉ khi đã có đơn), Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
+// Trang Tài khoản: gom Ví xu, đơn Gói Tăng tốc (chỉ khi đã có đơn), Bảng giá Gói Tăng tốc, Hồ sơ, Cài đặt, Góp ý, Đăng xuất.
+// Batch UX2: dòng "Bảng giá Gói Tăng tốc" là ngoại lệ nhóm chốt 06/12 (CLAUDE.md, hướng B): thông tin người dùng tự mở,
+// không phải lời chào bán. Các data-tour là neo của hướng dẫn trang Tài khoản (lib/tour.ts, tour "tai-khoan").
 import Link from "next/link";
 import { Suspense } from "react";
 import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { Button } from "@/components/ui/button";
-import { rpc } from "@/lib/cqcl";
+import { PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Tài khoản" };
@@ -33,9 +35,25 @@ export default function AccountPage() {
 
 const rowCls = "press flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-muted/50";
 
-function Row({ href, icon, tint, title, note, badge }: { href: string; icon: IconName; tint: string; title: string; note: string; badge?: string }) {
+function Row({
+  href,
+  icon,
+  tint,
+  title,
+  note,
+  badge,
+  tour,
+}: {
+  href: string;
+  icon: IconName;
+  tint: string;
+  title: string;
+  note: string;
+  badge?: string;
+  tour?: string;
+}) {
   return (
-    <Link href={href} className={rowCls}>
+    <Link href={href} className={rowCls} data-tour={tour}>
       <RowInner icon={icon} tint={tint} title={title} note={note} badge={badge} />
     </Link>
   );
@@ -105,7 +123,7 @@ async function Body() {
           </div>
         </section>
 
-        <section className="shadow-soft space-y-4 rounded-3xl bg-butter-soft p-5">
+        <section className="shadow-soft space-y-4 rounded-3xl bg-butter-soft p-5" data-tour="tk-xu">
           <div className="flex items-end justify-between gap-3">
             <div>
               <p className="t-cap c2">Xu dùng được</p>
@@ -128,15 +146,42 @@ async function Body() {
       <div className="space-y-4">
         <section className="card-soft divide-y divide-border overflow-hidden p-0">
           {orders.length > 0 && (
-            <Row href="/pricing#orders" icon="spark" tint="bg-butter" title="Đơn Gói Tăng tốc của bạn" note="Trạng thái đơn, tiến độ giao lượt, hoàn tiền" />
+            <Row
+              href="/pricing#orders"
+              icon="spark"
+              tint="bg-butter"
+              title="Đơn Gói Tăng tốc của bạn"
+              note="Trạng thái đơn, tiến độ giao lượt, hoàn tiền"
+              tour="tk-don"
+            />
           )}
-          <Row href="/profile" icon="profile" tint="bg-peri-soft text-peri" title="Hồ sơ của bạn" note="Trường, năm học, ngành: dùng để ghép đúng form" />
+          {/* Giá và số lượt đọc từ lib/cqcl (khớp fn__pack_price, fn__pack_turns), không ghi cứng */}
+          <Row
+            href="/pricing"
+            icon="star"
+            tint="bg-butter-soft"
+            title="Bảng giá Gói Tăng tốc"
+            note={
+              PAID_ENABLED
+                ? `${vnd(PACK_PRICE)}/gói · Ngắn ${packTurns(1)}, Vừa ${packTurns(2)}, Dài ${packTurns(3)} lượt · chính sách hoàn tiền`
+                : "Gói Tăng tốc sắp mở. Đổi lượt bằng xu vẫn miễn phí."
+            }
+            tour="tk-bang-gia"
+          />
+          <Row
+            href="/profile"
+            icon="profile"
+            tint="bg-peri-soft text-peri"
+            title="Hồ sơ của bạn"
+            note="Trường, năm học, ngành: dùng để ghép đúng form"
+            tour="tk-ho-so"
+          />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
-          <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ" />
+          <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ, xem lại hướng dẫn" tour="tk-cai-dat" />
           {p?.is_admin && <Row href="/admin" icon="chart" tint="bg-success-soft text-success" title="Quản trị" note="Việc cần làm, đơn Gói Tăng tốc, số liệu, góp ý" />}
         </section>
 
-        <section className="card-soft divide-y divide-border overflow-hidden p-0">
+        <section className="card-soft divide-y divide-border overflow-hidden p-0" data-tour="tk-ho-tro">
           <FeedbackDialog className={rowCls} trigger={<RowInner icon="chat" tint="bg-peri-soft text-peri" title="Góp ý cho Fillback" note="1 phút, giúp nhóm sửa đúng chỗ" />} />
           <Row href="/legal/terms" icon="shield" tint="bg-muted" title="Điều khoản và dữ liệu" note="Điều khoản sử dụng, thông báo xử lý dữ liệu" />
           <SignOutRow className={rowCls} />

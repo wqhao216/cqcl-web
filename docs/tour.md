@@ -8,6 +8,9 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 |---|---|---|
 | `chung` | `/surveys` (Khám phá) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn chung (`/surveys?tour=chung`) |
 | `dang-form` | `/poster/surveys/new` (Đăng form) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn đăng form (`/poster/surveys/new?tour=dang-form`) |
+| `tai-khoan` | `/account` (Tài khoản) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn trang Tài khoản (`/account?tour=tai-khoan`) |
+
+`tai-khoan` thêm ở Batch UX2 (06/12): giới thiệu xu, dòng **Bảng giá Gói Tăng tốc** (ngoại lệ nhóm chốt, xem CLAUDE.md), đơn Gói Tăng tốc (chỉ khi đã có đơn), hồ sơ, cài đặt, góp ý. Tour `chung` có thêm bước `nav-tai-khoan` chỉ vào mục Tài khoản trên thanh điều hướng. Người đã xem tour `chung` (khóa v1) không thấy bước mới này, nhưng sẽ thấy tour `tai-khoan` lần đầu mở trang Tài khoản.
 
 - `<TourLauncher />` gắn trong `app/(app)/layout.tsx`, nên chỉ có trong khung app. `/login`, `/onboarding`, `/s/[slug]`, `/legal` nằm ngoài nhóm `(app)`, không có tour.
 - Đã xem thì lưu `localStorage` khóa `fillback.tour.v1.<tên tour>`. Bấm Xong, bấm ×, phím Esc hay bấm ra ngoài đều tính là đã xem.

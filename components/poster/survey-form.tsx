@@ -13,6 +13,7 @@ import { Icon } from "@/components/brand/icons";
 import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { RelayForm } from "@/components/participant/relay-form";
+import { SelfCheck } from "@/components/poster/self-check";
 import { TrapPicker } from "@/components/poster/trap-picker";
 import { countWrong, isGoogleFormUrl, type Answers, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
@@ -313,7 +314,8 @@ export function SurveyForm({
         <Formi state="happy" size={112} />
         <p className="t-t2">Đã gửi duyệt</p>
         <p className="t-sub c2 max-w-[440px]">
-          Nhóm Fillback mở thử form và duyệt, thường trong vài giờ. Khi form được mở, {needed} xu được giữ trước cho các lượt điền.
+          Nhóm Fillback mở thử form và duyệt trong 12 giờ (08:00–22:00). Khi form được mở, {needed} xu được giữ trước cho các lượt điền.
+          Khi form được duyệt, bạn nhận thông báo kèm link chia sẻ để gửi bạn bè.
         </p>
         {/* Chưa có chức năng tăng số lượt khi form đang mở (trang sửa chỉ nhận form Nháp, Trả về), nên chỉ ghi số lượt đã gửi. */}
         {reducedTo !== null && <p className="t-sub max-w-[440px] font-semibold">Form được gửi với {reducedTo} lượt.</p>}
@@ -701,6 +703,19 @@ export function SurveyForm({
           </span>
         </label>
       </section>
+
+      {/* Batch PO1: tự kiểm tra theo đúng 6 bước người duyệt dùng. Không chặn nút Gửi duyệt. */}
+      <SelfCheck
+        inspectKind={inspect.kind}
+        blockedReason={inspect.kind === "blocked" ? inspect.reason : undefined}
+        robotOn={robotOn}
+        declaredMinutes={minutes}
+        estimateMinutes={estimate?.minutes ?? null}
+        items={trapItems}
+        attentionWithoutTraps={trapsOn && (attention || reasons.includes("attention_check_failed")) && traps.length === 0}
+        narrowCriteria={selSchools.length === 1 || selMajors.length === 1}
+        deadline={deadline}
+      />
 
       {message && (
         <p role={message.kind === "error" ? "alert" : "status"} className={cn("t-sub rounded-2xl px-4 py-3", message.kind === "ok" ? "bg-success-soft" : "bg-destructive/10 text-destructive")}>

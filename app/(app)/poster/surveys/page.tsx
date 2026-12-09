@@ -150,8 +150,21 @@ async function List() {
                   Sửa và gửi duyệt
                 </Link>
               )}
+              {/* Batch PO1: form đang mở hoặc tạm dừng có nút chính "Chia sẻ form" tới trang có thẻ chia sẻ đầy đủ */}
+              {(s.status === "open" || s.status === "paused") && s.share_slug && (
+                <Link href={`/poster/surveys/${s.id}`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                  Chia sẻ form
+                </Link>
+              )}
               {live && (
-                <Link href={`/poster/surveys/${s.id}/reconcile`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                <Link
+                  href={`/poster/surveys/${s.id}/reconcile`}
+                  className={
+                    (s.status === "open" || s.status === "paused") && s.share_slug
+                      ? "press inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold"
+                      : "press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+                  }
+                >
                   Quản lý lượt{s.pending ? ` (${s.pending})` : ""}
                 </Link>
               )}

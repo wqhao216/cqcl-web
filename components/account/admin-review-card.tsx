@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, type Criteria } from "@/lib/cqcl";
+// Batch PO1: checklist 6 bước tách ra file dùng chung với phần tự kiểm tra của người đăng, chữ giữ nguyên
+import { reviewSteps } from "@/lib/review-checklist";
 import { cn } from "@/lib/utils";
 
 export type QueueSurvey = {
@@ -42,21 +44,6 @@ export function waitedText(minutes: number): string {
   return `${m} phút`;
 }
 
-function steps(mode: "link" | "relay"): string[] {
-  return [
-    "Link mở được, không cần đăng nhập",
-    mode === "relay"
-      ? "Nút Kiểm tra trong Fillback đọc được form"
-      : "Form có câu Mã Fillback, dạng trả lời ngắn, bắt buộc",
-    mode === "relay"
-      ? "Tin nhắn xác nhận: không bắt buộc với form điền trong Fillback, tick để xác nhận đã xem"
-      : "Tin nhắn xác nhận của form có link quay lại Fillback",
-    "Đã chạy thử, chốt thời lượng trong 3 đến 15 phút",
-    "Chủ đề rủi ro thấp, không hỏi thông tin nhạy cảm",
-    "Tiêu chí đúng phân khúc sinh viên; câu sàng lọc, lý do từ chối và câu bẫy rõ ràng",
-  ];
-}
-
 export function AdminReviewCard({ s }: { s: QueueSurvey }) {
   const router = useRouter();
   const [checks, setChecks] = useState<boolean[]>(() => Array(6).fill(false));
@@ -72,7 +59,7 @@ export function AdminReviewCard({ s }: { s: QueueSurvey }) {
   const hold = pts * (s.turns_needed ?? 0);
   const allChecked = checks.every(Boolean);
   const reasonOk = reason.trim().length >= 5;
-  const stepLabels = steps(s.fill_mode);
+  const stepLabels = reviewSteps(s.fill_mode);
 
   async function decide(decision: "approve" | "return" | "reject") {
     if (decision === "reject" && !window.confirm("Từ chối hẳn form này? Người đăng sẽ phải tạo form mới.")) return;

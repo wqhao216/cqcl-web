@@ -3,13 +3,14 @@
 // M5-01, M5-02: trả lời câu sàng lọc, bấm Bắt đầu, mở form có mã, báo "Tôi đã gửi form".
 // Props theo docs/contracts.md mục 8.
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TurnRating } from "@/components/account/turn-rating";
 import { Formi } from "@/components/brand/formi";
 import { LoopArrow } from "@/components/brand/decor";
 import { RelayForm, type RelayResult } from "@/components/participant/relay-form";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, formatDate, rpc } from "@/lib/cqcl";
+import { requestTour } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -44,6 +45,13 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Batch UX4: thẻ "Mã lượt của bạn" hiện lần đầu thì xin chạy hướng dẫn Mã Fillback (chỉ form dùng mã, không phải
+  // form điền ngay trong Fillback). Đã xem thì launcher bỏ qua.
+  const codeTurnId = turn && !relay ? turn.turn_id : null;
+  useEffect(() => {
+    if (codeTurnId) requestTour("dien-ma");
+  }, [codeTurnId]);
 
   if (isOwner) return <p className="t-sub">Đây là form của bạn nên bạn không điền được.</p>;
   if (!isLoggedIn) {
@@ -251,13 +259,23 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
   if (turn) {
     return (
       <div className="space-y-5">
-        <div className="ticket flex items-center justify-between gap-4 rounded-3xl bg-muted/70 px-5 py-4">
+        <div data-tour="ma-luot" className="ticket flex items-center justify-between gap-4 rounded-3xl bg-muted/70 px-5 py-4">
           <div className="space-y-1">
             <p className="t-foot c2">Mã lượt của bạn</p>
             <p className="font-mono text-[28px] font-bold tracking-[0.2em]">{turn.code}</p>
-            <button type="button" onClick={copyCode} className="t-foot font-semibold text-peri">
-              {copied ? "Đã sao chép ✓" : "Sao chép mã"}
-            </button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button type="button" onClick={copyCode} className="t-foot font-semibold text-peri">
+                {copied ? "Đã sao chép ✓" : "Sao chép mã"}
+              </button>
+              {/* Batch UX4: xem lại hướng dẫn Mã Fillback dù đã xem */}
+              <button
+                type="button"
+                onClick={() => requestTour("dien-ma", true)}
+                className="t-foot c2 font-semibold underline underline-offset-4"
+              >
+                Xem hướng dẫn
+              </button>
+            </div>
           </div>
           <div className="h-16 border-l-2 border-dashed border-border" aria-hidden />
           <div className="flex flex-col items-center">
@@ -269,12 +287,17 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
         <ol className="space-y-3">
           {[
             turn.form_url.includes(turn.code)
-              ? { t: "Mở form", d: "Mã đã được điền sẵn vào form, vui lòng không xóa.", done: opened }
-              : { t: "Mở form và dán mã", d: "Tới câu “Mã Fillback” ở cuối form, dán mã ở trên vào. Thiếu mã thì lượt không được duyệt.", done: opened },
+              ? { t: "Mở form", d: "Mã đã được điền sẵn vào form, vui lòng không xóa.", done: opened, tour: "mo-form", prefilled: true }
+              : { t: "Mở form và dán mã", d: "Tới câu “Mã Fillback” ở cuối form, dán mã ở trên vào. Thiếu mã thì lượt không được duyệt.", done: opened, tour: "mo-form", prefilled: false },
             { t: "Điền và bấm Gửi", d: `Khoảng ${minutes} phút. Chỗ được giữ tới ${formatDate(turn.hold_until)}.`, done: false },
             { t: "Quay lại bấm “Tôi đã gửi form”", d: "Fillback sẽ đối chiếu mã và cộng xu cho bạn.", done: false },
           ].map((s, i) => (
-            <li key={s.t} className="flex gap-3">
+            <li
+              key={s.t}
+              className="flex gap-3"
+              data-tour={"tour" in s ? s.tour : undefined}
+              data-prefilled={"prefilled" in s ? (s.prefilled ? "1" : "0") : undefined}
+            >
               <span
                 className={cn(
                   "flex h-7 w-7 flex-none items-center justify-center rounded-full text-[13px] font-extrabold",
@@ -298,7 +321,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
               <path d="M7 17L17 7M9 7h8v8" />
             </svg>
           </a>
-          <button type="button" disabled={busy} onClick={reportSubmitted} className={btnOutline}>
+          <button type="button" data-tour="da-gui" disabled={busy} onClick={reportSubmitted} className={btnOutline}>
             {busy ? "Đang gửi..." : "Tôi đã gửi form"}
           </button>
         </div>

@@ -8,18 +8,23 @@
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
 
-export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc";
+export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc" | "dien-ma" | "doi-soat";
 
 export type TourStep = {
   /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
   anchor?: string;
   title: string;
-  body: string;
+  /** Chữ của bước. Dạng hàm thì đọc lúc tour chạy (ví dụ theo data- của neo), dùng khi chữ đổi theo giao diện. */
+  body: string | (() => string);
 };
 
 export type Tour = {
-  /** Trang tự chạy tour lần đầu. */
+  /** Trang tự chạy tour lần đầu. Tour có match thì path chỉ để ghi tài liệu, khớp trang bằng match. */
   path: string;
+  /** Batch UX4: khớp trang có tham số (ví dụ /s/[slug]). Không có thì so khớp đúng path như cũ. */
+  match?: RegExp;
+  /** Batch UX4: "event" = không tự chạy khi vào trang, chỉ chạy khi component gọi requestTour(tên). */
+  trigger?: "event";
   /** Neo báo nội dung trang (sau Suspense) đã tải xong; chờ neo này rồi mới bắt đầu. */
   ready: string;
   steps: TourStep[];
@@ -211,7 +216,95 @@ export const TOURS: Record<TourName, Tour> = {
       },
     ],
   },
+  // Batch UX4: hướng dẫn Mã Fillback cho người điền. Chạy khi thẻ "Mã lượt của bạn" hiện lần đầu
+  // (components/participant/start-turn-panel.tsx gọi requestTour), không chạy ở form điền ngay trong Fillback.
+  // Đối chiếu code: giữ chỗ 60 phút (fn_start_turn), tự duyệt 72 giờ khi mã đã khớp và không cờ (fn_run_deadlines),
+  // khiếu nại 48 giờ (Batch A4).
+  "dien-ma": {
+    path: "/s/[slug]",
+    match: /^\/s\/[^/]+$/,
+    trigger: "event",
+    ready: "ma-luot",
+    steps: [
+      {
+        title: "Form này dùng Mã Fillback",
+        body: "Form mở ở trang của người đăng, nên Fillback cần một mã để nhận ra câu trả lời của bạn. Xem nhanh 4 bước nhé.",
+      },
+      {
+        anchor: "ma-luot",
+        title: "Mã của riêng bạn",
+        body: "Mỗi lượt có một mã 6 ký tự riêng, Fillback lưu mã này cùng lượt của bạn. Bấm Sao chép mã. Quên mã thì xem lại ở trang Lượt đã điền.",
+      },
+      {
+        anchor: "mo-form",
+        title: "Dán mã vào form",
+        // Cùng điều kiện với bước 1 trên thẻ: link mở form đã chứa mã thì mã được điền sẵn (data-prefilled="1")
+        body: () =>
+          findVisible("mo-form")?.getAttribute("data-prefilled") === "1"
+            ? "Mã đã được điền sẵn ở câu Mã Fillback cuối form. Đừng xóa hay sửa mã."
+            : "Tới câu Mã Fillback ở cuối form, dán đúng mã vào. Không sửa mã: thiếu mã hoặc sai mã thì người đăng không tìm thấy lượt của bạn.",
+      },
+      {
+        anchor: "da-gui",
+        title: "Gửi form rồi quay lại đây",
+        body: "Bấm Gửi ở form, rồi quay lại bấm Tôi đã gửi form trong thời gian giữ chỗ 60 phút. Người đăng đối chiếu mã với bảng câu trả lời của họ.",
+      },
+      {
+        title: "Khi nào nhận xu",
+        body: "Người đăng có thể duyệt sớm. Lượt khớp mã và không có cờ được Fillback tự duyệt sau 72 giờ, xu vào ví. Lượt có cờ cần người đăng xem kỹ hơn. Bị từ chối thì bạn khiếu nại được trong 48 giờ.",
+      },
+    ],
+  },
+  // Batch UX4: hướng dẫn đối soát cho người đăng ở Quản lý lượt. Form điền trong Fillback không có khối dán mã
+  // (không có neo "ds-dan-ma"), nên tour không chạy và không bị đánh dấu đã xem.
+  // Đối chiếu code: fn_reconcile bỏ mọi khoảng trắng và đổi sang chữ hoa; robot đọc mỗi 5 phút; nhắc và tạm dừng
+  // sau pause_hours = 48 giờ nếu chưa dán mã kể từ lúc lượt báo gửi; tự duyệt sau auto_accept_hours = 72 giờ.
+  "doi-soat": {
+    path: "/poster/surveys/[id]/reconcile",
+    match: /^\/poster\/surveys\/[^/]+\/reconcile$/,
+    ready: "ds-dan-ma",
+    steps: [
+      {
+        title: "Mã Fillback dùng để làm gì",
+        body: "Mỗi người điền từ Fillback có một mã 6 ký tự và dán vào câu Mã Fillback cuối form của bạn. Mã giúp bạn biết dòng nào trong Sheet là lượt Fillback, và cho Fillback biết lượt nào đã thật sự gửi form.",
+      },
+      {
+        anchor: "ds-robot",
+        title: "Robot tự đối soát",
+        body: "Google Form đã kết nối robot thì Fillback tự đọc câu trả lời mỗi 5 phút và duyệt ngay lượt khớp mã không có cờ. Khi đó bạn không cần dán mã nữa.",
+      },
+      {
+        anchor: "ds-cho-xem",
+        title: "Lượt đang chờ",
+        body: "Danh sách lượt người điền đã báo gửi, kèm mã của từng lượt. Lượt có cờ (ví dụ điền quá nhanh) cần bạn xem kỹ trong Sheet trước khi duyệt.",
+      },
+      {
+        anchor: "ds-dan-ma",
+        title: "Dán cả cột Mã Fillback",
+        body: "Mở Sheet hoặc file kết quả, chọn cả cột Mã Fillback, sao chép rồi dán vào đây và bấm Đối soát. Chữ thường và khoảng trắng vẫn khớp. Fillback chia kết quả thành Khớp, Có cờ, Ghi nhận bổ sung và Chưa thấy mã.",
+      },
+      {
+        title: "Hạn xem lượt",
+        body: "Lượt chờ quá 48 giờ thì Fillback nhắc bạn; nếu từ lúc lượt đó báo gửi bạn chưa dán mã lần nào, form tạm dừng cho tới khi bạn dán. Sau 72 giờ, lượt khớp mã và không có cờ được tự duyệt.",
+      },
+    ],
+  },
 };
+
+/** Tour có chạy ở trang này không: theo match nếu có, không thì đúng path. */
+export function tourMatches(name: TourName, pathname: string): boolean {
+  const t = TOURS[name];
+  return t.match ? t.match.test(pathname) : t.path === pathname;
+}
+
+/** Sự kiện component phát để xin chạy tour (Batch UX4). TourLauncher lắng nghe. */
+export const TOUR_EVENT = "fillback:tour";
+export type TourRequest = { name: TourName; force?: boolean };
+
+/** Xin chạy tour name ở trang hiện tại. force = chạy dù đã xem (nút "Xem hướng dẫn"). */
+export function requestTour(name: TourName, force = false): void {
+  window.dispatchEvent(new CustomEvent<TourRequest>(TOUR_EVENT, { detail: { name, force } }));
+}
 
 export function isTourName(v: string | null | undefined): v is TourName {
   return !!v && Object.prototype.hasOwnProperty.call(TOURS, v);

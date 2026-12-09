@@ -92,6 +92,13 @@ async function Body() {
         {PAID_ENABLED && (
           <LinkRow href="/pricing?tour=goi-tang-toc" label="Xem lại hướng dẫn Gói Tăng tốc" note="Giá, cách mua, thanh toán, giao lượt và hoàn tiền" />
         )}
+        {/* Batch UX4: không phải link vì hướng dẫn Mã Fillback cần một lượt hoặc form cụ thể */}
+        <div className={rowCls}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Hướng dẫn Mã Fillback</span>
+            <span className="t-foot c2 block">Bấm Xem hướng dẫn cạnh mã lượt khi điền form, hoặc ở khối Đối soát bằng mã trong Quản lý lượt.</span>
+          </span>
+        </div>
       </Group>
 
       <Group title="Hỗ trợ">

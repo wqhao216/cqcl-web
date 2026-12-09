@@ -45,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mx-auto w-full max-w-[1000px]">{children}</div>
       </main>
       <Suspense fallback={null}><AppNav variant="bottom" /></Suspense>
-      {/* Hướng dẫn sử dụng (Batch UX1). Chỉ ở khung app: /login, /onboarding, /s/[slug], /legal nằm ngoài nhóm (app). */}
+      {/* Hướng dẫn sử dụng (Batch UX1). /s/[slug] nằm ngoài nhóm (app) nên gắn launcher riêng (Batch UX4). */}
       <Suspense fallback={null}><TourLauncher /></Suspense>
     </div>
   );

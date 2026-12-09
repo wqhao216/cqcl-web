@@ -72,7 +72,8 @@ export function ReconcilePanel({ surveyId }: { surveyId: string }) {
 
   return (
     <div className="space-y-5">
-      <div className="c2 space-y-3 p-5">
+      {/* Batch UX4: neo của tour doi-soat (ô dán và nút Đối soát) */}
+      <div data-tour="ds-dan-ma" className="c2 space-y-3 p-5">
         <p className="t-hl">Dán cột Mã Fillback từ Sheet hoặc file kết quả</p>
         <p className="t-foot text-muted-foreground">
           Bấm vào tiêu đề cột Mã Fillback để chọn cả cột, Cmd+C rồi dán vào đây. Chữ thường và khoảng trắng vẫn khớp.

@@ -125,6 +125,31 @@ export function formatDate(iso: string | null | undefined): string {
   }).format(new Date(iso));
 }
 
+/** Batch ED1: ngày giờ đủ năm theo giờ Việt Nam, ví dụ "20:00 thứ Hai, 14/12/2026". */
+export function formatDateFull(iso: string | null | undefined): string {
+  if (!iso) return "chưa đặt";
+  const d = new Date(iso);
+  const time = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(d);
+  const day = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric",
+  }).format(d);
+  return `${time} ${day}`;
+}
+
+/** Batch ED1: còn bao lâu tới mốc, ví dụ "còn 2 ngày 5 giờ", "còn 40 phút", "đã qua". */
+export function timeLeftText(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return "";
+  const ms = new Date(iso).getTime() - now;
+  if (ms <= 0) return "đã qua";
+  const min = Math.ceil(ms / 60000);
+  const d = Math.floor(min / 1440);
+  const h = Math.floor((min % 1440) / 60);
+  const m = min % 60;
+  if (d) return h ? `còn ${d} ngày ${h} giờ` : `còn ${d} ngày`;
+  if (h) return m ? `còn ${h} giờ ${m} phút` : `còn ${h} giờ`;
+  return `còn ${m} phút`;
+}
+
 export const vnd = (n: number) => new Intl.NumberFormat("vi-VN").format(n) + "đ";
 
 /** Giờ Việt Nam (UTC+7, không đổi giờ mùa hè) của một thời điểm, dạng "YYYY-MM-DDTHH:mm" của ô datetime-local. */

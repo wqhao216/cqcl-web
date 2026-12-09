@@ -7,6 +7,7 @@ import { OrderStrip } from "@/components/boost/order-list";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
+import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { Button } from "@/components/ui/button";
 import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
@@ -150,6 +151,8 @@ async function List() {
                   Sửa và gửi duyệt
                 </Link>
               )}
+              {/* Batch ED1: rút form chờ duyệt về Nháp để sửa. Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí. */}
+              {s.status === "pending_review" && <WithdrawSurveyButton surveyId={s.id} />}
               {/* Batch PO1: form đang mở hoặc tạm dừng có nút chính "Chia sẻ form" tới trang có thẻ chia sẻ đầy đủ */}
               {(s.status === "open" || s.status === "paused") && s.share_slug && (
                 <Link href={`/poster/surveys/${s.id}`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">

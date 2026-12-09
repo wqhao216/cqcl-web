@@ -6,6 +6,9 @@
 //   - Google Form không gửi hộ được (bắt đăng nhập, có câu tải tệp) → kết nối robot
 //   - Nền tảng khác (MS Forms, Tally…) → người điền dán mã vào câu "Mã Fillback", người đăng dán cột mã để duyệt
 // Rồi thông tin, đối tượng, kiểm soát chất lượng (câu bẫy), gửi duyệt.
+// Batch ED1: bấm Gửi duyệt thì mở hộp thoại "Kiểm tra lại trước khi gửi"; gửi xong có nút "Hoàn tác" 20 giây
+// (fn_withdraw_survey, cùng hàm với nút "Rút lại để sửa"). Form đã được duyệt thì không sửa được thời lượng,
+// số lượt hay tiêu chí.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -14,6 +17,8 @@ import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { RelayForm } from "@/components/participant/relay-form";
 import { SelfCheck } from "@/components/poster/self-check";
+import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
+import { withdrawSurvey } from "@/components/poster/withdraw-survey-button";
 import { TrapPicker } from "@/components/poster/trap-picker";
 import { countWrong, isGoogleFormUrl, type Answers, type FormItem, type Trap } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
@@ -27,7 +32,9 @@ import {
   REJECT_REASON,
   ROBOT_ENABLED,
   SURVEY_STATUS,
+  timeLeftText,
   activeSurveyOf,
+  formatDateFull,
   lengthTier,
   pointsFor,
   rpc,
@@ -65,6 +72,8 @@ function toggle<T>(list: T[], v: T): T[] {
 type ActiveForm = { id: string; title: string | null; status: string };
 
 const ONE_FORM_RULE = "Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng.";
+/** Batch ED1: thời gian hoàn tác sau khi gửi duyệt (giây) */
+const UNDO_SECONDS = 20;
 
 export function SurveyForm({
   initial,
@@ -128,6 +137,21 @@ export function SurveyForm({
   const [activeForm, setActiveForm] = useState<ActiveForm | null>(activeAtLoad);
   // Số xu đang có: đọc lúc mở trang, cập nhật khi fn_submit_survey báo số mới
   const [available, setAvailable] = useState<number | null>(availablePoints);
+  // Batch ED1: số lượt sẽ gửi khi hộp thoại "Kiểm tra lại trước khi gửi" đang mở (null = đóng)
+  const [review, setReview] = useState<{ turns: number; quick: boolean } | null>(null);
+  // Batch ED1: hoàn tác sau khi gửi duyệt
+  const [submittedAt, setSubmittedAt] = useState<number | null>(null);
+  const [undoLeft, setUndoLeft] = useState(0);
+  const [undoBusy, setUndoBusy] = useState(false);
+  const [undoError, setUndoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (submittedAt === null) return;
+    const tick = () => setUndoLeft(Math.max(0, UNDO_SECONDS - Math.floor((Date.now() - submittedAt) / 1000)));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [submittedAt]);
 
   const points = pointsFor(minutes);
   const needed = points * (turns || 0);
@@ -244,11 +268,12 @@ export function SurveyForm({
   }
 
   /**
-   * Gửi duyệt. overrideTurns: nút "Gửi duyệt với N lượt" gửi ngay với N trong một lần bấm.
+   * Bấm Gửi duyệt. overrideTurns: nút "Gửi duyệt với N lượt" gửi với N.
    * Không đọc state turns sau setTurns(N): trong lần chạy này hàm vẫn thấy giá trị cũ (closure),
-   * nên N được truyền thẳng vào problemsFor, save và fields.
+   * nên N được truyền thẳng vào problemsFor, hộp thoại xem lại, save và fields.
+   * Batch ED1: hợp lệ thì mở hộp thoại "Kiểm tra lại trước khi gửi"; bấm Gửi duyệt trong đó mới gửi (doSubmit).
    */
-  async function onSubmit(overrideTurns?: number) {
+  function onSubmit(overrideTurns?: number) {
     const sendTurns = overrideTurns ?? turns;
     const quick = overrideTurns !== undefined;
     if (quick) setTurns(overrideTurns);
@@ -258,6 +283,13 @@ export function SurveyForm({
       setMessage({ kind: "error", text: p.join(" · ") });
       return;
     }
+    setMessage(null);
+    setReview({ turns: sendTurns, quick });
+  }
+
+  /** Gửi duyệt thật (luồng cũ), chạy sau khi người đăng xác nhận ở hộp thoại xem lại. */
+  async function doSubmit(sendTurns: number, quick: boolean) {
+    const overrideTurns = quick ? sendTurns : undefined;
     setBusy(true);
     setQuickSubmitting(quick);
     setMessage(null);
@@ -284,6 +316,8 @@ export function SurveyForm({
       } else {
         setShortage(null);
         setReducedTo(quick ? sendTurns : null);
+        setUndoError(null);
+        setSubmittedAt(Date.now());
         setSubmitted(true);
       }
     } catch (e) {
@@ -292,7 +326,116 @@ export function SurveyForm({
     } finally {
       setBusy(false);
       setQuickSubmitting(false);
+      setReview(null);
     }
+  }
+
+  /** Batch ED1: hoàn tác trong 20 giây sau khi gửi duyệt. Form về Nháp, bộ sửa giữ nguyên mọi thứ vừa nhập. */
+  async function undo() {
+    if (!surveyId) return;
+    setUndoBusy(true);
+    setUndoError(null);
+    try {
+      await withdrawSurvey(surveyId);
+      setSubmitted(false);
+      setSubmittedAt(null);
+      setMessage({ kind: "ok", text: "Đã hoàn tác. Form về Nháp, bạn sửa rồi gửi duyệt lại." });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setUndoError((e as Error).message);
+    } finally {
+      setUndoBusy(false);
+    }
+  }
+
+  /** Đóng hộp thoại xem lại; có target thì cuộn tới phần đó của bộ sửa. */
+  function closeReview(target?: string) {
+    setReview(null);
+    if (target) setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
+
+  /** Các dòng của hộp thoại xem lại, theo đúng dữ liệu sẽ gửi. */
+  function reviewRows(sendTurns: number): ReviewRow[] {
+    const label = (list: Option[], code: string) => list.find((o) => o.code === code)?.label ?? code;
+    const who: string[] = [];
+    if (selSchools.length) who.push(`Trường: ${selSchools.map((c) => label(schools, c)).join(", ")}`);
+    if (years.length) who.push(`Năm: ${[...years].sort().map((y) => (y === 5 ? "5+" : String(y))).join(", ")}`);
+    if (selMajors.length) who.push(`Nhóm ngành: ${selMajors.map((c) => label(majorGroups, c)).join(", ")}`);
+    const screening = questions.filter((q) => q.text.trim());
+    const deadlineIso = deadline ? new Date(deadline).toISOString() : null;
+    const way =
+      inspect.kind === "relay"
+        ? "Điền ngay trong Fillback. Câu trả lời về thẳng Google Form của bạn, không cần Mã Fillback."
+        : robotOn
+          ? "Dùng Mã Fillback (điền sẵn trong link). Robot tự đọc câu trả lời và đối soát."
+          : "Dùng Mã Fillback. Người điền mở form gốc, dán mã vào câu Mã Fillback; bạn dán cột mã ở Quản lý lượt để duyệt.";
+    return [
+      {
+        label: "Link form",
+        target: "buoc-link",
+        value: (
+          <>
+            <span className="block break-all font-semibold">{formUrl.trim()}</span>
+            <span className="t-foot c2 block">{way}</span>
+          </>
+        ),
+      },
+      {
+        label: "Thời lượng",
+        target: "buoc-thong-tin",
+        value: `${minutes} phút · Form ${lengthTier(minutes).name} · ${points} xu mỗi lượt cho người điền`,
+      },
+      { label: "Số lượt", target: "buoc-thong-tin", value: `${sendTurns} lượt` },
+      {
+        label: "Số xu cần",
+        target: "buoc-thong-tin",
+        value: (
+          <>
+            <b>{points * sendTurns} xu</b> ({points} xu × {sendTurns} lượt), giữ vào quỹ form khi form được duyệt
+            {available !== null ? `. Bạn đang có ${available} xu.` : "."}
+          </>
+        ),
+      },
+      {
+        label: "Hạn chót",
+        target: "buoc-thong-tin",
+        value: (now: number) =>
+          deadlineIso ? (
+            <>
+              {formatDateFull(deadlineIso)} <span className="c2">(giờ Việt Nam, {timeLeftText(deadlineIso, now)})</span>
+            </>
+          ) : (
+            "chưa đặt"
+          ),
+      },
+      { label: "Người điền", target: "buoc-doi-tuong", value: who.length ? who.join(" · ") : "Mọi sinh viên" },
+      {
+        label: "Câu sàng lọc",
+        target: "buoc-doi-tuong",
+        value: screening.length ? (
+          <ul className="space-y-1">
+            {screening.map((q, i) => (
+              <li key={i}>
+                {q.text.trim()} <span className="c2">(đạt: {q.pass_answer ? "Có" : "Không"})</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          "Không có"
+        ),
+      },
+      {
+        label: "Kiểm tra chú ý",
+        target: "buoc-chat-luong",
+        value: trapsOn
+          ? traps.length
+            ? `Có, ${traps.length} câu bẫy, Fillback tự chấm`
+            : "Không có câu bẫy"
+          : attention
+            ? "Có, bạn tự xem câu trả lời và từ chối lượt sai"
+            : "Không có",
+      },
+    ];
   }
 
   function onConnected(r: ConnectResult) {
@@ -319,9 +462,29 @@ export function SurveyForm({
         </p>
         {/* Chưa có chức năng tăng số lượt khi form đang mở (trang sửa chỉ nhận form Nháp, Trả về), nên chỉ ghi số lượt đã gửi. */}
         {reducedTo !== null && <p className="t-sub max-w-[440px] font-semibold">Form được gửi với {reducedTo} lượt.</p>}
-        <Link href="/poster/surveys" className="press inline-flex h-12 items-center rounded-full bg-primary px-7 text-[15px] font-semibold text-primary-foreground">
-          Xem form của tôi
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {undoLeft > 0 && surveyId && (
+            <button
+              type="button"
+              disabled={undoBusy}
+              onClick={undo}
+              className="press inline-flex h-12 items-center rounded-full border border-border bg-card px-6 text-[15px] font-semibold disabled:opacity-50"
+            >
+              {undoBusy ? "Đang hoàn tác..." : `Hoàn tác (${undoLeft})`}
+            </button>
+          )}
+          <Link href="/poster/surveys" className="press inline-flex h-12 items-center rounded-full bg-primary px-7 text-[15px] font-semibold text-primary-foreground">
+            Xem form của tôi
+          </Link>
+        </div>
+        {undoError && (
+          <p role="alert" className="t-sub max-w-[440px] rounded-2xl bg-destructive/10 px-4 py-3 text-destructive">
+            {undoError}
+          </p>
+        )}
+        {undoLeft === 0 && (
+          <p className="t-foot c2 max-w-[440px]">Cần sửa? Bạn vẫn rút lại được ở Form của tôi khi form chưa được duyệt.</p>
+        )}
       </div>
     );
   }
@@ -345,7 +508,7 @@ export function SurveyForm({
           </p>
         </div>
       )}
-      <section className={box} data-tour="link-form">
+      <section id="buoc-link" className={cn(box, "scroll-mt-24")} data-tour="link-form">
         <Head n={1} title="Link form" note="Dán link form gửi cho người điền: Google Form, MS Forms, Tally, Typeform… Fillback tự chọn cách điền phù hợp." />
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -469,7 +632,7 @@ export function SurveyForm({
         )}
       </section>
 
-      <section className={box}>
+      <section id="buoc-thong-tin" className={cn(box, "scroll-mt-24")}>
         <Head n={2} title="Thông tin form" note={estimate ? "Fillback đã điền sẵn từ form, bạn sửa lại nếu muốn." : undefined} />
         <label className="block space-y-1.5">
           <span className="text-[15px] font-bold">Tiêu đề</span>
@@ -597,7 +760,7 @@ export function SurveyForm({
         </div>
       </section>
 
-      <section className={box} data-tour="doi-tuong">
+      <section id="buoc-doi-tuong" className={cn(box, "scroll-mt-24")} data-tour="doi-tuong">
         <Head n={3} title="Ai được điền" note="Không chọn gì nghĩa là mọi sinh viên đều điền được." />
         <Chips title="Trường" options={schools} value={selSchools} onToggle={(v) => setSelSchools(toggle(selSchools, v))} />
         <Chips
@@ -658,7 +821,7 @@ export function SurveyForm({
         </div>
       </section>
 
-      <section className={box} data-tour="chat-luong">
+      <section id="buoc-chat-luong" className={cn(box, "scroll-mt-24")} data-tour="chat-luong">
         <Head n={4} title="Kiểm soát chất lượng" note="Người điền thấy trước các điều kiện này trước khi bắt đầu." />
         {trapsOn ? (
           <TrapPicker items={trapItems} traps={traps} onChange={setTraps} points={points} />
@@ -750,7 +913,7 @@ export function SurveyForm({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onSubmit(affordable)}
+                  onClick={() => onSubmit(affordable)}
                   className="press flex flex-col rounded-2xl border border-border bg-butter-soft p-4 text-left disabled:opacity-70"
                 >
                   <span className="block text-[15px] font-bold">Gửi duyệt với {affordable} lượt</span>
@@ -785,10 +948,19 @@ export function SurveyForm({
         <button type="button" disabled={busy} onClick={onSaveDraft} className="press h-12 flex-1 rounded-full border border-border bg-card text-[15px] font-semibold disabled:opacity-50 lg:flex-none lg:px-7">
           Lưu nháp
         </button>
-        <button type="button" disabled={busy} onClick={() => void onSubmit()} className="press h-12 flex-[2] rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 lg:flex-none lg:px-8">
+        <button type="button" disabled={busy} onClick={() => onSubmit()} className="press h-12 flex-[2] rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 lg:flex-none lg:px-8">
           {busy ? "Đang xử lý..." : "Gửi duyệt"}
         </button>
       </div>
+
+      {review && (
+        <SubmitReviewDialog
+          rows={reviewRows(review.turns)}
+          busy={busy}
+          onEdit={closeReview}
+          onConfirm={() => void doSubmit(review.turns, review.quick)}
+        />
+      )}
     </div>
   );
 }

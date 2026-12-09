@@ -6,7 +6,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, type Criteria } from "@/lib/cqcl";
+import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, type Criteria, type RpcError } from "@/lib/cqcl";
 // Batch PO1: checklist 6 bước tách ra file dùng chung với phần tự kiểm tra của người đăng, chữ giữ nguyên
 import { reviewSteps } from "@/lib/review-checklist";
 import { cn } from "@/lib/utils";
@@ -84,7 +84,19 @@ export function AdminReviewCard({ s }: { s: QueueSurvey }) {
       );
       router.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      // Batch ED1: form không còn chờ duyệt (fn_review_survey khóa dòng, báo FB002 "bài đang ở trạng thái <status>").
+      // Ở Nháp: người đăng vừa rút form (fn_withdraw_survey). Trạng thái khác: quản trị khác vừa xử lý.
+      if ((e as RpcError).code === "FB002") {
+        setError(
+          /trạng thái draft$/.test((e as Error).message)
+            ? "Người đăng vừa rút form về Nháp để sửa. Form sẽ quay lại hàng chờ khi họ gửi lại."
+            : "Form không còn chờ duyệt, có thể người khác vừa xử lý.",
+        );
+        // Tải lại danh sách sau 4 giây (thẻ này biến mất khi tải lại, nên chờ cho người duyệt kịp đọc)
+        setTimeout(() => router.refresh(), 4000);
+      } else {
+        setError((e as Error).message);
+      }
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,6 @@
 # Runbook Free GO: chạy T01–T14 trên production
 
-Dành cho Hạo và Uyên, chạy tay trên https://cqcl-web.vercel.app theo code trên `main` (sau PR #33, có thêm Batch FG).
+Dành cho Hạo và Uyên, chạy tay trên https://fillback.io.vn theo code trên `main` (sau PR #33, có thêm Batch FG).
 File cũ `docs/kt-runbook.md` không còn đúng (còn ghi "điểm", "CQCL", 8 migration, duyệt bằng SQL): không dùng file đó.
 
 Phạm vi: T01 đến T14 của Bảng 17 (Product Document), bỏ T11. T08 chỉ làm mốc 48 giờ và 72 giờ.
@@ -88,7 +88,7 @@ Chữ trên nút ghi đúng nguyên văn theo code, kèm `file:dòng`. Mọi câ
 **Người chạy:** Uyên, tài khoản E (trình duyệt ẩn danh).
 
 Bước:
-1. Mở https://cqcl-web.vercel.app/login → **Đăng nhập bằng Google** (`components/login-form.tsx:77`) → chọn Gmail E.
+1. Mở https://fillback.io.vn/login → **Đăng nhập bằng Google** (`components/login-form.tsx:77`) → chọn Gmail E.
 2. Màn "Xác nhận trước khi bắt đầu" (`components/onboarding/consent-step.tsx:78`), câu "Bạn đã đủ 18 tuổi chưa?" (`:85`) → chọn **Tôi chưa đủ 18 tuổi** (`:89`).
 3. Bấm **Xoá tài khoản và thoát** (`:175`).
 

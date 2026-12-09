@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { publicSiteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
 
 // Bấm là sao chép link trang chia sẻ /s/[slug] để gửi bạn bè, nhóm Facebook, Zalo.
@@ -8,7 +9,8 @@ export function CopyLinkButton({ slug, className }: { slug: string; className?: 
   const [copied, setCopied] = useState(false);
 
   async function copy() {
-    const url = `${window.location.origin}/s/${slug}`;
+    // Batch DM1: luôn chép link tên miền chính; chạy máy local (không đặt NEXT_PUBLIC_SITE_URL) thì dùng trang đang mở
+    const url = `${publicSiteUrl() ?? window.location.origin}/s/${slug}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {

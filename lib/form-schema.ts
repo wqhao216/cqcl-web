@@ -5,6 +5,7 @@ export type QKind =
   | "short" | "paragraph" | "radio" | "checkbox" | "dropdown" | "scale" | "rating"
   | "grid_radio" | "grid_checkbox" | "date" | "time" | "text" | "image" | "video" | "upload" | "unknown";
 
+/** image: link ảnh của lựa chọn; "" = lựa chọn có ảnh trong form gốc nhưng Fillback chưa lấy được link. */
 export type QOption = { label: string; other?: boolean; goTo?: number | null; image?: string | null };
 
 export type FormItem = {
@@ -19,7 +20,8 @@ export type FormItem = {
   columns?: string[];
   scale?: { minLabel?: string | null; maxLabel?: string | null };
   date?: { time: boolean; year: boolean };
-  image?: string | null;
+  image?: string | null;      // link ảnh; "" = có ảnh trong form gốc nhưng Fillback chưa lấy được link
+  video?: string | null;      // mã video YouTube của mục video (Batch RL1)
   section: number;            // số thứ tự phần (0 = phần đầu)
 };
 

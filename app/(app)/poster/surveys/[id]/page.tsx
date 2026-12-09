@@ -7,16 +7,18 @@
 //   Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 // - Batch FD1: Nháp, Trả về có nút phụ "Bỏ form này" (fn_discard_survey). Đang mở, Tạm dừng có nút "Đóng form"
 //   (trước chỉ có ở danh sách), vì nút "Đóng form cũ" khi gửi duyệt bị chặn vì trùng link dẫn tới trang này.
+// - Batch CQ1: trang tình trạng form có dải "Có qua có lại" (lỗi fn_reciprocity_for_me thì ẩn).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
+import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { loadCatalogs } from "@/lib/catalogs";
-import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, activeSurveyOf, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
+import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, activeSurveyOf, formatDate, rpc, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -58,10 +60,12 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   if (!survey) notFound();
 
   if (!["draft", "returned"].includes(survey.status)) {
+    const recip = await rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null);
     return (
       <>
         <PageHead title={HEAD_BY_STATUS[survey.status] ?? "Form của tôi"} />
         <SurveyStatus s={survey} />
+        <ReciprocityStrip count={recip?.available.length ?? 0} />
       </>
     );
   }

@@ -92,6 +92,14 @@ Gói Tăng tốc (sau Paid GO)
 - Ngoại lệ Hạo chốt 06/12 (hướng C, Batch UX3), mở rộng hướng B: khi đã mở thu tiền, có mục "Gói Tăng tốc" dẫn tới /pricing ở thanh bên (máy tính) và nút trên thanh đầu trang (điện thoại), kèm hướng dẫn `goi-tang-toc` khi mở /pricing lần đầu và một bước trong hướng dẫn chung. Ở thời điểm (a) có link "Xem bảng giá Gói Tăng tốc". Chỗ này lệch với câu "Lời chào bán chỉ hiện ở 3 thời điểm" của Product Document 1.0: nhóm cần sửa Product Document cho khớp. Ngoài các chỗ trên, không thêm Gói Tăng tốc vào chỗ nào khác.
 - Trước Paid GO, đúng 3 thời điểm đó hiện thẻ "Gói Tăng tốc sắp mở" và nút "Báo tôi khi mở bán". Không hiện mã QR, không hứa số lượt.
 
+Có qua có lại (Batch CQ1, Hạo chốt 09/12)
+- Trang /co-qua-co-lai hiện form đang mở của người từng điền form cho mình mà mình điền được (cùng điều kiện với Khám phá, `public.fn__eligible_for`). Người từng giúp (helper) của P: có lượt được tính trên form của P, không tính tài khoản bị hạn chế.
+- (1) Riêng tư: chỉ hiện FORM của người kia và số lượt người đó đã điền cho mình. Không bao giờ trả email hay cột hồ sơ, kể cả trong JSON.
+- (2) Lượt được tính: trạng thái `pending_review`, `ops_review` hoặc `accepted` và có `submitted_at`.
+- (3) Thông báo: (A) `reciprocity_open` báo P khi người từng giúp P có form P điền được (lúc họ nộp lượt cho P, hoặc lúc form của họ được duyệt và mở lần đầu), chống trùng theo cặp P và form, tối đa 3 thông báo mỗi 24 giờ; (B) `reciprocity_back` báo người kia chỉ khi lượt điền lại được CHẤP NHẬN, không ghi mã lượt.
+- (4) Không có thưởng xu riêng: batch này không ghi `point_transactions`, `point_batches`, không gọi `ledger_post`. Lượt điền lại nhận xu như mọi lượt.
+- Trang Đối soát và danh sách lượt chờ KHÔNG có dấu hiệu nào cho biết lượt nào là lượt điền lại (để người đăng đối soát công bằng).
+
 Vận hành và dữ liệu
 - Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
 - Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.

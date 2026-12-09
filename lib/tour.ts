@@ -8,7 +8,7 @@
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
 
-export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc" | "dien-ma" | "doi-soat";
+export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc" | "dien-ma" | "doi-soat" | "co-qua-co-lai";
 
 export type TourStep = {
   /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
@@ -286,6 +286,30 @@ export const TOURS: Record<TourName, Tour> = {
       {
         title: "Hạn xem lượt",
         body: "Lượt chờ quá 48 giờ thì Fillback nhắc bạn; nếu từ lúc lượt đó báo gửi bạn chưa dán mã lần nào, form tạm dừng cho tới khi bạn dán. Sau 72 giờ, lượt khớp mã và không có cờ được tự duyệt.",
+      },
+    ],
+  },
+  // Batch CQ1: trang Có qua có lại. Bước "Điền lại" chỉ hiện khi có ít nhất 1 form điền được (neo cq-dien-lai).
+  // Đối chiếu code: không có xu thưởng riêng (Hạo chốt 09/12), lượt điền lại đi đúng đường fn_start_turn như mọi lượt;
+  // fn_reciprocity_for_me không trả id, email hay hồ sơ; thông báo cho người kia không ghi mã lượt.
+  "co-qua-co-lai": {
+    path: "/co-qua-co-lai",
+    ready: "cq-tieu-de",
+    steps: [
+      {
+        anchor: "cq-tieu-de",
+        title: "Form của người từng điền cho bạn",
+        body: "Đây là form đang mở của những người đã điền form cho bạn. Chỉ hiện form bạn điền được: đúng tiêu chí hồ sơ, còn suất và bạn chưa điền.",
+      },
+      {
+        anchor: "cq-dien-lai",
+        title: "Điền lại như bình thường",
+        body: "Bấm Điền lại để điền như mọi form khác: vẫn nhận xu khi lượt được chấp nhận, vẫn phải đúng tiêu chí và trả lời nghiêm túc.",
+      },
+      {
+        anchor: "cq-rieng-tu",
+        title: "Hai bên không thấy nhau",
+        body: "Bạn chỉ thấy form và số lượt người đó đã điền cho bạn, không thấy họ là ai. Họ cũng không biết bạn là ai.",
       },
     ],
   },

@@ -29,6 +29,8 @@ const SIDE: NavItem[] = PAID_ENABLED ? [...MAIN.slice(0, 3), BOOST, MAIN[3]] : M
 // Lối tắt phụ trong cột trái trên máy tính.
 const SUB: { href: string; label: string; icon: IconName }[] = [
   { href: "/wallet", label: "Ví xu", icon: "wallet" },
+  // Batch CQ1: chỉ lối tắt thanh bên máy tính, không vào MAIN hay thanh dưới điện thoại
+  { href: "/co-qua-co-lai", label: "Có qua có lại", icon: "gift" },
   { href: "/settings", label: "Cài đặt", icon: "gear" },
 ];
 

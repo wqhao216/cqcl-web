@@ -1,16 +1,18 @@
 // Form của tôi: danh sách form đã đăng, trạng thái, tiến độ và việc cần làm tiếp.
+// Batch CQ1: dải "Có qua có lại" trên danh sách (lỗi fn_reciprocity_for_me thì ẩn).
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { OrderStrip } from "@/components/boost/order-list";
+import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { Button } from "@/components/ui/button";
-import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
+import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
@@ -73,9 +75,10 @@ export default function MySurveysPage() {
 async function List() {
   const supabase = await createClient();
   // Batch B1b: đơn Gói Tăng tốc theo từng form (đọc lỗi thì coi như chưa có đơn, trang vẫn chạy)
-  const [surveys, orders] = await Promise.all([
+  const [surveys, orders, recip] = await Promise.all([
     rpc<MySurvey[]>(supabase, "fn_my_surveys"),
     rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
+    rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null),
   ]);
 
   if (!surveys.length) {
@@ -92,6 +95,8 @@ async function List() {
   }
 
   return (
+    <div className="space-y-3">
+    <ReciprocityStrip count={recip?.available.length ?? 0} />
     <div className="grid gap-3 lg:grid-cols-2">
       {surveys.map((s) => {
         const live = ["open", "paused", "closed"].includes(s.status);
@@ -191,6 +196,7 @@ async function List() {
           </article>
         );
       })}
+    </div>
     </div>
   );
 }

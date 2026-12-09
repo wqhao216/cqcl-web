@@ -238,7 +238,7 @@ Với 2 và 16, thao tác đúng là ghi lý do (ít nhất 5 ký tự) rồi b�
 **Người chạy:** A (đăng), B, C, D (điền), QT (duyệt).
 
 Bước:
-1. A: **Đăng form** → dán link một Google Form có câu **Mã Fillback** (trả lời ngắn, bắt buộc) và tin nhắn xác nhận có link quay lại Fillback → **Kiểm tra**. Nếu Fillback chọn "Người điền làm ngay trên Fillback" thì bấm **Muốn người điền làm trên form gốc? Dùng mã lượt** (`survey-form.tsx:354`) để chuyển sang đối soát bằng mã.
+1. A: **Đăng form** → dán link một Google Form có câu **Mã Fillback** (trả lời ngắn, bắt buộc) và tin nhắn xác nhận có link quay lại Fillback → **Kiểm tra**. Ở bước 2 **Cách người điền làm form** (Batch FM1), chọn thẻ **Điền trên form gốc (dùng Mã Fillback)** nếu Fillback đề xuất cách khác, rồi tick hai mục còn lại của **Chuẩn bị form gốc**.
    Tiêu đề `[TEST] F1 doi soat ma`, 5 phút, **4 lượt** (giữ trước 4 xu), không tick câu kiểm tra sự tập trung (`:596`), tick cam kết 72 giờ → **Gửi duyệt**.
 2. QT duyệt như T05: tick đủ 6 bước của **Checklist duyệt**, gõ 5 phút → **Duyệt**. Đúng: "Đã duyệt, form đang mở." (`admin-review-card.tsx:91`).
 3. B mở link F1 → **Bắt đầu điền** → **Sao chép mã** (`start-turn-panel.tsx:259`) → **Mở form** (`:296`) → dán mã, gửi ngay → quay lại bấm **Tôi đã gửi form** (`:302`) trong vòng dưới 100 giây kể từ lúc bấm Bắt đầu điền.

@@ -100,7 +100,8 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
           <Chip dot="bg-butter">+{s.points} xu</Chip>
           {s.boosted && <Chip dot="bg-foreground">⚡ {BOOST_LABEL}</Chip>}
           <Chip dot="bg-peri">{criteriaText(s.target_criteria)}</Chip>
-          {s.fill_mode === "relay" && <Chip dot="bg-success">Điền ngay trong app</Chip>}
+          {/* Batch FM1: ghi rõ cách điền */}
+          {s.fill_mode === "relay" ? <Chip dot="bg-success">Điền ngay trong app</Chip> : <Chip dot="bg-peri">Mở form gốc</Chip>}
         </div>
       </section>
 

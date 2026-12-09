@@ -135,7 +135,7 @@ function AvailableRow({ s, i }: { s: ReciprocityItem; i: number }) {
           </span>
           <span className="t-foot c2 block">
             Hạn {formatDate(s.deadline)}
-            {s.fill_mode === "relay" && <span className="font-semibold text-success"> · điền ngay trong app</span>}
+            {s.fill_mode === "relay" ? <span className="font-semibold text-success"> · điền ngay trong app</span> : " · mở form gốc"}
           </span>
         </span>
         <span className="flex flex-none flex-col items-end gap-2">

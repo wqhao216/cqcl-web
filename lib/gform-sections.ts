@@ -151,6 +151,9 @@ function answersOfSection(schema: FormSchema, answers: Answers, s: number): Answ
     if (it.entry) keep.add(it.entry);
     for (const r of it.rows ?? []) keep.add(r.entry);
   }
+  // Batch FM1: câu "Mã Fillback" không nằm trong items; route đã thêm mã (withCodeAnswer) thì gửi kèm ở đúng phần của nó
+  const code = schema.codeQuestion;
+  if (code?.exactName && code.entry && code.section === s) keep.add(code.entry);
   const out: Answers = {};
   for (const [k, v] of Object.entries(answers)) if (keep.has(k)) out[k] = v;
   return out;

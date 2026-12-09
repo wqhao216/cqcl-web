@@ -27,6 +27,14 @@ export type FormItem = {
 
 export type FormSection = { id: string | null; title: string; description?: string | null; goTo?: number | null };
 
+/**
+ * Batch FM1: câu "Mã Fillback" trong form gốc.
+ * exactName = true: tiêu đề đúng "Mã Fillback" (hoặc "Mã CQCL" cũ). Câu này KHÔNG có trong items (điền trên Fillback
+ * thì server tự gửi mã lượt vào câu này). exactName = false: tiêu đề gần giống ("ma fillback", "fillback code"),
+ * câu vẫn nằm trong items như mọi câu khác.
+ */
+export type CodeQuestion = { entry: string | null; kind: QKind; required: boolean; section: number; exactName: boolean };
+
 export type FormSchema = {
   formId: string;             // mã /d/e/<id>
   title: string;
@@ -37,6 +45,8 @@ export type FormSchema = {
   blockers: string[];         // lý do không gửi hộ được (rỗng = gửi hộ được)
   questionCount: number;
   estimatedMinutes: number;
+  /** Batch FM1: câu Mã Fillback (null: form không có câu nào giống). Bản đọc cũ trong bộ nhớ đệm có thể chưa có. */
+  codeQuestion?: CodeQuestion | null;
 };
 
 /** Câu bẫy người đăng chọn. entry là entry.<số> (với lưới là entry của một hàng). */

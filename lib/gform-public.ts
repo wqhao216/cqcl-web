@@ -2,7 +2,10 @@
 // Google không công bố hai cơ chế này: Fillback đọc dữ liệu form nhúng trong trang viewform
 // (FB_PUBLIC_LOAD_DATA_) và gửi câu trả lời tới /formResponse giống trình duyệt.
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
-import { estimateItems, fillItemImages, type Answers, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
+import { estimateItems, fillItemImages, type Answers, type CodeQuestion, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
+import { READ_REASON, isLooseCodeTitle } from "@/lib/fill-mode";
+
+export { READ_REASON };
 
 export const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -160,6 +163,8 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
   const sections: FormSection[] = [{ id: null, title: "", description: null, goTo: null }];
   const items: FormItem[] = [];
   const blockers = new Set<string>();
+  // Batch FM1: câu Mã Fillback (ưu tiên câu đúng tên; câu gần giống chỉ ghi khi chưa thấy câu đúng tên)
+  let codeQuestion: CodeQuestion | null = null;
 
   for (const raw of rawItems) {
     const it = arr(raw);
@@ -173,9 +178,16 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
       sections.push({ id, title, description, goTo: goToIndex(it[5]) });
       continue;
     }
-    // Câu "Mã Fillback" do robot thêm trước đây: không cần khi điền trên Fillback
-    if (/^(mã fillback|mã cqcl)$/i.test(title.trim())) continue;
     const section = sections.length - 1;
+    // Câu "Mã Fillback": không hiện khi điền trên Fillback (server tự gửi mã lượt vào câu này, Batch FM1).
+    // Ghi lại trước khi bỏ qua để biết form gốc đã có câu mã chưa, đúng dạng chưa.
+    if (/^(mã fillback|mã cqcl)$/i.test(title.trim())) {
+      if (!codeQuestion?.exactName) codeQuestion = codeQuestionOf(entries, type, section, true);
+      continue;
+    }
+    if (!codeQuestion && type !== 6 && type !== 11 && type !== 12 && isLooseCodeTitle(title)) {
+      codeQuestion = codeQuestionOf(entries, type, section, false);
+    }
     let kind: QKind = KIND[type] ?? "unknown";
     const e0 = arr(entries[0]);
     const base: FormItem = {
@@ -240,8 +252,32 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
       blockers: [...blockers],
       questionCount,
       estimatedMinutes,
+      codeQuestion,
     },
   };
+}
+
+/** Batch FM1: thông tin câu Mã Fillback từ dữ liệu thô của mục. */
+function codeQuestionOf(entries: Raw, type: number, section: number, exactName: boolean): CodeQuestion {
+  const e0 = arr(entries[0]);
+  return {
+    entry: e0[0] != null ? String(e0[0]) : null,
+    kind: KIND[type] ?? "unknown",
+    required: entries.some((e) => arr(e)[2] === 1),
+    section,
+    exactName,
+  };
+}
+
+/**
+ * Batch FM1: thêm mã lượt vào câu "Mã Fillback" khi điền trên Fillback. Câu này bị bỏ khỏi items nên người điền
+ * không thấy; nếu là câu bắt buộc mà không gửi kèm, Google có thể từ chối câu trả lời. Chỉ áp dụng câu đúng tên
+ * (exactName) có entry. Trả bản sao, không sửa answers gốc. Gọi SAU cleanRelayInput (client không tự gửi được câu này).
+ */
+export function withCodeAnswer(schema: FormSchema, answers: Answers, code: string): Answers {
+  const q = schema.codeQuestion;
+  if (!q?.exactName || !q.entry || !code) return answers;
+  return { ...answers, [q.entry]: [code] };
 }
 
 /** Lỗi câu bắt buộc trong các phần đã đi qua (Google cũng kiểm tra lại). */
@@ -336,12 +372,3 @@ export function looksAccepted(html: string): boolean {
   return !/FB_PUBLIC_LOAD_DATA_/.test(html);
 }
 
-export const READ_REASON: Record<string, string> = {
-  login: "Form đang bắt người điền đăng nhập Google (thường do giới hạn trong trường/tổ chức, bật “Giới hạn 1 câu trả lời” hoặc thu email đã xác minh).",
-  closed: "Form đang tắt nhận câu trả lời.",
-  unreadable: "Fillback chưa đọc được form này.",
-  not_found: "Link không phải Google Form hoặc form không tồn tại.",
-  network: "Không kết nối được tới Google, bạn thử lại sau ít phút.",
-  upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
-  shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
-};

@@ -265,7 +265,8 @@ function SurveyRow({ s, i, helpedMe }: { s: Item; i: number; helpedMe: boolean }
         </span>
         <span className="t-foot c2 block">
           Hạn {formatDate(s.deadline)}
-          {s.fill_mode === "relay" && <span className="font-semibold text-success"> · điền ngay trong app</span>}
+          {/* Batch FM1: ghi rõ cách điền */}
+          {s.fill_mode === "relay" ? <span className="font-semibold text-success"> · điền ngay trong app</span> : " · mở form gốc"}
         </span>
         {helpedMe && (
           <span className="t-cap mt-1 inline-block rounded-full bg-peach-soft px-2.5 py-0.5">Đã điền cho bạn</span>

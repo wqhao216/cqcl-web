@@ -6,7 +6,7 @@
 // Batch RL2: ảnh của phần 2 trở đi lấy lúc bấm "Tiếp" (máy chủ đi tới phần đó bằng câu trả lời của người điền,
 // không gửi câu trả lời). Đang tải thì hiện khung chờ, không chặn nút Tiếp/Gửi. Không lấy được hay ảnh tải lỗi thì
 // hiện thẻ "Hình của câu này chưa tải được" có nút thử lại. Mục video YouTube có link xem video.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { missingImage as hasMissingImage, withSectionImages, type Answers, type FormItem, type FormSchema, type QOption } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
@@ -21,10 +21,13 @@ export function RelayForm({
   surveyId,
   previewUrl,
   onDone,
+  onLoaded,
 }: {
   surveyId?: string;
   previewUrl?: string;
   onDone: (r: RelayResult) => void;
+  /** Batch FM1: form đã tải xong (start-turn-panel xin chạy hướng dẫn "dien-ngay" lúc này) */
+  onLoaded?: () => void;
 }) {
   const [schema, setSchema] = useState<FormSchema | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -38,6 +41,11 @@ export function RelayForm({
   const [imageSteps, setImageSteps] = useState(false);
   const [imageState, setImageState] = useState<Record<number, "loading" | "failed">>({});
   const [imageNote, setImageNote] = useState<string | null>(null);
+  // Batch FM1: giữ hàm onLoaded mới nhất mà không tải lại form khi component cha vẽ lại
+  const onLoadedRef = useRef(onLoaded);
+  useEffect(() => {
+    onLoadedRef.current = onLoaded;
+  }, [onLoaded]);
 
   useEffect(() => {
     let alive = true;
@@ -52,6 +60,7 @@ export function RelayForm({
         else {
           setSchema(d.schema as FormSchema);
           setImageSteps(d.imageSteps === true);
+          onLoadedRef.current?.();
         }
       })
       .catch(() => alive && setLoadError("Không tải được form. Bạn kiểm tra mạng rồi tải lại trang."));
@@ -189,7 +198,8 @@ export function RelayForm({
   const total = schema.sections.length;
 
   return (
-    <div className="space-y-4">
+    // Batch FM1: neo của hướng dẫn "dien-ngay" (chỉ khi điền thật, không phải bản xem thử của người đăng)
+    <div className="space-y-4" data-tour={previewUrl ? undefined : "dien-ngay-form"}>
       <div className="space-y-2">
         {total > 1 && (
           <div className="flex items-center gap-3">

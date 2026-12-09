@@ -11,6 +11,8 @@ import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, ty
 import { reviewSteps } from "@/lib/review-checklist";
 // Batch FD1: nhãn trùng link ở đầu thẻ (dữ liệu từ fn_admin_list_surveys, trang /admin truyền vào)
 import { DuplicateBadge } from "@/components/account/duplicate-badge";
+// Batch FM1: gợi ý cách điền của Fillback so với cách người đăng chọn
+import { FillAdviceCheck } from "@/components/account/fill-advice-check";
 import type { AdminDuplicate } from "@/lib/admin-surveys";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +141,7 @@ export function AdminReviewCard({ s, duplicates = [] }: { s: QueueSurvey; duplic
         <dl className="t-sub grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5">
           <dt className="c2">Chế độ</dt>
           <dd>
-            {s.fill_mode === "relay" ? "Điền trong Fillback" : "Mở link, người điền dán Mã Fillback"}
+            {s.fill_mode === "relay" ? "Điền ngay trên Fillback" : "Điền trên form gốc, dùng Mã Fillback"}
             {s.fill_mode === "link" && s.robot_connected ? " · robot đã kết nối" : ""}
           </dd>
           <dt className="c2">Người đăng khai</dt>
@@ -179,6 +181,7 @@ export function AdminReviewCard({ s, duplicates = [] }: { s: QueueSurvey; duplic
           <dt className="c2">Ví người đăng</dt>
           <dd>{s.poster_available} xu dùng được</dd>
         </dl>
+        {s.form_url && <FillAdviceCheck formUrl={s.form_url} chosen={s.fill_mode} />}
       </div>
 
       <div className="space-y-4">

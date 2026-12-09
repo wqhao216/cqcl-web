@@ -4,7 +4,7 @@
 // (POST continue=1, không ghi nhận câu trả lời), không lưu, không ghi log. Xem luật an toàn ở lib/gform-sections.ts.
 import { NextResponse } from "next/server";
 import type { Answers } from "@/lib/form-schema";
-import { readPublicForm } from "@/lib/gform-public";
+import { readPublicForm, withCodeAnswer } from "@/lib/gform-public";
 import { fetchSectionImages, IMAGE_RATE_MESSAGE, imageWalkEnabled, takeImageCall } from "@/lib/gform-sections";
 import { cleanRelayInput, relayContext, relayViewUrl } from "@/lib/relay-context";
 
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const r = await readPublicForm(relayViewUrl(c.ctx.relay_form_id));
   if (!r.ok) return NextResponse.json({ images: {}, reason: "not_form" });
   const { answers, other, pages } = cleanRelayInput(r.schema, body);
-  const res = await fetchSectionImages(r.schema, answers, other, pages, 10_000).catch(
+  // Batch FM1: đi qua phần có câu "Mã Fillback" bắt buộc thì cần mã lượt, không thì Google không mở phần kế
+  const res = await fetchSectionImages(r.schema, withCodeAnswer(r.schema, answers, c.ctx.code), other, pages, 10_000).catch(
     () => ({ ok: false as const, reason: "network" as const, posts: 0 }),
   );
   return NextResponse.json(res.ok ? { images: res.images } : { images: {}, reason: res.reason });

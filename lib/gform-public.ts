@@ -2,7 +2,7 @@
 // Google không công bố hai cơ chế này: Fillback đọc dữ liệu form nhúng trong trang viewform
 // (FB_PUBLIC_LOAD_DATA_) và gửi câu trả lời tới /formResponse giống trình duyệt.
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
-import { estimateItems, type Answers, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
+import { estimateItems, fillItemImages, type Answers, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
 
 export const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -106,7 +106,7 @@ const ITEM_START = /data-item-id="(\d+)"|data-params="%\.@\.\[(\d+),/g;
 /**
  * Link ảnh của từng mục trong một trang form, theo đúng thứ tự xuất hiện trong khối HTML của mục:
  * ảnh câu hỏi (nếu có) trước, rồi ảnh của từng lựa chọn. Google chỉ vẽ HTML của phần đang mở,
- * nên trang viewform chỉ có ảnh của phần đầu; trang các phần sau lấy qua lib/gform-sections.ts.
+ * nên trang viewform chỉ có ảnh của phần đầu; ảnh phần sau lấy qua lib/gform-sections.ts (Batch RL2).
  */
 export function imageUrlsByItem(html: string): Map<string, string[]> {
   const starts = [...html.matchAll(ITEM_START)].map((m) => ({ id: m[1] ?? m[2], at: m.index ?? 0 }));
@@ -119,31 +119,6 @@ export function imageUrlsByItem(html: string): Map<string, string[]> {
     map.set(id, [...new Set(urls)]);
   }
   return map;
-}
-
-/**
- * Điền link ảnh cho các chỗ đang chờ ảnh ("") của một mục: ảnh câu hỏi trước, rồi ảnh lựa chọn theo thứ tự.
- * Thiếu link thì giữ "" (giao diện hiện thẻ "Mở form gốc để xem hình"). Trả về số chỗ đã điền.
- */
-export function fillItemImages(item: FormItem, urls: string[]): number {
-  let k = 0;
-  let filled = 0;
-  if (item.image === "" && urls[k]) {
-    item.image = urls[k++];
-    filled++;
-  }
-  for (const o of item.options ?? []) {
-    if (o.image === "" && urls[k]) {
-      o.image = urls[k++];
-      filled++;
-    }
-  }
-  return filled;
-}
-
-/** Mục còn chỗ chờ ảnh (ảnh câu hỏi hoặc ảnh lựa chọn chưa có link). */
-export function missingImage(item: FormItem): boolean {
-  return item.image === "" || (item.options ?? []).some((o) => o.image === "");
 }
 
 const hasImageBlob = (x: unknown): boolean => arr(x).some((v) => typeof v === "string" && v.includes("IMAGE"));
@@ -285,15 +260,12 @@ export function missingRequired(schema: FormSchema, answers: Answers, pages: num
   return out;
 }
 
-/** Gửi hộ câu trả lời về Google Form. Trả về true khi Google nhận. */
-export async function submitToGoogle(
-  schema: FormSchema,
-  answers: Answers,
-  other: Record<string, string>,
-  pages: number[],
-  fbzx: string | null,
-): Promise<{ ok: boolean; status: number }> {
-  const body = new URLSearchParams();
+/**
+ * Thêm câu trả lời vào body gửi Google, đúng cách trình duyệt gửi (ngày tách năm/tháng/ngày, giờ tách giờ/phút,
+ * "Mục khác" kèm other_option_response). Dùng chung cho submitToGoogle và lib/gform-sections.ts (Batch RL2).
+ * Không ghi log, không lưu.
+ */
+export function appendAnswers(body: URLSearchParams, schema: FormSchema, answers: Answers, other: Record<string, string>): void {
   const kinds = new Map(schema.items.flatMap((it) => (it.entry ? [[it.entry, it] as const] : [])));
   for (const [entry, values] of Object.entries(answers)) {
     if (entry === "emailAddress") {
@@ -329,6 +301,18 @@ export async function submitToGoogle(
       if (v === "__other_option__") body.append(`entry.${entry}.other_option_response`, other[entry] ?? "");
     }
   }
+}
+
+/** Gửi hộ câu trả lời về Google Form. Trả về true khi Google nhận. */
+export async function submitToGoogle(
+  schema: FormSchema,
+  answers: Answers,
+  other: Record<string, string>,
+  pages: number[],
+  fbzx: string | null,
+): Promise<{ ok: boolean; status: number }> {
+  const body = new URLSearchParams();
+  appendAnswers(body, schema, answers, other);
   body.append("fvv", "1");
   body.append("pageHistory", (pages.length ? pages : [0]).join(","));
   if (fbzx) {

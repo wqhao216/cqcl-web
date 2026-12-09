@@ -104,3 +104,50 @@ export function estimateItems(items: FormItem[]): { questionCount: number; estim
 export function isGoogleFormUrl(url: string): boolean {
   return /^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/i.test(url.trim());
 }
+
+/**
+ * Điền link ảnh cho các chỗ đang chờ ảnh ("") của một mục: ảnh câu hỏi trước, rồi ảnh lựa chọn theo thứ tự
+ * (cùng thứ tự với imageUrlsByItem trong lib/gform-public.ts). Thiếu link thì giữ "". Sửa thẳng vào item,
+ * trả về số chỗ đã điền. Trên giao diện dùng withSectionImages (không sửa schema đang hiện).
+ */
+export function fillItemImages(item: FormItem, urls: string[]): number {
+  let k = 0;
+  let filled = 0;
+  if (item.image === "" && urls[k]) {
+    item.image = urls[k++];
+    filled++;
+  }
+  for (const o of item.options ?? []) {
+    if (o.image === "" && urls[k]) {
+      o.image = urls[k++];
+      filled++;
+    }
+  }
+  return filled;
+}
+
+/** Mục còn chỗ chờ ảnh (ảnh câu hỏi hoặc ảnh lựa chọn chưa có link). */
+export function missingImage(item: FormItem): boolean {
+  return item.image === "" || (item.options ?? []).some((o) => o.image === "");
+}
+
+/**
+ * Batch RL2: schema mới có link ảnh cho các mục trong images (mã mục → link theo thứ tự). Không sửa schema cũ.
+ * replace = true: đặt lại mọi chỗ có ảnh của các mục đó rồi điền link mới (dùng khi "Thử tải lại hình" sau khi ảnh tải lỗi).
+ */
+export function withSectionImages(schema: FormSchema, images: Record<string, string[]>, replace = false): FormSchema {
+  const items = schema.items.map((it) => {
+    const urls = images[it.id];
+    if (!urls?.length) return it;
+    const slot = (v: string | null | undefined) => (replace && typeof v === "string" ? "" : v);
+    const copy: FormItem = {
+      ...it,
+      image: slot(it.image),
+      options: it.options?.map((o) => (o.image === undefined ? o : { ...o, image: slot(o.image) })),
+    };
+    if (!it.options) delete copy.options;
+    fillItemImages(copy, urls);
+    return copy;
+  });
+  return { ...schema, items };
+}

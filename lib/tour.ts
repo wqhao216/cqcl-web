@@ -8,7 +8,8 @@
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
 
-export type TourName = "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc" | "dien-ma" | "doi-soat" | "co-qua-co-lai";
+export type TourName =
+  | "chung" | "dang-form" | "tai-khoan" | "goi-tang-toc" | "dien-ma" | "doi-soat" | "co-qua-co-lai" | "cach-dien" | "dien-ngay";
 
 export type TourStep = {
   /** Giá trị data-tour của phần tử cần tô sáng. Bỏ trống: ô giải thích hiện giữa màn hình. */
@@ -52,8 +53,9 @@ export const TOURS: Record<TourName, Tour> = {
       {
         anchor: "form-dau-tien",
         title: "Điền một form",
-        // Câu sàng lọc không bắt buộc với người đăng, nên ghi "nếu có"
-        body: "Bấm vào thẻ, trả lời câu sàng lọc nếu có rồi bấm Bắt đầu điền. Fillback giữ chỗ cho bạn 60 phút. Lượt được duyệt thì xu vào ví.",
+        // Câu sàng lọc không bắt buộc với người đăng, nên ghi "nếu có".
+        // Batch FM1: thẻ ghi "điền ngay trong app" hoặc "mở form gốc" (app/(app)/surveys/page.tsx)
+        body: "Bấm vào thẻ, trả lời câu sàng lọc nếu có rồi bấm Bắt đầu điền. Fillback giữ chỗ cho bạn 60 phút. Lượt được duyệt thì xu vào ví. Có form điền ngay trong Fillback, có form mở trang gốc và dùng Mã Fillback; thẻ ghi rõ cách điền.",
       },
       {
         anchor: "dang-form",
@@ -101,8 +103,8 @@ export const TOURS: Record<TourName, Tour> = {
       {
         anchor: "link-form",
         title: "Dán link form",
-        // Chỉ Google Form đọc được mới điền sẵn được tiêu đề, mô tả, thời lượng
-        body: "Dán link rồi bấm Kiểm tra. Fillback tự chọn cách điền phù hợp. Với Google Form đọc được, Fillback điền sẵn tiêu đề, mô tả và thời lượng.",
+        // Chỉ Google Form đọc được mới điền sẵn được tiêu đề, mô tả, thời lượng. Batch FM1: gợi ý cách điền ở bước 2.
+        body: "Dán link rồi bấm Kiểm tra. Fillback đọc form, điền sẵn tiêu đề, mô tả, thời lượng và gợi ý cách người điền làm form.",
       },
       {
         anchor: "so-luot",
@@ -228,7 +230,8 @@ export const TOURS: Record<TourName, Tour> = {
     steps: [
       {
         title: "Form này dùng Mã Fillback",
-        body: "Form mở ở trang của người đăng, nên Fillback cần một mã để nhận ra câu trả lời của bạn. Xem nhanh 4 bước nhé.",
+        // Batch FM1: người đăng chọn form gốc thường vì form có hình, video (lib/fill-mode.ts)
+        body: "Form mở ở trang gốc của người đăng, để bạn thấy đủ hình ảnh và nội dung. Fillback cần một mã để nhận ra câu trả lời của bạn. Xem nhanh các bước nhé.",
       },
       {
         anchor: "ma-luot",
@@ -286,6 +289,53 @@ export const TOURS: Record<TourName, Tour> = {
       {
         title: "Hạn xem lượt",
         body: "Lượt chờ quá 48 giờ thì Fillback nhắc bạn; nếu từ lúc lượt đó báo gửi bạn chưa dán mã lần nào, form tạm dừng cho tới khi bạn dán. Sau 72 giờ, lượt khớp mã và không có cờ được tự duyệt.",
+      },
+    ],
+  },
+  // Batch FM1: bước 2 "Cách người điền làm form" ở trang Đăng form và trang sửa form Nháp, Trả về (cùng SurveyForm).
+  // survey-form.tsx gọi requestTour lần đầu bước 2 hiện ra (sau khi bấm Kiểm tra). Bước 3 chỉ có khi chọn form gốc
+  // (neo cach-dien-chuan-bi của link-mode-checklist.tsx), không có neo thì launcher bỏ bước.
+  // Đối chiếu code: luật gợi ý ở lib/fill-mode.ts (adviseFillMode); link điền sẵn mã khi câu Mã Fillback đúng tên, trả lời ngắn.
+  "cach-dien": {
+    path: "/poster/surveys/new",
+    match: /^\/poster\/surveys\/[^/]+$/,
+    trigger: "event",
+    ready: "cach-dien",
+    steps: [
+      {
+        anchor: "cach-dien-goi-y",
+        title: "Fillback gợi ý cách điền",
+        body: "Gợi ý dựa trên form của bạn: form có hình, video nên để người điền làm trên form gốc cho thấy đủ hình; form chữ thì điền ngay trên Fillback, bạn khỏi đối soát.",
+      },
+      {
+        anchor: "cach-dien-the",
+        title: "Bạn quyết định",
+        body: "Bạn chọn được cách khác với gợi ý. Mỗi thẻ ghi người điền làm gì, bạn phải làm gì.",
+      },
+      {
+        anchor: "cach-dien-chuan-bi",
+        title: "Chuẩn bị form gốc",
+        body: "Thêm câu Mã Fillback và tin nhắn xác nhận. Fillback kiểm tra hộ câu mã và điền sẵn mã cho người điền.",
+      },
+    ],
+  },
+  // Batch FM1: người điền lần đầu điền một form ngay trong Fillback. start-turn-panel.tsx gọi requestTour khi form
+  // đã tải (RelayForm onLoaded). Đối chiếu code: /api/form/relay gửi câu trả lời thẳng tới Google Form của người đăng,
+  // kèm mã lượt vào câu Mã Fillback nếu form có; nút "Thử tải lại hình" ở relay-form.tsx.
+  "dien-ngay": {
+    path: "/s/[slug]",
+    match: /^\/s\/[^/]+$/,
+    trigger: "event",
+    ready: "dien-ngay-form",
+    steps: [
+      {
+        anchor: "dien-ngay-form",
+        title: "Điền ngay trong Fillback",
+        body: "Câu trả lời của bạn gửi thẳng tới Google Form của người đăng, bạn không cần mã. Gửi xong là lượt được ghi nhận.",
+      },
+      {
+        title: "Hình chưa hiện?",
+        body: "Bấm Thử tải lại hình. Đừng gửi ở form gốc: câu trả lời gửi ở đó không có Mã Fillback nên không được tính xu.",
       },
     ],
   },

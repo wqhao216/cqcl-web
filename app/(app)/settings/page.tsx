@@ -100,6 +100,15 @@ async function Body() {
             <span className="t-foot c2 block">Bấm Xem hướng dẫn cạnh mã lượt khi điền form, hoặc ở khối Đối soát bằng mã trong Quản lý lượt.</span>
           </span>
         </div>
+        {/* Batch FM1: hai hướng dẫn chạy theo sự kiện, cần một form cụ thể nên không phải link */}
+        <div className={rowCls}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Hướng dẫn cách điền</span>
+            <span className="t-foot c2 block">
+              Tự hiện lần đầu bạn bấm Kiểm tra link ở trang Đăng form, và lần đầu bạn điền một form ngay trong Fillback.
+            </span>
+          </span>
+        </div>
       </Group>
 
       <Group title="Hỗ trợ">

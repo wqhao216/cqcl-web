@@ -3,7 +3,7 @@
 //   POST { surveyId, answers, other, pages } → chấm câu bẫy, gửi hộ về Google Form, tự duyệt lượt
 import { NextResponse } from "next/server";
 import { countWrong, type Answers } from "@/lib/form-schema";
-import { missingRequired, readPublicForm, READ_REASON, submitToGoogle } from "@/lib/gform-public";
+import { missingRequired, readPublicForm, READ_REASON, submitToGoogle, withCodeAnswer } from "@/lib/gform-public";
 import { imageWalkEnabled } from "@/lib/gform-sections";
 import { cleanRelayInput, relayContext as context, relayViewUrl as viewUrl } from "@/lib/relay-context";
 
@@ -62,7 +62,9 @@ export async function POST(request: Request) {
   // Không ghi log câu trả lời ở bất kỳ đâu: chỉ chuyển tiếp tới Google. Lỗi mạng cũng không in nội dung.
   let sent: { ok: boolean; status: number };
   try {
-    sent = await submitToGoogle(schema, answers, other, pages, r.fbzx);
+    // Batch FM1: form có câu "Mã Fillback" (đã ẩn với người điền) thì gửi kèm mã lượt vào câu đó, để câu bắt buộc không
+    // làm Google từ chối và người đăng vẫn thấy mã trong Sheet. Thêm SAU bước chấm câu bẫy và kiểm tra câu bắt buộc.
+    sent = await submitToGoogle(schema, withCodeAnswer(schema, answers, ctx.code), other, pages, r.fbzx);
   } catch {
     sent = { ok: false, status: 0 };
   }

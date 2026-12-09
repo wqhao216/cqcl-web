@@ -100,6 +100,18 @@ Có qua có lại (Batch CQ1, Hạo chốt 09/12)
 - (4) Không có thưởng xu riêng: batch này không ghi `point_transactions`, `point_batches`, không gọi `ledger_post`. Lượt điền lại nhận xu như mọi lượt.
 - Trang Đối soát và danh sách lượt chờ KHÔNG có dấu hiệu nào cho biết lượt nào là lượt điền lại (để người đăng đối soát công bằng).
 
+Cách điền (Batch FM1, Hạo chốt 10/12)
+- Hai cách: điền ngay trên Fillback (relay) hoặc điền trên form gốc dùng Mã Fillback (link). Bấm Kiểm tra link thì Fillback gợi ý (`lib/fill-mode.ts`, `adviseFillMode`), xét theo thứ tự:
+  (1) form ngoài Google → form gốc, bắt buộc;
+  (2) Google Form không đọc được hoặc không gửi hộ được (bắt đăng nhập, câu tải tệp, đang đóng…) → form gốc, bắt buộc, kèm cách sửa;
+  (3) có câu chọn bằng hình hoặc có video → form gốc, đề xuất mạnh;
+  (4) có hình → form gốc;
+  (5) chỉ có chữ → điền ngay trên Fillback.
+- Người đăng được chọn ngược gợi ý, trừ khi điền trên Fillback không dùng được (1, 2). Chọn điền trên Fillback ngược gợi ý mạnh thì chỉ hiện cảnh báo.
+- Form gốc là Google Form có câu đúng tên "Mã Fillback", dạng trả lời ngắn: Fillback tự tạo link điền sẵn mã (`prefill_url`), người điền không phải dán mã. Batch này không đổi cách điền hay `prefill_url` của form đã gửi duyệt hoặc đang mở.
+- Chọn form gốc: Gửi duyệt bị chặn khi chưa có câu Mã Fillback (hoặc người đăng chưa xác nhận đã thêm, hoặc chưa xác nhận câu mã đặt tên khác) và khi chưa xác nhận tin nhắn xác nhận có link quay lại Fillback.
+- Điền ngay trên Fillback mà form có câu "Mã Fillback" (đã ẩn với người điền): server gửi kèm mã lượt vào câu đó khi gửi câu trả lời và khi đi qua các phần để lấy ảnh.
+
 Vận hành và dữ liệu
 - Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
 - Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.

@@ -3,12 +3,14 @@
 // Batch PO1: "Tự kiểm tra trước khi gửi". Cùng 6 bước với thẻ duyệt của người quản trị (lib/review-checklist.ts).
 // Mỗi mục có 1 trong 3 trạng thái: ✓ ổn (Fillback tự nhận ra) · ! nên sửa (kèm cách sửa) · ○ người đăng tự xác nhận.
 // KHÔNG chặn nút Gửi duyệt (problemsFor trong survey-form.tsx giữ nguyên, database vẫn kiểm tra). Dấu tick không lưu.
+// Batch FM1: bước 2 và 3 theo cách điền người đăng chọn ở bước 2 của bộ sửa, lấy trạng thái từ checklist
+// "Chuẩn bị form gốc" (components/poster/link-mode-checklist.tsx).
 import { useState } from "react";
 import type { FormItem } from "@/lib/form-schema";
-import { reviewSteps } from "@/lib/review-checklist";
+import { reviewSteps, type FillMode } from "@/lib/review-checklist";
 import { cn } from "@/lib/utils";
 
-type State = "ok" | "warn" | "confirm";
+export type State = "ok" | "warn" | "confirm";
 type Check = { state: State; note?: string };
 
 export type SelfCheckInput = {
@@ -16,6 +18,12 @@ export type SelfCheckInput = {
   inspectKind: "idle" | "checking" | "relay" | "blocked" | "other" | "legacy" | "error";
   blockedReason?: string;
   robotOn: boolean;
+  /** Batch FM1: cách điền đang chọn (null: chưa chọn, coi như form gốc) */
+  mode: FillMode | null;
+  /** Batch FM1: câu Mã Fillback theo checklist Chuẩn bị form gốc: ✓ có / ! cần sửa / ○ tự xác nhận */
+  codeCheck: State;
+  /** Batch FM1: đã tick "Tôi đã thêm tin nhắn xác nhận" ở checklist */
+  confirmDone: boolean;
   declaredMinutes: number;
   estimateMinutes: number | null;
   /** Câu hỏi Fillback đọc được (form điền trong Fillback hoặc robot), null nếu không đọc được */
@@ -63,11 +71,13 @@ export function sensitiveQuestions(items: FormItem[]): string[] {
 }
 
 export function evaluate(x: SelfCheckInput): Check[] {
-  const relay = x.inspectKind === "relay";
+  // Fillback đọc được form (link mở được không cần đăng nhập) và người đăng chọn điền trên Fillback (Batch FM1)
+  const readable = x.inspectKind === "relay";
+  const relay = readable && x.mode === "relay";
 
   // 1. Link mở được không cần đăng nhập
   let c1: Check;
-  if (relay) c1 = { state: "ok" };
+  if (readable) c1 = { state: "ok" };
   else if (x.inspectKind === "blocked" && x.blockedReason === "login")
     c1 = { state: "warn", note: "Form đang bắt đăng nhập Google. Vào Cài đặt của form, tắt Giới hạn 1 câu trả lời và giới hạn trong tổ chức." };
   else if (x.inspectKind === "idle" || x.inspectKind === "checking" || x.inspectKind === "error")
@@ -75,10 +85,17 @@ export function evaluate(x: SelfCheckInput): Check[] {
   else c1 = { state: "confirm", note: "Mở link ở tab ẩn danh, không đăng nhập vẫn thấy form." };
 
   // 2. Form điền trong Fillback thì Fillback đọc được form; form dùng Mã Fillback thì có câu Mã Fillback
-  const c2: Check = relay || x.robotOn ? { state: "ok" } : { state: "confirm", note: "Form có câu Mã Fillback, trả lời ngắn, bắt buộc" };
+  //    (trạng thái lấy từ checklist Chuẩn bị form gốc ở bước 2)
+  const c2: Check =
+    relay || x.robotOn || x.codeCheck === "ok"
+      ? { state: "ok" }
+      : x.codeCheck === "warn"
+        ? { state: "warn", note: "Xem mục Câu Mã Fillback ở bước 2: thêm câu, đặt đúng tên, trả lời ngắn, bắt buộc." }
+        : { state: "confirm", note: "Form có câu Mã Fillback, trả lời ngắn, bắt buộc" };
 
-  // 3. Tin nhắn xác nhận (không bắt buộc với form điền trong Fillback)
-  const c3: Check = relay ? { state: "ok" } : { state: "confirm", note: "Tin nhắn xác nhận của form có link quay lại Fillback" };
+  // 3. Tin nhắn xác nhận (không bắt buộc với form điền trong Fillback). Đã tick ở bước 2 thì coi như ổn.
+  const c3: Check =
+    relay || x.confirmDone ? { state: "ok" } : { state: "confirm", note: "Tin nhắn xác nhận của form có link quay lại Fillback" };
 
   // 4. Thời lượng: số khai lệch ước tính của Fillback từ 3 phút
   const c4: Check =
@@ -104,7 +121,7 @@ export function evaluate(x: SelfCheckInput): Check[] {
   const hoursLeft = x.deadline ? (new Date(x.deadline).getTime() - Date.now()) / 3_600_000 : null;
   let c6: Check;
   if (x.attentionWithoutTraps)
-    c6 = { state: "warn", note: "Bạn bật câu kiểm tra chú ý nhưng chưa chọn câu bẫy. Chọn câu bẫy ở bước 4 hoặc bỏ lý do từ chối này." };
+    c6 = { state: "warn", note: "Bạn bật câu kiểm tra chú ý nhưng chưa chọn câu bẫy. Chọn câu bẫy ở bước 5 hoặc bỏ lý do từ chối này." };
   else if (x.narrowCriteria && hoursLeft !== null && hoursLeft > 0 && hoursLeft < 48)
     c6 = { state: "warn", note: "Tiêu chí hẹp mà hạn ngắn thì khó đủ lượt, nên lùi hạn chót." };
   else c6 = { state: "confirm", note: "Tiêu chí, câu sàng lọc, lý do từ chối rõ ràng" };
@@ -122,7 +139,7 @@ export function SelfCheck(props: SelfCheckInput) {
   const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState<boolean[]>(() => Array(6).fill(false));
   const checks = evaluate(props);
-  const labels = reviewSteps(props.inspectKind === "relay" ? "relay" : "link");
+  const labels = reviewSteps(props.inspectKind === "relay" && props.mode === "relay" ? "relay" : "link");
 
   const okCount = checks.filter((c, i) => c.state === "ok" || (c.state === "confirm" && ticked[i])).length;
   const warnCount = checks.filter((c) => c.state === "warn").length;

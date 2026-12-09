@@ -251,7 +251,8 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
           </div>
           <Formi state="wait" size={48} className="flex-none" />
         </div>
-        <RelayForm surveyId={surveyId} onDone={onRelayDone} />
+        {/* Batch FM1: hướng dẫn "dien-ngay" lần đầu điền trên Fillback, xin chạy khi form đã tải (đã xem thì launcher bỏ qua) */}
+        <RelayForm surveyId={surveyId} onDone={onRelayDone} onLoaded={() => requestTour("dien-ngay")} />
       </div>
     );
   }

@@ -1,11 +1,14 @@
 "use client";
 
 // M3-01, M3-02: màn hình đăng form.
-// Bước 1: dán link form, Fillback tự nhận cách điền:
-//   - Google Form đọc được → điền ngay trên Fillback, gửi hộ về form gốc, tự duyệt
-//   - Google Form không gửi hộ được (bắt đăng nhập, có câu tải tệp) → kết nối robot
-//   - Nền tảng khác (MS Forms, Tally…) → người điền dán mã vào câu "Mã Fillback", người đăng dán cột mã để duyệt
-// Rồi thông tin, đối tượng, kiểm soát chất lượng (câu bẫy), gửi duyệt.
+// Bước 1: dán link form, bấm Kiểm tra. Fillback đọc form và gợi ý cách điền (Batch FM1, lib/fill-mode.ts).
+// Bước 2 "Cách người điền làm form" (Batch FM1): người đăng chọn 1 trong 2 cách, được chọn ngược gợi ý trừ khi
+// điền trên Fillback không dùng được:
+//   - relay: điền ngay trên Fillback, gửi hộ về Google Form, tự duyệt (có xem thử như người điền)
+//   - link: điền trên form gốc, dùng Mã Fillback. Checklist "Chuẩn bị form gốc" kiểm tra hộ câu Mã Fillback; câu đúng
+//     tên, trả lời ngắn thì Fillback tự tạo link điền sẵn mã (prefill_url). Gửi duyệt bị chặn khi chưa xác nhận câu mã
+//     và tin nhắn xác nhận.
+// Rồi thông tin (3), đối tượng (4), kiểm soát chất lượng (5, câu bẫy chỉ khi relay hoặc robot), gửi duyệt.
 // Batch ED1: bấm Gửi duyệt thì mở hộp thoại "Kiểm tra lại trước khi gửi"; gửi xong có nút "Hoàn tác" 20 giây
 // (fn_withdraw_survey, cùng hàm với nút "Rút lại để sửa"). Form đã được duyệt thì không sửa được thời lượng,
 // số lượt hay tiêu chí.
@@ -16,13 +19,27 @@ import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
+import { FillModeChooser } from "@/components/poster/fill-mode-chooser";
+import { LinkModeChecklist } from "@/components/poster/link-mode-checklist";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { RelayForm } from "@/components/participant/relay-form";
 import { SelfCheck } from "@/components/poster/self-check";
 import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
 import { withdrawSurvey } from "@/components/poster/withdraw-survey-button";
 import { TrapPicker } from "@/components/poster/trap-picker";
-import { countWrong, isGoogleFormUrl, type Answers, type FormItem, type Trap } from "@/lib/form-schema";
+import {
+  AUTO_PREFILL_RE,
+  FILL_MODE_LABEL,
+  UNCHECKED_ADVICE,
+  buildPrefillUrl,
+  codeQuestionStatus,
+  codeStatusForTrack,
+  type FillAdvice,
+  type FillMode,
+  type MediaSummary,
+} from "@/lib/fill-mode";
+import { countWrong, isGoogleFormUrl, type Answers, type CodeQuestion, type FormItem, type Trap } from "@/lib/form-schema";
+import { requestTour } from "@/lib/tour";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -53,6 +70,7 @@ type SubmitResult =
 
 const PREFILL_RE = /^https:\/\/docs\.google\.com\/forms\//i;
 
+/** Kết quả bấm Kiểm tra (đọc form). Cách điền người đăng chọn nằm riêng ở state mode (Batch FM1). */
 type Inspect =
   | { kind: "idle" | "checking" }
   | { kind: "relay"; formId: string; items: FormItem[]; questionCount: number; sections: number }
@@ -61,6 +79,19 @@ type Inspect =
   | { kind: "legacy" }
   | { kind: "error"; text: string };
 const WORKER_RE = /(đi làm|người đi làm|nhân viên văn phòng|phụ huynh|bố mẹ|cha mẹ)/i;
+
+/** Lỗi chặn Gửi duyệt; target: id phần cần cuộn tới. */
+type Problem = { text: string; target?: string };
+
+/**
+ * Trạng thái lúc mở bộ sửa. Link điền sẵn kiểu cũ do người đăng tự dán (legacy, không phải link Fillback tự tạo và
+ * không phải robot): giữ cách cũ. Còn lại có link thì tự bấm Kiểm tra (để có gợi ý cách điền và trạng thái câu mã).
+ */
+function initialInspect(initial?: MySurvey | null): Inspect {
+  if (!initial?.form_url) return { kind: "idle" };
+  if (!initial.form_connected && initial.prefill_url && !AUTO_PREFILL_RE.test(initial.prefill_url)) return { kind: "legacy" };
+  return { kind: "checking" };
+}
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
@@ -123,14 +154,18 @@ export function SurveyForm({
   // Xem thử như người điền: "off" | "on" | kết quả sau khi bấm Gửi thử
   const [preview, setPreview] = useState<"off" | "on" | { answers: Answers }>("off");
   const [previewKey, setPreviewKey] = useState(0);
-  const [inspect, setInspect] = useState<Inspect>(() => {
-    if (!initial?.form_url) return { kind: "idle" };
-    if (initial.fill_mode === "relay") return { kind: "checking" };
-    if (!isGoogleFormUrl(initial.form_url)) return { kind: "other" };
-    if (initial.form_connected) return { kind: "blocked", reasonText: "" };
-    if (initial.prefill_url) return { kind: "legacy" };
-    return { kind: "idle" };
-  });
+  const [inspect, setInspect] = useState<Inspect>(() => initialInspect(initial));
+  // Batch FM1: cách điền người đăng chọn (null: chưa chọn) và gợi ý của Fillback từ lần Kiểm tra gần nhất
+  const [mode, setMode] = useState<FillMode | null>(() => (initialInspect(initial).kind === "checking" || !initial?.form_url ? null : "link"));
+  const [advice, setAdvice] = useState<FillAdvice | null>(null);
+  const [codeQ, setCodeQ] = useState<CodeQuestion | null>(null);
+  // Fillback đọc được cấu trúc form (biết chắc có câu Mã Fillback hay chưa)
+  const [formRead, setFormRead] = useState(false);
+  const [formId, setFormId] = useState<string | null>(null);
+  const [media, setMedia] = useState<MediaSummary | null>(null);
+  // Dấu tick của checklist "Chuẩn bị form gốc" (không lưu vào database)
+  const [codeAck, setCodeAck] = useState(false);
+  const [confirmAck, setConfirmAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   // turns: số lượt của lần gửi bị thiếu xu, để tính đúng xu mỗi lượt mà database dùng (needed / turns)
@@ -168,20 +203,45 @@ export function SurveyForm({
   const affordableNow = available === null ? 0 : Math.floor(available / perTurn);
   const workerWarning = WORKER_RE.test([title, objective, ...questions.map((q) => q.text)].join(" "));
   const deadlineTooLate = !!deadline && new Date(deadline) > new Date(MAX_DEADLINE);
-  // Câu bẫy chỉ dùng khi Fillback đọc được câu trả lời: điền trên Fillback hoặc robot đã kết nối
-  const trapItems = inspect.kind === "relay" ? inspect.items : robotOn ? robotItems : null;
-  const trapsOn = inspect.kind === "relay" || robotOn;
+  // Câu bẫy chỉ dùng khi Fillback đọc được câu trả lời: chọn điền trên Fillback hoặc robot đã kết nối (Batch FM1)
+  const relayChosen = mode === "relay" && inspect.kind === "relay";
+  const trapItems = inspect.kind === "relay" && mode === "relay" ? inspect.items : robotOn ? robotItems : null;
+  const trapsOn = relayChosen || robotOn;
   const attentionOn = trapsOn ? traps.length > 0 : attention;
+  // Batch FM1: câu Mã Fillback của form gốc và link điền sẵn mã
+  const codeStatus = codeQuestionStatus(formRead, codeQ);
+  const canPrefill = !!(formId && codeQ?.exactName && codeQ.kind === "short" && codeQ.entry);
+  const autoPrefill = mode === "link" && !robotOn && canPrefill ? buildPrefillUrl(formId!, codeQ!.entry!) : "";
+  const linkCodeOk = robotOn || codeStatus === "ok" || codeAck;
 
-  // Sửa form cũ: đọc lại câu bẫy đã lưu và kiểm tra lại link (form điền trên Fillback)
+  // Sửa form cũ: đọc lại câu bẫy đã lưu và kiểm tra lại link (để có gợi ý cách điền, Batch FM1)
   useEffect(() => {
     if (!initial?.id) return;
     rpc<Trap[]>(createClient(), "fn_get_survey_traps", { p_survey_id: initial.id })
       .then((t) => setTraps(t ?? []))
       .catch(() => undefined);
-    if (initial.fill_mode === "relay" && initial.form_url) void check(initial.form_url);
+    if (initial.form_url && initialInspect(initial).kind === "checking") void check(initial.form_url);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Batch FM1: hướng dẫn "cach-dien" lần đầu bước 2 hiện ra (launcher tự bỏ qua nếu đã xem)
+  const hasAdvice = advice !== null;
+  useEffect(() => {
+    if (hasAdvice) requestTour("cach-dien");
+  }, [hasAdvice]);
+
+  /** Đổi link: bỏ kết quả kiểm tra, gợi ý, lựa chọn và dấu tick cũ. */
+  function resetFill() {
+    setMode(null);
+    setAdvice(null);
+    setCodeQ(null);
+    setFormRead(false);
+    setFormId(null);
+    setMedia(null);
+    setCodeAck(false);
+    setConfirmAck(false);
+    setPreview("off");
+  }
 
   async function check(url = formUrl) {
     const link = url.trim();
@@ -197,6 +257,21 @@ export function SurveyForm({
       if (!res.ok) return setInspect({ kind: "error", text: d.error ?? "Không kiểm tra được link." });
       // Batch FD1: chỉ cảnh báo, không chặn. Lỗi mạng thì bỏ qua cảnh báo.
       void findDuplicate(link, d.relay ? String(d.formId ?? "") || null : null).then(setDupWarn);
+      // Batch FM1: gợi ý cách điền. Giữ cách đang chọn (hoặc cách đã lưu của form đang sửa) nếu còn dùng được,
+      // không thì theo gợi ý. Nhờ vậy bấm "Kiểm tra lại" sau khi sửa câu mã không đổi lựa chọn của người đăng.
+      const adv: FillAdvice | null = d.advice ?? null;
+      setAdvice(adv);
+      setCodeQ(d.codeQuestion ?? null);
+      setFormRead(!!d.formRead);
+      setFormId(d.formId ? String(d.formId) : null);
+      setMedia(d.media ?? null);
+      if (adv) {
+        const saved = initial?.fill_mode && link === (initial.form_url ?? "").trim() ? initial.fill_mode : null;
+        setMode((cur) => {
+          const keep = cur ?? saved;
+          return keep && (keep === "link" || adv.relayAvailable) ? keep : adv.recommended;
+        });
+      }
       if (d.platform === "other") return setInspect({ kind: "other" });
       if (d.title && !title.trim()) setTitle(String(d.title).slice(0, 120));
       if (d.description && !objective.trim()) setObjective(String(d.description).slice(0, 300));
@@ -230,27 +305,40 @@ export function SurveyForm({
 
   // Kiểm tra trước khi gửi duyệt. Nhận số lượt làm tham số vì nút "Gửi duyệt với N lượt"
   // gửi ngay với N, khi state turns chưa kịp đổi (xem onSubmit).
-  function problemsFor(t: number): string[] {
-    const p: string[] = [];
+  function problemsFor(t: number): Problem[] {
+    const p: Problem[] = [];
+    const step2 = "buoc-cach-dien";
     // Batch FD1: form đang chiếm chỗ mà trùng link với form này thì báo lý do trùng link (giống database, FB025)
     const dup = activeDup();
     if (dup)
-      p.push(
-        dup.status === "pending_review"
-          ? `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang chờ duyệt. Bạn sửa form cũ thay vì gửi form này: rút form cũ về Nháp để sửa, hoặc bỏ form này`
-          : `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang ${dup.status === "open" ? "mở" : "tạm dừng"}. Bạn đóng form cũ trước rồi gửi duyệt form này`,
-      );
-    else if (activeForm) p.push(`Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được`);
-    if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push("Chưa có link form");
-    else if (inspect.kind === "idle" || inspect.kind === "checking") p.push("Bấm Kiểm tra link form ở bước 1");
-    else if (inspect.kind === "error") p.push("Link form chưa kiểm tra được");
-    else if (inspect.kind === "blocked" && robotOn && !PREFILL_RE.test(prefillUrl.trim()))
-      p.push("Robot chưa tạo được link điền sẵn");
-    if (!title.trim()) p.push("Thiếu tiêu đề");
-    if (!(t >= 1 && t <= 500)) p.push("Số lượt cần từ 1 đến 500");
-    if (!deadline || new Date(deadline) <= new Date()) p.push("Hạn chót phải sau hiện tại");
-    else if (deadlineTooLate) p.push(`Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`);
-    if (!ack) p.push("Chưa xác nhận cam kết xem lượt trong 72 giờ");
+      p.push({
+        text:
+          dup.status === "pending_review"
+            ? `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang chờ duyệt. Bạn sửa form cũ thay vì gửi form này: rút form cũ về Nháp để sửa, hoặc bỏ form này`
+            : `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang ${dup.status === "open" ? "mở" : "tạm dừng"}. Bạn đóng form cũ trước rồi gửi duyệt form này`,
+      });
+    else if (activeForm) p.push({ text: `Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được` });
+    if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push({ text: "Chưa có link form", target: "buoc-link" });
+    else if (inspect.kind === "idle" || inspect.kind === "checking") p.push({ text: "Bấm Kiểm tra link form ở bước 1", target: "buoc-link" });
+    else if (inspect.kind === "error") p.push({ text: "Link form chưa kiểm tra được", target: "buoc-link" });
+    else if (robotOn && mode !== "relay" && !PREFILL_RE.test(prefillUrl.trim()))
+      p.push({ text: "Robot chưa tạo được link điền sẵn", target: step2 });
+    // Batch FM1: cách điền ở bước 2 (form legacy hoặc robot chưa bấm Kiểm tra lại thì không có gợi ý, giữ như cũ)
+    if (advice) {
+      if (!mode) p.push({ text: "Chọn cách người điền làm form ở bước 2", target: step2 });
+      else if (mode === "relay" && !advice.relayAvailable)
+        p.push({ text: "Form này chưa điền trên Fillback được, chọn Điền trên form gốc", target: step2 });
+      else if (mode === "link") {
+        if (!linkCodeOk)
+          p.push({ text: codeStatus === "manual" ? "Xác nhận đã thêm câu Mã Fillback" : "Form chưa có câu Mã Fillback", target: step2 });
+        if (!confirmAck) p.push({ text: "Xác nhận đã thêm tin nhắn xác nhận có link quay lại Fillback", target: step2 });
+      }
+    }
+    if (!title.trim()) p.push({ text: "Thiếu tiêu đề", target: "buoc-thong-tin" });
+    if (!(t >= 1 && t <= 500)) p.push({ text: "Số lượt cần từ 1 đến 500", target: "buoc-thong-tin" });
+    if (!deadline || new Date(deadline) <= new Date()) p.push({ text: "Hạn chót phải sau hiện tại", target: "buoc-thong-tin" });
+    else if (deadlineTooLate) p.push({ text: `Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`, target: "buoc-thong-tin" });
+    if (!ack) p.push({ text: "Chưa xác nhận cam kết xem lượt trong 72 giờ", target: "buoc-chat-luong" });
     return p;
   }
 
@@ -259,7 +347,9 @@ export function SurveyForm({
       title,
       objective,
       form_url: formUrl.trim(),
-      prefill_url: inspect.kind === "blocked" || inspect.kind === "legacy" ? prefillUrl.trim() : "",
+      // Batch FM1: link điền sẵn theo cách điền. Kiểu cũ (legacy) và robot giữ link đang có; chọn form gốc mà form có
+      // câu Mã Fillback đúng tên, trả lời ngắn thì Fillback tự tạo; còn lại người điền tự dán mã.
+      prefill_url: inspect.kind === "legacy" || robotOn ? prefillUrl.trim() : autoPrefill,
       declared_minutes: minutes,
       turns_needed: overrideTurns ?? turns,
       deadline: deadline ? new Date(deadline).toISOString() : "",
@@ -280,9 +370,10 @@ export function SurveyForm({
     setSurveyId(id);
     await rpc(supabase, "fn_set_survey_fill", {
       p_survey_id: id,
-      p_mode: inspect.kind === "relay" ? "relay" : "link",
-      p_relay_form_id: inspect.kind === "relay" ? inspect.formId : null,
-      p_traps: trapsOn && (inspect.kind === "relay" || robotOn) ? traps : [],
+      // Batch FM1: theo cách người đăng chọn, không theo kết quả đọc form
+      p_mode: relayChosen ? "relay" : "link",
+      p_relay_form_id: inspect.kind === "relay" && relayChosen ? inspect.formId : null,
+      p_traps: trapsOn ? traps : [],
     });
     return id;
   }
@@ -314,9 +405,12 @@ export function SurveyForm({
     const p = problemsFor(sendTurns);
     if (p.length) {
       setShortage(null);
-      setMessage({ kind: "error", text: p.join(" · ") });
+      setMessage({ kind: "error", text: p.map((x) => x.text).join(" · ") });
       const dup = activeDup();
       setDupBlock(dup ? { id: dup.id, close: dup.status !== "pending_review" } : null);
+      // Batch FM1: cuộn tới phần của lỗi đầu tiên có chỗ sửa (ví dụ bước 2 Cách điền)
+      const target = p.find((x) => x.target)?.target;
+      if (target) setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
       return;
     }
     setMessage(null);
@@ -338,7 +432,7 @@ export function SurveyForm({
       // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
       // Database vẫn chặn bằng FB005; kiểm tra trước ở đây để báo sớm, không phải chờ lỗi từ database.
       // Batch FD1: có form cùng link thì để database báo đúng lý do trùng link (FB025, FB026), không báo luật 1 form.
-      const dup = await findDuplicate(formUrl.trim(), inspect.kind === "relay" ? inspect.formId : null, id);
+      const dup = await findDuplicate(formUrl.trim(), inspect.kind === "relay" && relayChosen ? inspect.formId : null, id);
       const other = dup ? null : activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
       if (other) {
         setShortage(null);
@@ -358,6 +452,21 @@ export function SurveyForm({
         setUndoError(null);
         setSubmittedAt(Date.now());
         setSubmitted(true);
+        // Batch FM1: ghi lựa chọn cách điền để đếm bao nhiêu người đăng làm theo gợi ý. Lỗi thì bỏ qua.
+        void rpc(supabase, "fn_track", {
+          p_name: "fill_mode_choice",
+          p_survey_id: id,
+          p_props: {
+            recommended: advice?.recommended ?? null,
+            chosen: relayChosen ? "relay" : "link",
+            strength: advice?.strength ?? null,
+            images: media?.images ?? 0,
+            option_images: media?.optionImages ?? 0,
+            videos: media?.videos ?? 0,
+            code_question: relayChosen ? null : robotOn ? "ok" : codeStatusForTrack(codeStatus),
+            prefilled: !relayChosen && (robotOn ? PREFILL_RE.test(prefillUrl.trim()) : !!autoPrefill),
+          },
+        }).catch(() => undefined);
       }
     } catch (e) {
       setShortage(null);
@@ -412,20 +521,33 @@ export function SurveyForm({
     if (selMajors.length) who.push(`Nhóm ngành: ${selMajors.map((c) => label(majorGroups, c)).join(", ")}`);
     const screening = questions.filter((q) => q.text.trim());
     const deadlineIso = deadline ? new Date(deadline).toISOString() : null;
+    // Batch FM1: dòng riêng "Cách điền", ghi thêm gợi ý của Fillback khi người đăng chọn khác
+    const chosen: FillMode = relayChosen ? "relay" : "link";
+    const prefilled = robotOn ? PREFILL_RE.test(prefillUrl.trim()) : inspect.kind === "legacy" ? !!prefillUrl.trim() : !!autoPrefill;
     const way =
-      inspect.kind === "relay"
-        ? "Điền ngay trong Fillback. Câu trả lời về thẳng Google Form của bạn, không cần Mã Fillback."
-        : robotOn
-          ? "Dùng Mã Fillback (điền sẵn trong link). Robot tự đọc câu trả lời và đối soát."
-          : "Dùng Mã Fillback. Người điền mở form gốc, dán mã vào câu Mã Fillback; bạn dán cột mã ở Quản lý lượt để duyệt.";
+      chosen === "relay"
+        ? "Điền ngay trên Fillback"
+        : prefilled
+          ? "Điền trên form gốc, Fillback điền sẵn mã"
+          : "Điền trên form gốc, người điền tự dán mã";
+    const other = advice && advice.recommended !== chosen ? advice : null;
     return [
       {
         label: "Link form",
         target: "buoc-link",
+        value: <span className="block break-all font-semibold">{formUrl.trim()}</span>,
+      },
+      {
+        label: "Cách điền",
+        target: "buoc-cach-dien",
         value: (
           <>
-            <span className="block break-all font-semibold">{formUrl.trim()}</span>
-            <span className="t-foot c2 block">{way}</span>
+            {way}
+            {other && (
+              <span className="t-foot c2 block">
+                (Fillback đề xuất {FILL_MODE_LABEL[other.recommended].toLowerCase()}: {other.reasons[0]})
+              </span>
+            )}
           </>
         ),
       },
@@ -558,7 +680,7 @@ export function SurveyForm({
         </div>
       )}
       <section id="buoc-link" className={cn(box, "scroll-mt-24")} data-tour="link-form">
-        <Head n={1} title="Link form" note="Dán link form gửi cho người điền: Google Form, MS Forms, Tally, Typeform… Fillback tự chọn cách điền phù hợp." />
+        <Head n={1} title="Link form" note="Dán link form rồi bấm Kiểm tra. Fillback đọc form và gợi ý cách điền hợp nhất." />
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             className={input}
@@ -566,6 +688,7 @@ export function SurveyForm({
             onChange={(e) => {
               setFormUrl(e.target.value);
               if (inspect.kind !== "idle") setInspect({ kind: "idle" });
+              if (advice || mode) resetFill();
               if (dupWarn) setDupWarn(null);
               if (robotOn) setRobotOn(false);
             }}
@@ -582,88 +705,8 @@ export function SurveyForm({
           </button>
         </div>
 
-        {inspect.kind === "relay" && (
-          <div className="space-y-3">
-          <div className="flex items-start gap-3 rounded-2xl bg-success-soft px-4 py-3.5">
-            <Icon name="check" size={22} className="mt-0.5 flex-none text-success" />
-            <div className="space-y-1">
-              <p className="text-[15px] font-bold">Người điền làm ngay trên Fillback</p>
-              <ul className="t-foot list-disc space-y-0.5 pl-4">
-                <li>Không phải rời app, không phải chép mã.</li>
-                <li>Câu trả lời về thẳng Google Form và Sheet của bạn như bình thường.</li>
-                <li>Gửi xong là lượt được duyệt tự động, bạn không phải đối soát.</li>
-              </ul>
-              <p className="t-cap c2">
-                Fillback đọc được {inspect.questionCount} câu hỏi{inspect.sections > 1 ? `, ${inspect.sections} phần` : ""}. Bạn sửa form thì Fillback cập nhật theo.
-              </p>
-              <button
-                type="button"
-                onClick={() => setInspect({ kind: "blocked", reasonText: "Bạn chọn để người điền làm trên form gốc.", reason: "manual" })}
-                className="t-cap c2 underline underline-offset-2"
-              >
-                Muốn người điền làm trên form gốc? Dùng mã lượt
-              </button>
-            </div>
-          </div>
-          {preview === "off" ? (
-            <button
-              type="button"
-              onClick={() => setPreview("on")}
-              className="press flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card text-[15px] font-semibold"
-            >
-              <Icon name="forms" size={18} />
-              Xem thử như người điền
-            </button>
-          ) : (
-            <div className="space-y-3 rounded-3xl border-2 border-dashed border-border p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="t-cap c2">Bản xem thử: câu trả lời không được gửi về form.</p>
-                <button type="button" onClick={() => setPreview("off")} className="t-foot font-semibold">
-                  Đóng
-                </button>
-              </div>
-              {preview === "on" ? (
-                <RelayForm key={previewKey} previewUrl={formUrl.trim()} onDone={(r) => setPreview({ answers: r.answers ?? {} })} />
-              ) : (
-                <PreviewResult
-                  answers={preview.answers}
-                  traps={traps}
-                  limit={pointsFor(minutes) === 1 ? 1 : 2}
-                  points={pointsFor(minutes)}
-                  onAgain={() => {
-                    setPreviewKey((k) => k + 1);
-                    setPreview("on");
-                  }}
-                />
-              )}
-            </div>
-          )}
-          </div>
-        )}
-
-        {inspect.kind === "blocked" && (
-          <div className="space-y-4">
-            {!robotOn && (
-              <>
-                <div className="rounded-2xl bg-warning-soft px-4 py-3.5">
-                  <p className="text-[15px] font-bold">
-                    {inspect.reason === "manual" ? "Đối soát bằng mã lượt" : "Form này chưa điền ngay trên Fillback được"}
-                  </p>
-                  <p className="t-foot">
-                    {inspect.reasonText || "Fillback chưa đọc được form."} {blockedHint(inspect.reason)}
-                  </p>
-                </div>
-                <CodeSteps google />
-              </>
-            )}
-            {ROBOT_ENABLED && <RobotConnect ensureSurveyId={async () => surveyId ?? (await save())} connected={robotOn} onConnected={onConnected} />}
-          </div>
-        )}
-
-        {inspect.kind === "other" && <CodeSteps />}
-
         {inspect.kind === "legacy" && (
-          <p className="t-foot rounded-2xl bg-muted/60 px-4 py-3">Form đang dùng link điền sẵn có mã. Bấm Kiểm tra để chuyển sang điền ngay trên Fillback.</p>
+          <p className="t-foot rounded-2xl bg-muted/60 px-4 py-3">Form đang dùng link điền sẵn có mã bạn dán trước đây. Bấm Kiểm tra để Fillback gợi ý cách điền.</p>
         )}
 
         {inspect.kind === "error" && (
@@ -673,7 +716,13 @@ export function SurveyForm({
             </p>
             <button
               type="button"
-              onClick={() => setInspect({ kind: "blocked", reasonText: "Fillback chưa kiểm tra được link này.", reason: "manual" })}
+              onClick={() => {
+                // Batch FM1: không kiểm tra được thì chỉ còn cách điền trên form gốc, người đăng tự xác nhận câu mã
+                setInspect({ kind: "blocked", reasonText: "Fillback chưa kiểm tra được link này.", reason: "unchecked" });
+                resetFill();
+                setAdvice(UNCHECKED_ADVICE);
+                setMode("link");
+              }}
               className="t-foot font-semibold text-primary underline underline-offset-2"
             >
               Đăng bằng mã lượt, không cần kiểm tra
@@ -695,8 +744,84 @@ export function SurveyForm({
         )}
       </section>
 
+      {/* Batch FM1: bước 2, chỉ hiện sau khi bấm Kiểm tra (có gợi ý của Fillback) */}
+      {advice && (
+        <section id="buoc-cach-dien" className={cn(box, "scroll-mt-24")} data-tour="cach-dien">
+          <Head n={2} title="Cách người điền làm form" />
+          <FillModeChooser
+            advice={advice}
+            mode={mode}
+            onChange={setMode}
+            onRecheck={() => check()}
+            checking={inspect.kind === "checking"}
+          />
+
+          {mode === "relay" && inspect.kind === "relay" && (
+            <div className="space-y-3">
+              <p className="t-foot c2">
+                Fillback đọc được {inspect.questionCount} câu hỏi{inspect.sections > 1 ? `, ${inspect.sections} phần` : ""}. Câu trả lời về thẳng Google Form và Sheet
+                của bạn. Bạn sửa form thì Fillback cập nhật theo.
+                {media && (media.images > 0 || media.optionImages > 0 || media.videos > 0) ? " Bấm Xem thử để kiểm tra hình có hiện đủ không." : ""}
+              </p>
+              {preview === "off" ? (
+                <button
+                  type="button"
+                  onClick={() => setPreview("on")}
+                  className="press flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border bg-card text-[15px] font-semibold"
+                >
+                  <Icon name="forms" size={18} />
+                  Xem thử như người điền
+                </button>
+              ) : (
+                <div className="space-y-3 rounded-3xl border-2 border-dashed border-border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="t-cap c2">Bản xem thử: câu trả lời không được gửi về form.</p>
+                    <button type="button" onClick={() => setPreview("off")} className="t-foot font-semibold">
+                      Đóng
+                    </button>
+                  </div>
+                  {preview === "on" ? (
+                    <RelayForm key={previewKey} previewUrl={formUrl.trim()} onDone={(r) => setPreview({ answers: r.answers ?? {} })} />
+                  ) : (
+                    <PreviewResult
+                      answers={preview.answers}
+                      traps={traps}
+                      limit={pointsFor(minutes) === 1 ? 1 : 2}
+                      points={pointsFor(minutes)}
+                      onAgain={() => {
+                        setPreviewKey((k) => k + 1);
+                        setPreview("on");
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {mode === "link" && (
+            <div className="space-y-4">
+              <LinkModeChecklist
+                status={codeStatus}
+                isGoogle={isGoogleFormUrl(formUrl)}
+                robotOn={robotOn}
+                codeAck={codeAck}
+                onCodeAck={setCodeAck}
+                confirmAck={confirmAck}
+                onConfirmAck={setConfirmAck}
+                onRecheck={() => check()}
+                checking={inspect.kind === "checking"}
+              />
+              {ROBOT_ENABLED && (inspect.kind === "blocked" || robotOn) && (
+                <RobotConnect ensureSurveyId={async () => surveyId ?? (await save())} connected={robotOn} onConnected={onConnected} />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       <section id="buoc-thong-tin" className={cn(box, "scroll-mt-24")}>
-        <Head n={2} title="Thông tin form" note={estimate ? "Fillback đã điền sẵn từ form, bạn sửa lại nếu muốn." : undefined} />
+        <Head n={3} title="Thông tin form" note={estimate ? "Fillback đã điền sẵn từ form, bạn sửa lại nếu muốn." : undefined} />
         <label className="block space-y-1.5">
           <span className="text-[15px] font-bold">Tiêu đề</span>
           <input className={input} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Ví dụ: Thói quen dùng ví điện tử của sinh viên" />
@@ -824,7 +949,7 @@ export function SurveyForm({
       </section>
 
       <section id="buoc-doi-tuong" className={cn(box, "scroll-mt-24")} data-tour="doi-tuong">
-        <Head n={3} title="Ai được điền" note="Không chọn gì nghĩa là mọi sinh viên đều điền được." />
+        <Head n={4} title="Ai được điền" note="Không chọn gì nghĩa là mọi sinh viên đều điền được." />
         <Chips title="Trường" options={schools} value={selSchools} onToggle={(v) => setSelSchools(toggle(selSchools, v))} />
         <Chips
           title="Năm học"
@@ -885,7 +1010,7 @@ export function SurveyForm({
       </section>
 
       <section id="buoc-chat-luong" className={cn(box, "scroll-mt-24")} data-tour="chat-luong">
-        <Head n={4} title="Kiểm soát chất lượng" note="Người điền thấy trước các điều kiện này trước khi bắt đầu." />
+        <Head n={5} title="Kiểm soát chất lượng" note="Người điền thấy trước các điều kiện này trước khi bắt đầu." />
         {trapsOn ? (
           <TrapPicker items={trapItems} traps={traps} onChange={setTraps} points={points} />
         ) : (
@@ -897,7 +1022,7 @@ export function SurveyForm({
         <div className="space-y-2">
           <p className="text-[15px] font-bold">Lượt bị từ chối nếu</p>
           {Object.entries(REJECT_REASON)
-            .filter(([code]) => inspect.kind !== "relay" || code !== "code_not_found")
+            .filter(([code]) => !relayChosen || code !== "code_not_found")
             .map(([code, label]) => {
               const locked = code === "code_not_found" || (code === "attention_check_failed" && trapsOn);
               const on = code === "code_not_found" || (code === "attention_check_failed" ? attentionOn : reasons.includes(code));
@@ -935,9 +1060,18 @@ export function SurveyForm({
         inspectKind={inspect.kind}
         blockedReason={inspect.kind === "blocked" ? inspect.reason : undefined}
         robotOn={robotOn}
+        mode={relayChosen ? "relay" : mode === "link" ? "link" : null}
+        codeCheck={
+          robotOn || codeStatus === "ok" || codeAck
+            ? "ok"
+            : codeStatus === "manual"
+              ? "confirm"
+              : "warn"
+        }
+        confirmDone={confirmAck}
         declaredMinutes={minutes}
         estimateMinutes={estimate?.minutes ?? null}
-        items={trapItems}
+        items={inspect.kind === "relay" ? inspect.items : robotOn ? robotItems : null}
         attentionWithoutTraps={trapsOn && (attention || reasons.includes("attention_check_failed")) && traps.length === 0}
         narrowCriteria={selSchools.length === 1 || selMajors.length === 1}
         deadline={deadline}
@@ -1082,37 +1216,6 @@ function Chips({
   );
 }
 
-/** Hướng dẫn dùng mã lượt: form ngoài Google, hoặc Google Form chưa điền trong app được. */
-function CodeSteps({ google }: { google?: boolean }) {
-  return (
-    <div className="space-y-3 rounded-2xl bg-peri-soft px-4 py-3.5">
-      <p className="text-[15px] font-bold">{google ? "Dùng mã lượt" : "Form ngoài Google: dùng mã lượt"}</p>
-      <ol className="t-foot list-decimal space-y-1 pl-4">
-        <li>
-          Thêm 1 câu hỏi <b>Mã Fillback</b> (trả lời ngắn, bắt buộc) vào cuối form.
-        </li>
-        <li>Người điền thấy mã của họ trên Fillback và dán vào câu đó.</li>
-        <li>
-          {google
-            ? "Khi có câu trả lời, mở Sheet câu trả lời, chép cột Mã Fillback dán vào trang Quản lý lượt để duyệt."
-            : "Khi có câu trả lời, bạn tải file kết quả (Excel/CSV), chép cột Mã Fillback dán vào trang Quản lý lượt để duyệt."}
-        </li>
-      </ol>
-    </div>
-  );
-}
-
-/** Gợi ý cách gỡ, theo lý do Fillback chưa đọc được form. */
-function blockedHint(reason?: string): string {
-  if (reason === "manual")
-    return "Người điền mở form gốc, dán mã của mình vào câu “Mã Fillback”; bạn dán cột mã để đối soát. Bấm Kiểm tra lại nếu muốn quay về điền ngay trên Fillback.";
-  if (reason === "shortlink") return "Bạn dán link đầy đủ rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
-  if (reason === "closed") return "Bạn mở lại nhận câu trả lời rồi bấm Kiểm tra lại, hoặc dùng mã lượt như bên dưới.";
-  if (reason === "login" || reason === "upload")
-    return "Bạn tắt cài đặt đó rồi bấm Kiểm tra lại để người điền làm ngay trong app, hoặc dùng mã lượt như bên dưới.";
-  return "Bạn có thể bấm Kiểm tra lại sau ít phút, hoặc dùng mã lượt như bên dưới.";
-}
-
 /** Kết quả của bản xem thử: người điền thật sẽ thấy gì, kèm chấm câu bẫy nếu người đăng đã chọn. */
 function PreviewResult({
   answers,
@@ -1140,7 +1243,7 @@ function PreviewResult({
               ? `Sai ${wrong}/${traps.length} câu bẫy. Câu trả lời này sẽ không được gửi về form và bạn không mất xu.`
               : `Câu trả lời được gửi thẳng về Google Form của bạn, người điền nhận ${points} xu.`}
             {traps.length > 0 && !failed ? ` Câu bẫy: sai ${wrong}/${traps.length}.` : ""}
-            {traps.length === 0 ? " Bạn chưa chọn câu bẫy ở bước 4." : ""}
+            {traps.length === 0 ? " Bạn chưa chọn câu bẫy ở bước 5." : ""}
           </p>
         </div>
       </div>

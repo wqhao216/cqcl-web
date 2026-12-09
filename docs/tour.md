@@ -13,6 +13,8 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 | `dien-ma` | `/s/[slug]` (`match: /^\/s\/[^/]+$/`, `trigger: "event"`): không tự chạy khi vào trang, chạy khi thẻ "Mã lượt của bạn" hiện lần đầu (form dùng Mã Fillback, không phải form điền ngay trong Fillback) | Nút "Xem hướng dẫn" cạnh "Sao chép mã" (`requestTour("dien-ma", true)`) |
 | `doi-soat` | `/poster/surveys/[id]/reconcile` (Quản lý lượt, `match: /^\/poster\/surveys\/[^/]+\/reconcile$/`), chỉ form có khối "Đối soát bằng mã" | Link "Xem hướng dẫn" ở đầu khối Đối soát bằng mã (`?tour=doi-soat`) |
 | `co-qua-co-lai` | `/co-qua-co-lai` (Có qua có lại) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn Có qua có lại (`/co-qua-co-lai?tour=co-qua-co-lai`) |
+| `cach-dien` | `/poster/surveys/new` và trang sửa form Nháp, Trả về (`match: /^\/poster\/surveys\/[^/]+$/`, `trigger: "event"`): chạy lần đầu bước 2 "Cách người điền làm form" hiện ra (sau khi bấm Kiểm tra) | Cài đặt › Hướng dẫn sử dụng có dòng ghi chú "Hướng dẫn cách điền" (không phải link, cần một form đã bấm Kiểm tra) |
+| `dien-ngay` | `/s/[slug]` (`match: /^\/s\/[^/]+$/`, `trigger: "event"`): chạy khi form điền ngay trong Fillback tải xong lần đầu (lượt relay) | Cùng dòng ghi chú "Hướng dẫn cách điền" ở Cài đặt |
 
 `goi-tang-toc` thêm ở Batch UX3 (06/12, hướng C, xem CLAUDE.md): Gói Tăng tốc là gì, giá và số lượt (`goi-gia`), mua cho form nào (`goi-mua`), thanh toán và người nhận tiền (`goi-thanh-toan`), đơn của bạn (`goi-don`, chỉ khi đã có đơn), giao lượt và hoàn tiền (`goi-hoi-dap`). Chưa mở thu tiền thì trang `/pricing` không có neo `goi-gia`, tour không chạy. Tour `chung` có thêm bước `nav-goi` chỉ vào mục Gói Tăng tốc (thanh bên trên máy tính, nút trên thanh đầu trang ở điện thoại); chưa mở thu tiền thì bước này bị bỏ qua.
 
@@ -28,6 +30,11 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 `dien-ma` thêm ở Batch UX4: form dùng Mã Fillback (`dien-ma`, 4 bước sau lời mở đầu: mã của riêng bạn `ma-luot`, dán mã vào form `mo-form`, gửi rồi quay lại `da-gui`, khi nào nhận xu). Chữ bước `mo-form` đổi theo `data-prefilled` của neo (link mở form đã chứa mã thì mã được điền sẵn). `doi-soat` thêm ở Batch UX4: Mã Fillback dùng để làm gì, robot tự đối soát (`ds-robot`, chỉ khi có khối robot), lượt đang chờ (`ds-cho-xem`), dán cả cột Mã Fillback (`ds-dan-ma`), hạn xem lượt. Form điền ngay trong Fillback không có khối dán mã nên không có neo `ds-dan-ma`: tour không chạy và không bị đánh dấu đã xem.
 
 `co-qua-co-lai` thêm ở Batch CQ1 (10/12): đây là form của người từng điền cho bạn (`cq-tieu-de`, cũng là neo `ready`), bấm Điền lại để điền như bình thường, vẫn nhận xu, vẫn phải đúng tiêu chí và nghiêm túc (`cq-dien-lai`, nút Điền lại của thẻ đầu tiên; chưa có form điền được thì bước này bị bỏ qua), hai bên không thấy danh tính nhau (`cq-rieng-tu`, dòng chữ nhỏ cuối trang).
+
+Batch FM1 (10/12): thêm `cach-dien` và `dien-ngay`, sửa chữ 3 tour cũ.
+- `cach-dien`: `survey-form.tsx` gọi `requestTour("cach-dien")` lần đầu có gợi ý cách điền. 3 bước: khối đề xuất (`cach-dien-goi-y`), hai thẻ chọn (`cach-dien-the`), checklist Chuẩn bị form gốc (`cach-dien-chuan-bi`, chỉ khi chọn form gốc; không có neo thì bước bị bỏ). Neo `ready` là cả bước 2 (`cach-dien`). Nếu lúc đó tour `dang-form` đang chạy thì yêu cầu bị bỏ qua, chưa tính là đã xem; lần sau bấm Kiểm tra sẽ chạy.
+- `dien-ngay`: `start-turn-panel.tsx` truyền `onLoaded` cho `RelayForm` và gọi `requestTour("dien-ngay")` khi form đã tải. 2 bước: khung form (`dien-ngay-form`, trong `relay-form.tsx`, không gắn ở bản xem thử của người đăng), rồi ô giữa màn hình "Hình chưa hiện?".
+- Sửa chữ: `dang-form` bước 1 (Fillback gợi ý cách người điền làm form), `chung` bước "Điền một form" (thẻ ghi rõ điền ngay trong app hay mở form gốc), `dien-ma` bước 1 (form mở ở trang gốc để thấy đủ hình ảnh, nội dung).
 
 ### Trang có tham số và tour chạy theo sự kiện (Batch UX4)
 

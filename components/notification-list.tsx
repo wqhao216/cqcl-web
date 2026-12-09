@@ -31,6 +31,8 @@ const KIND_ICON: Record<string, { icon: IconName; tone: string }> = {
   turn_accepted: { icon: "coin", tone: "bg-butter" },
   turn_rejected: { icon: "return", tone: "bg-destructive/10 text-destructive" },
   appeal_result: { icon: "shield", tone: "bg-peri-soft" },
+  // Batch AD1: báo người quản trị có form mới chờ duyệt
+  admin_survey_pending: { icon: "forms", tone: "bg-peri-soft text-peri" },
 };
 
 function notifyBell() {

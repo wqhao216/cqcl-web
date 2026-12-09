@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { AppNav, BoostNavButton } from "@/components/app-nav";
+import { AdminNavLink } from "@/components/admin-nav-link";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
 import { NotificationBell } from "@/components/notification-bell";
@@ -19,6 +20,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Suspense fallback={null}><NotificationBell /></Suspense>
         </div>
         <Suspense fallback={null}><AppNav variant="side" /></Suspense>
+        {/* Batch AD1: chỉ người quản trị thấy, kèm số form chờ duyệt */}
+        <Suspense fallback={null}><AdminNavLink /></Suspense>
         <div className="mt-auto border-t border-border p-3">
           <Suspense fallback={null}><UserMenu /></Suspense>
         </div>

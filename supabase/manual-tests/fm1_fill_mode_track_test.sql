@@ -19,6 +19,11 @@ begin
                  where n.nspname = 'public' and p.proname = 'fn_track' and p.prosrc like '%fill_mode_choice%') then
     raise exception 'M0: database chưa có bản fn_track mới. Chạy file supabase/migrations/20261210100000_fm1_fill_mode_track.sql trước (dán TOÀN BỘ file vào một tab mới, không bôi đen dòng nào, rồi bấm Run), sau đó mới chạy file test này.';
   end if;
+  if not exists (select 1 from pg_catalog.pg_constraint c
+                 where c.conrelid = 'public.events'::regclass and c.conname = 'events_name_check'
+                   and pg_catalog.pg_get_constraintdef(c.oid) like '%fill_mode_choice%') then
+    raise exception 'M0: bảng events chưa cho tên fill_mode_choice. Chạy lại TOÀN BỘ file supabase/migrations/20261210100000_fm1_fill_mode_track.sql (bản mới), rồi chạy file test này.';
+  end if;
 
   foreach u in array array[v_p, v_q] loop
     insert into auth.users (id, email, aud, role) values (u, 'fm1-' || u::text || '@fb.local', 'authenticated', 'authenticated');

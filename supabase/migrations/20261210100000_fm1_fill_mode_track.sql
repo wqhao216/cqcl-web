@@ -7,7 +7,19 @@
 --   2. nhánh fill_mode_choice: p_survey_id bắt buộc và phải là form của chính người gọi (FB003, giống nhánh offer_),
 --      props.chosen phải là 'relay' hoặc 'link' (FB004). Ghi 1 dòng mỗi lần gọi (nhánh else cuối, như 'visit').
 -- create or replace: chạy lại không lỗi. Quyền giữ nguyên (authenticated), vẫn revoke/grant lại cho chắc.
+-- Thêm: ràng buộc events_name_check của bảng events (Batch A6) cũng chỉ cho 4 tên, nên phải mở rộng cùng danh sách
+-- với fn_track, không thì ghi fill_mode_choice bị lỗi 23514.
 
+-- ============================================================================
+-- Phần 1. Bảng events: cho phép tên 'fill_mode_choice' (drop rồi tạo lại, chạy lại không lỗi)
+-- ============================================================================
+alter table public.events drop constraint if exists events_name_check;
+alter table public.events add constraint events_name_check
+  check (name in ('offer_view', 'offer_interest', 'offer_blocked', 'visit', 'fill_mode_choice'));
+
+-- ============================================================================
+-- Phần 2. fn_track
+-- ============================================================================
 create or replace function public.fn_track(p_name text, p_survey_id uuid, p_props jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

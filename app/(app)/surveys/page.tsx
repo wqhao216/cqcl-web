@@ -1,4 +1,6 @@
 // Trang Khám phá form. Màn hình làm việc: nền trơn, đúng MỘT thẻ nổi bật (form của bạn).
+// Batch AD1: người quản trị thấy thêm khối "Form ngoài tiêu chí của bạn" dưới danh sách chính (chỉ xem, không có nút
+// Bắt đầu điền: fn_start_turn vẫn chặn FB018). Người không phải quản trị: không gọi thêm hàm nào.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -7,6 +9,7 @@ import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
 import { boostBonus, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
 import { BOOST_LABEL } from "@/lib/boost";
+import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Khám phá form" };
@@ -56,6 +59,7 @@ async function Body() {
     // Lỗi thì bỏ qua, không hiện dải nhắc
     rpc<TurnLite[]>(supabase, "fn_my_turns").catch(() => [] as TurnLite[]),
   ]);
+  const outside = await adminOutsideList(supabase);
   const active = mine.find((s) => s.status === "open" || s.status === "paused");
   // Lượt đang điền còn giờ giữ chỗ (fn_my_turns đã đổi lượt quá giờ thành hold_expired). Nhiều lượt: lấy lượt hết hạn sớm nhất.
   const now = Date.now();
@@ -101,7 +105,69 @@ async function Body() {
           <EmptyList />
         )}
       </section>
+
+      {outside && outside.length > 0 && <AdminOutside items={outside} />}
     </>
+  );
+}
+
+type ProfilesTable = {
+  from: (t: string) => {
+    select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { is_admin: boolean } | null }> } };
+  };
+};
+
+/** Form đang mở của người khác mà không hiện trong Khám phá của người quản trị. null: không phải quản trị hoặc lỗi. */
+async function adminOutsideList(supabase: Awaited<ReturnType<typeof createClient>>): Promise<AdminSurveyRow[] | null> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return null;
+  // RLS cho người dùng đọc dòng hồ sơ của chính mình
+  const { data: p } = await (supabase as unknown as ProfilesTable)
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", auth.user.id)
+    .maybeSingle();
+  if (!p?.is_admin) return null;
+  const all = await rpc<AdminSurveyRow[]>(supabase, "fn_admin_list_surveys").catch(() => null);
+  return (all ?? []).filter((s) => s.status === "open" && !s.is_self && s.share_slug && s.mismatch?.length > 0);
+}
+
+function AdminOutside({ items }: { items: AdminSurveyRow[] }) {
+  return (
+    <section className="space-y-3">
+      <div className="space-y-0.5">
+        <div className="flex items-baseline justify-between">
+          <h2 className="t-t2">Form ngoài tiêu chí của bạn</h2>
+          <span className="t-foot c2">{items.length} form</span>
+        </div>
+        <p className="t-foot c2">Chỉ người quản trị thấy khối này</p>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {items.map((s) => (
+          <div key={s.id} className="flex items-center gap-3.5 rounded-3xl border border-border bg-card p-3.5 pr-4">
+            <span className="min-w-0 flex-1 space-y-1">
+              <span className="line-clamp-2 block text-[15px] font-bold leading-snug">{s.title || "Form không có tiêu đề"}</span>
+              <span className="t-foot c2 block truncate">
+                {s.approved_minutes ?? "?"} phút · {criteriaText(s.target_criteria)}
+              </span>
+              <span className="flex flex-wrap gap-1.5">
+                {s.mismatch.map((m) => (
+                  <span key={m} className="t-cap rounded-full bg-muted px-2.5 py-0.5">
+                    {MISMATCH_LABEL[m] ?? m}
+                  </span>
+                ))}
+              </span>
+            </span>
+            <Link
+              href={`/s/${s.share_slug}`}
+              className="press inline-flex h-10 flex-none items-center rounded-full border border-border bg-card px-4 text-sm font-semibold"
+            >
+              Xem form
+            </Link>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

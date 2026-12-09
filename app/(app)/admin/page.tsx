@@ -1,5 +1,6 @@
 // Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
 // lượt có cờ và lượt chưa khớp mã quá 72 giờ. Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
+// Batch AD1: ngay dưới "Việc cần làm" là "Tất cả form" (fn_admin_list_surveys, chỉ xem).
 // Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
@@ -7,9 +8,11 @@ import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
 import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/account/admin-queues";
 import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminOrders } from "@/components/account/admin-orders";
+import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { formatDate, rpc, vnd } from "@/lib/cqcl";
 import type { AdminBoostOrder } from "@/lib/boost";
+import type { AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Quản trị" };
@@ -91,7 +94,7 @@ async function Body() {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
   // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
-  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes] = await Promise.all([
+  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys] = await Promise.all([
     rpc<AdminBoostOrder[]>(supabase, "fn_admin_list_orders", { p_limit: 200 }).catch(() => [] as AdminBoostOrder[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
@@ -101,6 +104,8 @@ async function Body() {
     rpc<QueueTurn[]>(supabase, "fn_admin_queue_unmatched").catch(() => [] as QueueTurn[]),
     rpc<QueueTurn[]>(supabase, "fn_admin_queue_ops").catch(() => [] as QueueTurn[]),
     rpc<QueueDispute[]>(supabase, "fn_admin_queue_disputes").catch(() => [] as QueueDispute[]),
+    // Batch AD1: database chưa chạy migration AD1 thì coi như rỗng
+    rpc<AdminSurveyRow[]>(supabase, "fn_admin_list_surveys").catch(() => [] as AdminSurveyRow[]),
   ]);
   const decidedDisputes = disputes.filter((d) => d.status !== "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
@@ -109,6 +114,8 @@ async function Body() {
   return (
     <div className="space-y-6">
       <AdminQueues surveys={qSurveys} flagged={qFlagged} unmatched={qUnmatched} ops={qOps} disputes={qDisputes} />
+
+      <AdminAllSurveys surveys={allSurveys ?? []} />
 
       <AdminOrders orders={orders} />
 

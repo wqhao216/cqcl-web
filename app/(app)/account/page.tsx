@@ -48,7 +48,7 @@ function Row({
   icon: IconName;
   tint: string;
   title: string;
-  note: string;
+  note: React.ReactNode;
   badge?: string;
   tour?: string;
 }) {
@@ -59,7 +59,7 @@ function Row({
   );
 }
 
-function RowInner({ icon, tint, title, note, badge }: { icon: IconName; tint: string; title: string; note: string; badge?: string }) {
+function RowInner({ icon, tint, title, note, badge }: { icon: IconName; tint: string; title: string; note: React.ReactNode; badge?: string }) {
   return (
     <>
       <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full ${tint}`}>
@@ -99,6 +99,8 @@ async function Body() {
     // Batch B1b: chỉ cần biết đã có đơn Gói Tăng tốc hay chưa
     rpc<unknown[]>(supabase, "fn_my_boost_orders").catch(() => [] as unknown[]),
   ]);
+  // Batch AD1: người quản trị thấy số form chờ duyệt (không tính form của chính mình). Lỗi thì bỏ qua.
+  const pendingForms = p?.is_admin ? await rpc<number>(supabase, "fn_admin_pending_count").catch(() => null) : null;
   const email = p?.email ?? auth.user.email ?? "";
   const school = p?.school === "OTHER" ? p?.school_other : p?.school;
   const meta = [school, p?.year_of_study ? (p.year_of_study >= 5 ? "Năm 5+" : `Năm ${p.year_of_study}`) : null, p?.major_group]
@@ -178,7 +180,25 @@ async function Body() {
           />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ, xem lại hướng dẫn" tour="tk-cai-dat" />
-          {p?.is_admin && <Row href="/admin" icon="chart" tint="bg-success-soft text-success" title="Quản trị" note="Việc cần làm, đơn Gói Tăng tốc, số liệu, góp ý" />}
+          {p?.is_admin && (
+            <Row
+              href="/admin"
+              icon="chart"
+              tint="bg-success-soft text-success"
+              title="Quản trị"
+              note={
+                <>
+                  {pendingForms !== null && (
+                    <>
+                      {pendingForms > 0 ? <b className="text-foreground">{pendingForms} form chờ duyệt</b> : "0 form chờ duyệt"}
+                      {" · "}
+                    </>
+                  )}
+                  Việc cần làm, đơn Gói Tăng tốc, số liệu, góp ý
+                </>
+              }
+            />
+          )}
         </section>
 
         <section className="card-soft divide-y divide-border overflow-hidden p-0" data-tour="tk-ho-tro">

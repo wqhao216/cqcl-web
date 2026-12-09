@@ -3,6 +3,7 @@
 // Batch A7: chuông thông báo trên thanh điều hướng, có số chưa đọc.
 // Client component vì layout không vẽ lại khi chuyển trang: chuông tự đọc lại số chưa đọc mỗi lần đổi trang,
 // khi quay lại tab, và khi trang /notifications báo vừa đánh dấu đã đọc (sự kiện NOTIFICATIONS_CHANGED).
+// Batch AD1: thêm đọc lại mỗi 60 giây khi tab đang hiện, để người quản trị thấy form mới chờ duyệt trong 1 phút.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,10 +27,14 @@ export function NotificationBell({ className }: { className?: string }) {
     };
     const onVisible = () => document.visibilityState === "visible" && load();
     load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 60_000);
     window.addEventListener(NOTIFICATIONS_CHANGED, load);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
+      window.clearInterval(timer);
       window.removeEventListener(NOTIFICATIONS_CHANGED, load);
       document.removeEventListener("visibilitychange", onVisible);
     };

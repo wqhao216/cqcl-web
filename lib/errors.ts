@@ -28,6 +28,11 @@ const FB_MESSAGES: Record<string, string> = {
   FB022: "Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần.",
   FB023: "Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn. Bạn thử lại sau nhé.",
   FB024: "Bạn đã rút lại form này 5 lần trong 24 giờ. Vui lòng chờ nhóm Fillback duyệt hoặc trả về.",
+  // Batch FD1: form trùng link (so theo mã form, không so chuỗi link nguyên văn)
+  FB025: "Form này trùng link với một form khác của bạn đang chờ duyệt, đang mở hoặc tạm dừng. Bạn đóng hoặc sửa form cũ thay vì gửi form này.",
+  FB026: "Bạn đã có form cùng link ở trạng thái Nháp hoặc Trả về. Hãy sửa form đó rồi gửi duyệt lại, hoặc bỏ form đó trước.",
+  FB027: "Link form này đang được một tài khoản khác đăng trên Fillback. Mỗi form chỉ do một người đăng tại một thời điểm. Nếu bạn cùng nhóm với người đó, hãy để một người đăng.",
+  FB028: "Bạn đã điền form này ở một đợt trước nên không điền lại được.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

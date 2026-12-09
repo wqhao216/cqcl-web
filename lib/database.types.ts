@@ -419,8 +419,10 @@ export type Database = {
           created_at: string
           deadline: string | null
           declared_minutes: number | null
+          discarded_at: string | null
           excluded_emails: string[]
           expected_points: number | null
+          form_key: string | null
           form_url: string | null
           has_attention_check: boolean
           id: string
@@ -453,8 +455,10 @@ export type Database = {
           created_at?: string
           deadline?: string | null
           declared_minutes?: number | null
+          discarded_at?: string | null
           excluded_emails?: string[]
           expected_points?: number | null
+          form_key?: string | null
           form_url?: string | null
           has_attention_check?: boolean
           id?: string
@@ -487,8 +491,10 @@ export type Database = {
           created_at?: string
           deadline?: string | null
           declared_minutes?: number | null
+          discarded_at?: string | null
           excluded_emails?: string[]
           expected_points?: number | null
+          form_key?: string | null
           form_url?: string | null
           has_attention_check?: boolean
           id?: string
@@ -701,7 +707,12 @@ export type Database = {
       }
       fn_accept_turns: { Args: { p_turn_ids: string[] }; Returns: Json }
       fn_complete_onboarding: { Args: never; Returns: Json }
+      fn_discard_survey: { Args: { p_survey_id: string }; Returns: Json }
       fn_gen_turn_code: { Args: never; Returns: string }
+      fn_my_duplicate_form: {
+        Args: { p_exclude?: string | null; p_form_url: string; p_relay_form_id?: string | null }
+        Returns: Json
+      }
       fn_reconcile: {
         Args: { p_codes: string[]; p_survey_id: string }
         Returns: Json

@@ -5,9 +5,13 @@
 //   dẫn tới đây. Chờ duyệt: báo thời gian duyệt. Từ chối, Đã đóng: lý do và gợi ý tạo form mới.
 // - Batch ED1: Chờ duyệt có nút "Rút lại để sửa" (fn_withdraw_survey): form về Nháp, trang này thành bộ sửa.
 //   Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
+// - Batch FD1: Nháp, Trả về có nút phụ "Bỏ form này" (fn_discard_survey). Đang mở, Tạm dừng có nút "Đóng form"
+//   (trước chỉ có ở danh sách), vì nút "Đóng form cũ" khi gửi duyệt bị chặn vì trùng link dẫn tới trang này.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CloseSurveyButton } from "@/components/poster/close-survey-button";
+import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
@@ -74,6 +78,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
         {survey.status === "returned" && survey.review_note && (
           <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">Lý do trả về: {survey.review_note}</p>
         )}
+        {survey.status === "returned" && <p className="t-sub font-semibold">Sửa form này rồi gửi duyệt lại, không cần tạo form mới.</p>}
         <SurveyForm
           initial={survey}
           schools={schools}
@@ -81,6 +86,9 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           activeForm={activeSurveyOf(list, survey.id)}
           availablePoints={wallet?.available ?? null}
         />
+        <div className="flex justify-end">
+          <DiscardSurveyButton surveyId={survey.id} title={survey.title} />
+        </div>
       </div>
     </>
   );
@@ -143,6 +151,7 @@ function SurveyStatus({ s }: { s: MySurvey }) {
                 Xem trang chia sẻ
               </Link>
             )}
+            {live && <CloseSurveyButton surveyId={s.id} />}
           </div>
         )}
       </section>

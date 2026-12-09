@@ -113,7 +113,14 @@ async function Body() {
 
   return (
     <div className="space-y-6">
-      <AdminQueues surveys={qSurveys} flagged={qFlagged} unmatched={qUnmatched} ops={qOps} disputes={qDisputes} />
+      <AdminQueues
+        surveys={qSurveys}
+        flagged={qFlagged}
+        unmatched={qUnmatched}
+        ops={qOps}
+        disputes={qDisputes}
+        duplicates={Object.fromEntries((allSurveys ?? []).map((x) => [x.id, x.duplicates ?? []]))}
+      />
 
       <AdminAllSurveys surveys={allSurveys ?? []} />
 

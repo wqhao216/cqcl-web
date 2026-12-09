@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, type Criteria, type RpcError } from "@/lib/cqcl";
 // Batch PO1: checklist 6 bước tách ra file dùng chung với phần tự kiểm tra của người đăng, chữ giữ nguyên
 import { reviewSteps } from "@/lib/review-checklist";
+// Batch FD1: nhãn trùng link ở đầu thẻ (dữ liệu từ fn_admin_list_surveys, trang /admin truyền vào)
+import { DuplicateBadge } from "@/components/account/duplicate-badge";
+import type { AdminDuplicate } from "@/lib/admin-surveys";
 import { cn } from "@/lib/utils";
 
 export type QueueSurvey = {
@@ -44,7 +47,7 @@ export function waitedText(minutes: number): string {
   return `${m} phút`;
 }
 
-export function AdminReviewCard({ s }: { s: QueueSurvey }) {
+export function AdminReviewCard({ s, duplicates = [] }: { s: QueueSurvey; duplicates?: AdminDuplicate[] }) {
   const router = useRouter();
   const [checks, setChecks] = useState<boolean[]>(() => Array(6).fill(false));
   const [minutes, setMinutes] = useState<string>(String(s.declared_minutes ?? ""));
@@ -105,6 +108,12 @@ export function AdminReviewCard({ s }: { s: QueueSurvey }) {
   return (
     <div className="card-soft grid gap-6 p-6 lg:grid-cols-[1.1fr_1fr]">
       <div className="min-w-0 space-y-3">
+        {duplicates.length > 0 && (
+          <div className="space-y-1">
+            <DuplicateBadge id={`review-${s.id}`} items={duplicates} />
+            <p className="t-foot c2">Duyệt form trùng link với form đang chờ duyệt, đang mở hoặc tạm dừng sẽ bị chặn. Trả về và ghi lý do trùng link.</p>
+          </div>
+        )}
         <div className="space-y-1">
           <p className="flex flex-wrap items-center gap-2 text-[17px] font-bold leading-snug">
             {s.title || "Form không có tiêu đề"}

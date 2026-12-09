@@ -2,8 +2,11 @@
 
 // Batch AD1: khối "Tất cả form" ở trang Quản trị. CHỈ XEM: không có nút thao tác (duyệt form vẫn ở "Việc cần làm").
 // Dữ liệu do trang server đọc sẵn (fn_admin_list_surveys, tối đa 300 form, không gồm form nháp).
+// Batch FD1: nhãn "Trùng link với N form khác" (bấm xem danh sách) và nhãn "Người đăng đã bỏ" (form đã bỏ, xếp cuối,
+// gồm cả form Nháp đã bỏ).
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { DuplicateBadge } from "@/components/account/duplicate-badge";
 import { SURVEY_STATUS, criteriaText, formatDate } from "@/lib/cqcl";
 import type { AdminSurveyRow } from "@/lib/admin-surveys";
 import { cn } from "@/lib/utils";
@@ -55,7 +58,7 @@ export function AdminAllSurveys({ surveys }: { surveys: AdminSurveyRow[] }) {
         <h2 className="t-t2">
           Tất cả form <span className="c2 font-semibold">· {surveys.length}</span>
         </h2>
-        <p className="t-cap c2">Chỉ xem. Không gồm form nháp, tối đa 300 form mới nhất.</p>
+        <p className="t-cap c2">Chỉ xem. Không gồm form nháp (trừ form người đăng đã bỏ), tối đa 300 form.</p>
       </div>
       <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -101,7 +104,9 @@ export function AdminAllSurveys({ surveys }: { surveys: AdminSurveyRow[] }) {
                 {s.is_test && <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">Test</span>}
                 {s.is_seed && <span className="t-cap rounded-full bg-peri-soft px-2.5 py-0.5">Seed</span>}
                 {s.is_self && <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">Form của bạn</span>}
+                {s.discarded_at && <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">Người đăng đã bỏ</span>}
               </p>
+              {!!s.duplicates?.length && <DuplicateBadge id={s.id} items={s.duplicates} />}
               <p className="t-foot c2">
                 {s.poster_email} · {criteriaText(s.target_criteria)}
               </p>

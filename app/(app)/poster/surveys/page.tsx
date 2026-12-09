@@ -8,6 +8,7 @@ import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
+import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { Button } from "@/components/ui/button";
 import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
@@ -109,6 +110,8 @@ async function List() {
             </div>
 
             {s.status === "returned" && s.review_note && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Lý do trả về: {s.review_note}</p>}
+            {/* Batch FD1: tránh tạo form mới cùng link (sẽ bị chặn khi gửi duyệt) */}
+            {s.status === "returned" && <p className="t-sub font-semibold">Sửa form này rồi gửi duyệt lại, không cần tạo form mới.</p>}
             {s.status === "rejected" && s.review_note && <p className="t-sub rounded-2xl bg-destructive/10 px-4 py-2.5 text-destructive">Lý do: {s.review_note}</p>}
             {s.status === "paused" && s.paused_reason && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {PAUSE_REASON[s.paused_reason]}</p>}
             {s.status === "closed" && s.close_reason && <p className="t-foot c2">Đã đóng vì {CLOSE_REASON[s.close_reason]}</p>}
@@ -151,6 +154,8 @@ async function List() {
                   Sửa và gửi duyệt
                 </Link>
               )}
+              {/* Batch FD1: bỏ form Nháp hoặc Trả về (nút phụ) */}
+              {editable && <DiscardSurveyButton surveyId={s.id} title={s.title} />}
               {/* Batch ED1: rút form chờ duyệt về Nháp để sửa. Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí. */}
               {s.status === "pending_review" && <WithdrawSurveyButton surveyId={s.id} />}
               {/* Batch PO1: form đang mở hoặc tạm dừng có nút chính "Chia sẻ form" tới trang có thẻ chia sẻ đầy đủ */}

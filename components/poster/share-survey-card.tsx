@@ -5,6 +5,7 @@
 // minutes, points là số đã chốt khi duyệt (approved_minutes, points của MySurvey), không dùng số khai.
 import { useEffect, useState } from "react";
 import { PAUSE_REASON, criteriaText, type Criteria } from "@/lib/cqcl";
+import { publicSiteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -27,13 +28,15 @@ async function copyText(text: string): Promise<void> {
 }
 
 export function ShareSurveyCard({ slug, title, minutes, points, criteria, status, pausedReason }: Props) {
-  // origin chỉ có ở trình duyệt: lần vẽ đầu trên server để trống, sau khi gắn vào trang mới điền
-  const [origin, setOrigin] = useState("");
+  // Batch DM1: có NEXT_PUBLIC_SITE_URL (gắn lúc build, server và trình duyệt cùng giá trị) thì dùng ngay, vẽ trên
+  // server cũng đúng. Không có (chạy máy local): origin chỉ có ở trình duyệt, lần vẽ đầu trên server để trống,
+  // sau khi gắn vào trang mới điền, nên hai lần vẽ không lệch nhau.
+  const [origin, setOrigin] = useState(() => publicSiteUrl() ?? "");
   const [canShare, setCanShare] = useState(false);
   const [copied, setCopied] = useState<"link" | "invite" | null>(null);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
+    if (!publicSiteUrl()) setOrigin(window.location.origin);
     setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
   }, []);
 

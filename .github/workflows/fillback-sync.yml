@@ -4,7 +4,7 @@
 # các mốc thời gian (fn_run_deadlines), đơn Gói Tăng tốc (fn_run_boost_orders) và robot Fillback (đang tắt).
 # Chạy cùng lúc với pg_cron không bị chồng: hai bên lấy cùng một khóa, bên đến sau bỏ qua.
 # Cần 2 secret trong GitHub repo (Settings → Secrets and variables → Actions):
-#   FILLBACK_URL   ví dụ https://cqcl-web.vercel.app
+#   FILLBACK_URL   https://fillback.io.vn (tên miền chính, không có / cuối)
 #   CRON_SECRET    giống biến CRON_SECRET trên Vercel
 name: fillback-sync
 on:

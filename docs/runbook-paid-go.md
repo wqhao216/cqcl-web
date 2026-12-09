@@ -4,7 +4,7 @@ Dành cho người trực thanh toán của nhóm. Không cần biết code. M�
 
 Nơi làm mỗi bước:
 
-- **[Fillback /admin]**: trang https://cqcl-web.vercel.app/admin, đăng nhập bằng tài khoản quản trị. Phần **Đơn Gói Tăng tốc** có 5 tab: Kiểm tra cung, Chờ xác nhận tiền, Đang giao, Cần hoàn tiền, Đã xong.
+- **[Fillback /admin]**: trang https://fillback.io.vn/admin, đăng nhập bằng tài khoản quản trị. Phần **Đơn Gói Tăng tốc** có 5 tab: Kiểm tra cung, Chờ xác nhận tiền, Đang giao, Cần hoàn tiền, Đã xong.
 - **[App ngân hàng]**: app của tài khoản nhận tiền. Chủ tài khoản là thành viên nhóm phụ trách thanh toán. Tên chủ tài khoản và ngân hàng hiện ở trang Chính sách hoàn tiền, mục 7.
 - **[Google Sheet]**: file "Fillback - Sổ thanh toán".
 - **[Supabase SQL Editor]**: chỉ Hạo làm.
@@ -24,7 +24,7 @@ Làm lúc 08:00 mỗi ngày và mỗi khi đổi người trực.
 
 1. **[Fillback /admin]** Đăng nhập. Phải thấy phần **Đơn Gói Tăng tốc**. Không thấy trang Quản trị: tài khoản chưa là quản trị, báo Hạo chạy Khối A trong `docs/sql/paid-go-switch.sql`.
 2. **[Fillback /admin]** Đọc số "· N cần xử lý" cạnh tiêu đề. Xem lần lượt tab **Kiểm tra cung**, **Chờ xác nhận tiền** và **Cần hoàn tiền**. Đơn tồn từ tối hôm trước thì làm trước.
-3. Mở trang https://cqcl-web.vercel.app/legal/refund, xem mục 7 "Đơn vị bán và tài khoản nhận tiền".
+3. Mở trang https://fillback.io.vn/legal/refund, xem mục 7 "Đơn vị bán và tài khoản nhận tiền".
    - Tên chủ tài khoản và ngân hàng ở đó phải đúng tài khoản trong [App ngân hàng].
    - Sai tên, hoặc không có câu "Tiền chuyển vào tài khoản cá nhân của…": báo Hạo ngay, chưa nhận đơn nào.
 4. **[App ngân hàng]** Đăng nhập được. Thông báo biến động số dư đang bật.

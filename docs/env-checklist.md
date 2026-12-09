@@ -25,10 +25,12 @@ Nơi kiểm tra:
 | `NEXT_PUBLIC_BANK_ACCOUNT` | `lib/boost.ts:136` | Công khai | **để trống được** | Như trên. |
 | `NEXT_PUBLIC_BANK_HOLDER` | `lib/boost.ts:137` | Công khai | **để trống được** | Như trên. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | `app/(app)/pricing/page.tsx:17`, `app/(app)/settings/page.tsx:13` | Công khai | **để trống được** | Để trống thì dùng `fillback.team@gmail.com`. Nếu đặt thì phải đúng địa chỉ này (văn bản pháp lý ghi địa chỉ này). |
-| `VERCEL_URL` | `app/layout.tsx:6` | Công khai | **để trống được** | Vercel tự đặt. Không tự thêm tay. |
+| `NEXT_PUBLIC_SITE_URL` | `lib/site-url.ts` (dùng ở `proxy.ts`, `app/layout.tsx`, `components/poster/copy-link-button.tsx`, `components/poster/share-survey-card.tsx`) | Công khai | **phải có, chỉ đặt cho Production**, giá trị `https://fillback.io.vn` (không có dấu `/` ở cuối) | Tên miền chính thức. Bản Production chuyển hướng 308 mọi trang (trừ `/api/*`) về tên miền này; link chia sẻ form và `metadataBase` dùng nó. Không đặt cho Preview/Development, để bản xem trước không bị chuyển về tên miền chính. Đổi xong phải Redeploy. |
+| `VERCEL_URL` | `lib/site-url.ts` | Công khai | **để trống được** | Vercel tự đặt. Không tự thêm tay. Chỉ dùng làm dự phòng khi thiếu `NEXT_PUBLIC_SITE_URL`. |
+| `VERCEL_ENV` | `proxy.ts` | Công khai | **để trống được** | Vercel tự đặt (`production`/`preview`). Chỉ khi là `production` thì mới chuyển hướng về tên miền chính. |
 | `NODE_ENV` | `app/auth/callback/route.ts:45`, `app/dev/b1b/page.tsx:13` | Công khai | **để trống được** | Next.js/Vercel tự đặt `production`. Không tự thêm tay (trang `/dev/b1b` tự ẩn khi là production). |
 
-Không có biến nào khác trong code. `.env.example` liệt kê đúng các tên trên (trừ `VERCEL_URL`, `NODE_ENV` do nền tảng tự đặt).
+Không có biến nào khác trong code. `.env.example` liệt kê đúng các tên trên (trừ `VERCEL_URL`, `VERCEL_ENV`, `NODE_ENV` do nền tảng tự đặt).
 
 ## 2. Secrets của GitHub Actions
 
@@ -36,7 +38,7 @@ Workflow `.github/workflows/fillback-sync.yml` chạy mỗi 5 phút, gọi `POST
 
 | Tên secret | Dùng ở | Trạng thái đúng | Kiểm tra ở đâu |
 |---|---|---|---|
-| `FILLBACK_URL` | `.github/workflows/fillback-sync.yml:19` | **phải có**, là `https://cqcl-web.vercel.app` (không có dấu `/` ở cuối) | [GitHub] Settings → Secrets and variables → Actions |
+| `FILLBACK_URL` | `.github/workflows/fillback-sync.yml:19` | **phải có**, là `https://fillback.io.vn` (không có dấu `/` ở cuối) | [GitHub] Settings → Secrets and variables → Actions |
 | `CRON_SECRET` | `.github/workflows/fillback-sync.yml:20` | **phải có**, trùng `CRON_SECRET` trên Vercel | Như trên |
 
 Kiểm tra chạy thật: [GitHub] tab **Actions** → workflow **fillback-sync** → các lần chạy gần nhất phải xanh, cách nhau khoảng 5 phút (GitHub có thể trễ vài phút khi đông). Rồi [Supabase SQL Editor] chạy `docs/sql/free-go-checks.sql`: FG10 `true`. Lần chạy đỏ thì mở log, route trả 500 kèm nội dung lỗi (`--fail-with-body`).

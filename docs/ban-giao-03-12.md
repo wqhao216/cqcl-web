@@ -148,7 +148,7 @@ Danh sách đầy đủ nằm trong `.env.example`.
 |---|---|---|
 | `PLUGIN_SECRET` | Vercel (server) | Sau khi `db push`, lấy bằng `select value from public.app_secrets where name = 'plugin';`. **Bắt buộc** cho điền trong app, robot và tự duyệt 72 giờ. |
 | `CRON_SECRET` | Vercel (server) và GitHub secret | Chuỗi ngẫu nhiên dài. |
-| `FILLBACK_URL` | GitHub secret | `https://cqcl-web.vercel.app` |
+| `FILLBACK_URL` | GitHub secret | `https://fillback.io.vn` |
 | `GOOGLE_SA_EMAIL`, `GOOGLE_SA_PRIVATE_KEY` | Vercel (server) | Tài khoản dịch vụ Google; chỉ cần nếu dùng robot. |
 | `NEXT_PUBLIC_ROBOT_EMAIL` | Vercel | Email robot hiện cho người đăng (thường giống `GOOGLE_SA_EMAIL`). |
 | `NEXT_PUBLIC_BANK_ID`, `_ACCOUNT`, `_HOLDER`, `_NAME` | Vercel | Tài khoản nhận tiền, hiện trên mã QR. Nhóm cần chốt tài khoản của ai. |

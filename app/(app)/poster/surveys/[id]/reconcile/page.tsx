@@ -74,7 +74,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </section>
       ) : google && (ROBOT_ENABLED || s.form_connected) ? (
-        <section className="card-soft space-y-4 p-6">
+        <section data-tour="ds-robot" className="card-soft space-y-4 p-6">
           <div className="flex items-start gap-3">
             <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-full ${s.form_connected ? "bg-success-soft text-success" : "bg-muted"}`}>
               <Icon name="robot" size={22} />
@@ -99,7 +99,17 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       {!relay && (
         <section className="space-y-3">
           <div>
-            <h2 className="t-hl">Đối soát bằng mã</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <h2 className="t-hl">Đối soát bằng mã</h2>
+              {/* Batch UX4: chạy lại hướng dẫn đối soát dù đã xem (?tour=, components/tour/tour-launcher.tsx) */}
+              <Link
+                href={`/poster/surveys/${s.id}/reconcile?tour=doi-soat`}
+                scroll={false}
+                className="t-foot c2 font-semibold underline underline-offset-4"
+              >
+                Xem hướng dẫn
+              </Link>
+            </div>
             <p className="t-foot c2">
               {google
                 ? "Mở Sheet câu trả lời, chép cả cột Mã Fillback rồi dán vào đây."

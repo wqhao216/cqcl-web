@@ -10,16 +10,28 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 | `dang-form` | `/poster/surveys/new` (Đăng form) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn đăng form (`/poster/surveys/new?tour=dang-form`) |
 | `tai-khoan` | `/account` (Tài khoản) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn trang Tài khoản (`/account?tour=tai-khoan`) |
 | `goi-tang-toc` | `/pricing` (Gói Tăng tốc), chỉ khi đã mở thu tiền | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn Gói Tăng tốc (`/pricing?tour=goi-tang-toc`) |
+| `dien-ma` | `/s/[slug]` (`match: /^\/s\/[^/]+$/`, `trigger: "event"`): không tự chạy khi vào trang, chạy khi thẻ "Mã lượt của bạn" hiện lần đầu (form dùng Mã Fillback, không phải form điền ngay trong Fillback) | Nút "Xem hướng dẫn" cạnh "Sao chép mã" (`requestTour("dien-ma", true)`) |
+| `doi-soat` | `/poster/surveys/[id]/reconcile` (Quản lý lượt, `match: /^\/poster\/surveys\/[^/]+\/reconcile$/`), chỉ form có khối "Đối soát bằng mã" | Link "Xem hướng dẫn" ở đầu khối Đối soát bằng mã (`?tour=doi-soat`) |
 
 `goi-tang-toc` thêm ở Batch UX3 (06/12, hướng C, xem CLAUDE.md): Gói Tăng tốc là gì, giá và số lượt (`goi-gia`), mua cho form nào (`goi-mua`), thanh toán và người nhận tiền (`goi-thanh-toan`), đơn của bạn (`goi-don`, chỉ khi đã có đơn), giao lượt và hoàn tiền (`goi-hoi-dap`). Chưa mở thu tiền thì trang `/pricing` không có neo `goi-gia`, tour không chạy. Tour `chung` có thêm bước `nav-goi` chỉ vào mục Gói Tăng tốc (thanh bên trên máy tính, nút trên thanh đầu trang ở điện thoại); chưa mở thu tiền thì bước này bị bỏ qua.
 
 `tai-khoan` thêm ở Batch UX2 (06/12): giới thiệu xu, dòng **Bảng giá Gói Tăng tốc** (ngoại lệ nhóm chốt, xem CLAUDE.md), đơn Gói Tăng tốc (chỉ khi đã có đơn), hồ sơ, cài đặt, góp ý. Tour `chung` có thêm bước `nav-tai-khoan` chỉ vào mục Tài khoản trên thanh điều hướng. Người đã xem tour `chung` (khóa v1) không thấy bước mới này, nhưng sẽ thấy tour `tai-khoan` lần đầu mở trang Tài khoản.
 
-- `<TourLauncher />` gắn trong `app/(app)/layout.tsx`, nên chỉ có trong khung app. `/login`, `/onboarding`, `/s/[slug]`, `/legal` nằm ngoài nhóm `(app)`, không có tour.
+- `<TourLauncher />` gắn trong `app/(app)/layout.tsx` (khung app) và trong `app/s/[slug]/page.tsx` (Batch UX4, bọc `Suspense` vì launcher đọc `useSearchParams`). `/login`, `/onboarding`, `/legal` không có tour.
+- Cài đặt › Hướng dẫn sử dụng có dòng ghi chú "Hướng dẫn Mã Fillback" (không phải link, vì cần một lượt hoặc form cụ thể).
 - Đã xem thì lưu `localStorage` khóa `fillback.tour.v1.<tên tour>`. Bấm Xong, bấm ×, phím Esc hay bấm ra ngoài đều tính là đã xem.
 - URL có `?tour=<tên>` trên đúng trang của tour thì chạy dù đã xem, sau đó tham số bị xóa khỏi URL.
 - Tour chờ nội dung trang tải xong (neo `ready` trong `lib/tour.ts`), kiểm tra mỗi 200ms, tối đa 4 giây. Quá 4 giây thì không chạy và không đánh dấu đã xem.
 - Không chạy khi trang đang có hộp thoại mở, không chạy 2 tour cùng lúc, rời trang thì tour tự đóng.
+
+`dien-ma` thêm ở Batch UX4: form dùng Mã Fillback (`dien-ma`, 4 bước sau lời mở đầu: mã của riêng bạn `ma-luot`, dán mã vào form `mo-form`, gửi rồi quay lại `da-gui`, khi nào nhận xu). Chữ bước `mo-form` đổi theo `data-prefilled` của neo (link mở form đã chứa mã thì mã được điền sẵn). `doi-soat` thêm ở Batch UX4: Mã Fillback dùng để làm gì, robot tự đối soát (`ds-robot`, chỉ khi có khối robot), lượt đang chờ (`ds-cho-xem`), dán cả cột Mã Fillback (`ds-dan-ma`), hạn xem lượt. Form điền ngay trong Fillback không có khối dán mã nên không có neo `ds-dan-ma`: tour không chạy và không bị đánh dấu đã xem.
+
+### Trang có tham số và tour chạy theo sự kiện (Batch UX4)
+
+- `match?: RegExp`: tour có `match` thì khớp trang bằng `match.test(pathname)`; không có thì so `path === pathname` như cũ. Với tour có `match`, `path` chỉ để ghi tài liệu. `?tour=<tên>` cũng dùng `match`.
+- `trigger?: "event"`: tour không tự chạy khi vào trang. Component gọi `requestTour(tên, force?)` trong `lib/tour.ts`, hàm này phát `window.dispatchEvent(new CustomEvent("fillback:tour", { detail: { name, force } }))`. Launcher chạy nếu tên hợp lệ, `match` khớp trang, chưa xem (hoặc `force: true`) và không có tour khác đang chạy; rồi chờ neo `ready` và không có hộp thoại mở, tối đa 4 giây tính từ lúc nhận sự kiện.
+- `requestTour` dùng được cho cả tour thường (ví dụ nút "Xem hướng dẫn" với `force: true`).
+- `TourStep.body` có thể là hàm `() => string`, đọc lúc tour chạy (ví dụ theo `data-` của neo).
 
 ## File
 
@@ -42,7 +54,7 @@ Bước có neo mà không tìm thấy phần tử lúc chạy (ví dụ danh s�
 
 ## Thêm một tour mới
 
-Thêm một mục vào `TOURS` trong `lib/tour.ts` với `path` (trang tự chạy), `ready` (neo báo trang đã tải xong) và `steps`, rồi thêm tên vào kiểu `TourName`.
+Thêm một mục vào `TOURS` trong `lib/tour.ts` với `path` (trang tự chạy), `ready` (neo báo trang đã tải xong) và `steps`, rồi thêm tên vào kiểu `TourName`. Trang có tham số thì thêm `match`; tour chỉ chạy khi có việc xảy ra trên trang thì thêm `trigger: "event"` và gọi `requestTour` trong component.
 
 ## Cho mọi người xem lại
 

@@ -70,7 +70,7 @@ export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; a
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
-    <div className="card-soft space-y-4 p-5">
+    <div data-tour="ds-cho-xem" className="card-soft space-y-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="t-hl">Lượt chờ bạn xem ({list.length})</p>

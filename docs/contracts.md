@@ -62,7 +62,7 @@ Cột mới ở bản 1.1: `turns.dispute_until` (hạn khiếu nại), `turns.o
 ### Trạng thái bài (survey_status)
 | Giá trị | Nhãn hiển thị | Hàm được đổi sang trạng thái này |
 |---|---|---|
-| draft | Nháp | client khi tạo; fn_submit_survey khi thiếu điểm |
+| draft | Nháp | client khi tạo; fn_submit_survey khi thiếu điểm; fn_withdraw_survey (người đăng rút form chờ duyệt, Batch ED1) |
 | pending_review | Chờ duyệt | fn_submit_survey; fn_edit_open_survey khi đổi link, thời lượng, tiêu chí |
 | returned | Trả về | fn_review_survey |
 | rejected | Từ chối duyệt | fn_review_survey |
@@ -174,6 +174,13 @@ Không trả pass_answer, form_url, prefill_url, poster_id. fn_get_survey_by_slu
 ### fn_save_survey_draft(p_survey_id uuid, p_fields jsonb) → uuid · RPC
 - p_survey_id null: tạo bài mới, trả id vừa tạo.
 - p_survey_id có giá trị: kiểm đúng chủ bài (FB003), status phải draft hoặc returned (FB002), rồi cập nhật các trường cho phép sửa.
+
+### fn_withdraw_survey(p_survey_id uuid) → jsonb · RPC · Batch ED1
+- Người đăng rút form đang chờ duyệt về Nháp để sửa (nút "Rút lại để sửa" và "Hoàn tác" 20 giây sau khi gửi).
+- Khóa dòng surveys; đúng chủ form (FB003); status phải pending_review (FB002, câu báo theo trạng thái, ví dụ "Form đã được duyệt nên không rút lại được.").
+- Tối đa 5 lần rút mỗi form trong 24 giờ, đếm từ audit_log action survey_withdraw; quá thì FB024.
+- Đặt status draft, submitted_at null; giữ review_note, reviewed_by, reviewed_at (lịch sử lần trả về trước) và mọi trường đã nhập. Xóa thông báo admin_survey_pending chưa đọc của form. Ghi audit_log. Không đụng ví hay sổ xu (gửi duyệt không khóa xu).
+- Trả `{"result": "draft"}`. Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 
 ### fn_my_surveys() → jsonb · RPC
 Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm accepted, pending, fund. Dùng cho trang Bài của tôi và Đối soát.
@@ -358,6 +365,7 @@ Batch B2 (05/12/2026) đổi lớp mã từ PT sang FB, giữ nguyên số (PT00
 | DEADLINE_TOO_LATE | FB021 | Hạn chót không được muộn hơn mốc app_settings.max_deadline |
 | ALREADY_APPEALED | FB022 | Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần |
 | BOOST_CAP_REACHED | FB023 | Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn |
+| WITHDRAW_LIMIT | FB024 | Bạn đã rút lại form này 5 lần trong 24 giờ (Batch ED1) |
 
 Bản ghi không tìm thấy: với người dùng trả FB003 để không lộ bản ghi có tồn tại hay không; với quản trị trả FB002.
 

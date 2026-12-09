@@ -3,11 +3,14 @@
 // - Batch PO1: các trạng thái khác hiện trang tình trạng form thay cho câu "chưa sửa được ở đây".
 //   Đang mở, Tạm dừng: thẻ chia sẻ (link, lời mời), nút Đối soát khi có lượt chờ. Thông báo "Form đã được duyệt"
 //   dẫn tới đây. Chờ duyệt: báo thời gian duyệt. Từ chối, Đã đóng: lý do và gợi ý tạo form mới.
+// - Batch ED1: Chờ duyệt có nút "Rút lại để sửa" (fn_withdraw_survey): form về Nháp, trang này thành bộ sửa.
+//   Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
+import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { loadCatalogs } from "@/lib/catalogs";
 import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, activeSurveyOf, formatDate, rpc, type MySurvey } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
@@ -157,10 +160,19 @@ function SurveyStatus({ s }: { s: MySurvey }) {
       )}
 
       {s.status === "pending_review" && (
-        <p className="card-soft t-sub p-5">
-          Form đang chờ duyệt. Nhóm Fillback duyệt trong 12 giờ (08:00–22:00). Link chia sẻ sẽ hiện ở đây ngay khi form được duyệt, bạn cũng nhận
-          thông báo.
-        </p>
+        <div className="card-soft space-y-3 p-5">
+          <p className="t-sub">
+            Form đang chờ duyệt. Nhóm Fillback duyệt trong 12 giờ (08:00–22:00). Link chia sẻ sẽ hiện ở đây ngay khi form được duyệt, bạn cũng
+            nhận thông báo.
+          </p>
+          <div className="space-y-2 rounded-2xl bg-muted/60 p-4">
+            <p className="t-sub">
+              Thấy sai thời lượng, số lượt, hạn chót hay người điền? Rút form về Nháp để sửa rồi gửi duyệt lại. Form đã được duyệt thì không sửa được
+              thời lượng, số lượt hay tiêu chí.
+            </p>
+            <WithdrawSurveyButton surveyId={s.id} />
+          </div>
+        </div>
       )}
 
       {s.status === "rejected" && (

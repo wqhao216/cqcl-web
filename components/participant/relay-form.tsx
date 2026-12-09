@@ -3,11 +3,12 @@
 // Điền ngay trên Fillback: hiện lại Google Form trong app, gửi hộ câu trả lời về form gốc.
 // Hỗ trợ: trả lời ngắn, đoạn văn, chọn 1, chọn nhiều, danh sách, thang điểm, đánh giá sao, lưới,
 // ngày, giờ, nhiều phần, chuyển phần theo câu trả lời, ảnh trong câu hỏi và trong từng lựa chọn.
-// Batch RL1: mục còn thiếu ảnh (phần sau khi chưa bật RELAY_IMAGE_WALK, hoặc ảnh tải lỗi) hiện thẻ "Mở form gốc
-// để xem hình" kèm cảnh báo không bấm Gửi ở form gốc. Mục video YouTube có link xem video.
+// Batch RL2: ảnh của phần 2 trở đi lấy lúc bấm "Tiếp" (máy chủ đi tới phần đó bằng câu trả lời của người điền,
+// không gửi câu trả lời). Đang tải thì hiện khung chờ, không chặn nút Tiếp/Gửi. Không lấy được hay ảnh tải lỗi thì
+// hiện thẻ "Hình của câu này chưa tải được" có nút thử lại. Mục video YouTube có link xem video.
 import { useEffect, useMemo, useState } from "react";
 import { Formi } from "@/components/brand/formi";
-import type { Answers, FormItem, FormSchema, QOption } from "@/lib/form-schema";
+import { missingImage as hasMissingImage, withSectionImages, type Answers, type FormItem, type FormSchema, type QOption } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 
 export type RelayResult = { result: string; reason?: string; answers?: Answers };
@@ -33,6 +34,10 @@ export function RelayForm({
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Batch RL2: máy chủ có bật lấy ảnh phần sau không, và trạng thái tải ảnh theo phần
+  const [imageSteps, setImageSteps] = useState(false);
+  const [imageState, setImageState] = useState<Record<number, "loading" | "failed">>({});
+  const [imageNote, setImageNote] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -44,7 +49,10 @@ export function RelayForm({
         const d = await r.json();
         if (!alive) return;
         if (!r.ok) setLoadError(d.error ?? "Không tải được form.");
-        else setSchema(d.schema as FormSchema);
+        else {
+          setSchema(d.schema as FormSchema);
+          setImageSteps(d.imageSteps === true);
+        }
       })
       .catch(() => alive && setLoadError("Không tải được form. Bạn kiểm tra mạng rồi tải lại trang."));
     return () => {
@@ -101,6 +109,41 @@ export function RelayForm({
   }
   const next = nextSection();
 
+  /** Batch RL2: lấy ảnh của phần cuối trong path (đường đã đi). Một hàm cho cả xem thử và điền thật. */
+  async function loadSectionImages(path: number[], replace = false) {
+    const target = path[path.length - 1];
+    setImageState((s) => ({ ...s, [target]: "loading" }));
+    setImageNote(null);
+    let ok = false;
+    try {
+      const res = await fetch(previewUrl ? "/api/form/preview/section-images" : "/api/form/relay/section-images", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...(previewUrl ? { url: previewUrl } : { surveyId }), answers, other, pages: path }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { images?: Record<string, string[]>; error?: string };
+      if (res.status === 429 && d.error) setImageNote(d.error);
+      const images = d.images ?? {};
+      if (res.ok && Object.keys(images).length && schema) {
+        ok = true;
+        setSchema((s) => (s ? withSectionImages(s, images, replace) : s));
+        // Còn mục chờ ảnh trong phần này thì vẫn hiện thẻ thử lại cho mục đó
+        const stillMissing = withSectionImages(schema, images, replace).items.some(
+          (it) => it.section === target && hasMissingImage(it),
+        );
+        setImageState((st) => {
+          const copy = { ...st };
+          if (stillMissing) copy[target] = "failed";
+          else delete copy[target];
+          return copy;
+        });
+      }
+    } catch {
+      // mạng lỗi: hiện thẻ thử lại
+    }
+    if (!ok) setImageState((s) => ({ ...s, [target]: "failed" }));
+  }
+
   async function submit() {
     if (previewUrl) {
       onDone({ result: "preview", answers });
@@ -133,8 +176,12 @@ export function RelayForm({
     setShowErrors(false);
     if (next === -1) void submit();
     else {
-      setHistory((h) => [...h, next]);
+      const path = [...history, next];
+      setHistory(path);
       window.scrollTo({ top: 0, behavior: "smooth" });
+      // Batch RL2: hiện phần mới ngay, ảnh tải sau. Ảnh đã có thì không tải lại.
+      const needs = schema!.items.some((it) => it.section === next && hasMissingImage(it));
+      if (imageSteps && needs && imageState[next] !== "loading") void loadSectionImages(path);
     }
   }
 
@@ -190,6 +237,10 @@ export function RelayForm({
           setOther={(e, v) => setOther((o) => ({ ...o, [e]: v }))}
           error={showErrors && missing.has(it.id)}
           viewUrl={`https://docs.google.com/forms/d/e/${schema.formId}/viewform`}
+          section={cur}
+          imageLoading={imageState[cur] === "loading"}
+          imageNote={imageNote}
+          onRetryImages={imageSteps && cur > 0 ? () => void loadSectionImages(history, true) : undefined}
         />
       ))}
 
@@ -225,27 +276,54 @@ export function RelayForm({
   );
 }
 
-/** Batch RL1: thẻ thay cho hình Fillback chưa hiện được (phương án C). Mở form gốc ở tab mới, chỉ để xem hình. */
-function OriginalFormImage({ viewUrl }: { viewUrl: string }) {
+/** Batch RL2: khung chờ trong lúc máy chủ lấy ảnh của phần này. Không chặn nút Tiếp/Gửi. */
+function ImageLoading() {
+  return (
+    <div className="flex h-40 animate-pulse items-center justify-center rounded-2xl bg-muted" aria-busy="true">
+      <span className="t-foot c2">Đang tải hình…</span>
+    </div>
+  );
+}
+
+/** Batch RL2: thẻ thay cho hình chưa tải được (lấy ảnh lỗi hoặc ảnh tải lỗi). Có nút thử lại tại chỗ. */
+function ImageUnavailable({
+  viewUrl,
+  section,
+  note,
+  onRetry,
+}: {
+  viewUrl: string;
+  section: number;
+  note?: string | null;
+  onRetry?: () => void;
+}) {
   return (
     <div className="space-y-2 rounded-2xl bg-muted/60 px-4 py-3">
-      <p className="t-foot font-semibold">Câu này có hình trong form gốc</p>
-      <a
-        href={viewUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="press inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-[13px] font-semibold"
-      >
-        Mở form gốc để xem hình
-      </a>
-      <p className="t-foot text-destructive">
-        Chỉ xem hình. Đừng bấm Gửi ở tab đó: câu trả lời gửi ở form gốc không có Mã Fillback nên không được tính xu.
+      <p className="t-foot font-semibold">Hình của câu này chưa tải được. Bạn vẫn trả lời bình thường.</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="press inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-[13px] font-semibold"
+        >
+          Thử tải lại hình
+        </button>
+      )}
+      {note && <p className="t-foot text-destructive">{note}</p>}
+      <p className="t-cap c2">
+        {section > 0
+          ? "Form gốc luôn mở từ phần 1; muốn xem hình ở phần này ở đó, bạn phải điền tới phần này và đừng bấm Gửi (câu trả lời gửi ở form gốc không có Mã Fillback nên không được tính xu). "
+          : "Bạn có thể xem hình ở form gốc, nhưng đừng bấm Gửi ở đó (câu trả lời gửi ở form gốc không có Mã Fillback nên không được tính xu). "}
+        <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2">
+          Mở form gốc
+        </a>{" "}
+        (mở ở phần 1).
       </p>
     </div>
   );
 }
 
-/** Ảnh trong form. Tải lỗi thì gọi onFail để thẻ hiện "Mở form gốc để xem hình". */
+/** Ảnh trong form. Tải lỗi thì gọi onFail để hiện thẻ "Hình của câu này chưa tải được". */
 function FormImage({ src, className, onFail }: { src: string; className: string; onFail: () => void }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -261,6 +339,10 @@ function Card({
   error,
   image,
   missingImage,
+  imageLoading,
+  imageNote,
+  section = 0,
+  onRetryImages,
   video,
   viewUrl,
   onImageFail,
@@ -272,8 +354,13 @@ function Card({
   required?: boolean;
   error?: boolean;
   image?: string | null;
-  /** Có hình (câu hỏi hoặc lựa chọn) mà Fillback chưa hiện được: hiện thẻ mở form gốc */
+  /** Có hình (câu hỏi hoặc lựa chọn) mà Fillback chưa hiện được */
   missingImage?: boolean;
+  /** Đang lấy ảnh của phần này (Batch RL2): hiện khung chờ thay cho thẻ lỗi */
+  imageLoading?: boolean;
+  imageNote?: string | null;
+  section?: number;
+  onRetryImages?: () => void;
   video?: string | null;
   viewUrl?: string;
   onImageFail?: () => void;
@@ -289,7 +376,10 @@ function Card({
         {description && <p className="t-foot c2 whitespace-pre-line">{description}</p>}
       </div>
       {image && <FormImage src={image} onFail={() => onImageFail?.()} className="max-h-80 w-auto max-w-full rounded-2xl border border-border" />}
-      {missingImage && viewUrl && <OriginalFormImage viewUrl={viewUrl} />}
+      {missingImage && imageLoading && <ImageLoading />}
+      {missingImage && !imageLoading && viewUrl && (
+        <ImageUnavailable viewUrl={viewUrl} section={section} note={imageNote} onRetry={onRetryImages} />
+      )}
       {video && (
         <a
           href={`https://www.youtube.com/watch?v=${encodeURIComponent(video)}`}
@@ -314,6 +404,10 @@ function Question({
   setOther,
   error,
   viewUrl,
+  section,
+  imageLoading,
+  imageNote,
+  onRetryImages,
 }: {
   it: FormItem;
   answers: Answers;
@@ -322,10 +416,14 @@ function Question({
   setOther: (entry: string, v: string) => void;
   error: boolean;
   viewUrl: string;
+  section: number;
+  imageLoading: boolean;
+  imageNote: string | null;
+  onRetryImages?: () => void;
 }) {
   const e = it.entry ?? "";
   const v = answers[e] ?? [];
-  // Ảnh tải lỗi (link hết hạn, mạng chặn): ẩn ảnh đó, hiện thẻ mở form gốc
+  // Ảnh tải lỗi (link hết hạn, mạng chặn): ẩn ảnh đó, hiện thẻ "Hình của câu này chưa tải được"
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const fail = (src: string) => setFailed((f) => new Set(f).add(src));
   const shownImage = it.image && !failed.has(it.image) ? it.image : null;
@@ -342,6 +440,16 @@ function Question({
     error,
     image: shownImage,
     missingImage,
+    imageLoading,
+    imageNote,
+    section,
+    // Thử lại: hiện lại ảnh đã lỗi và lấy link mới cho cả phần
+    onRetryImages: onRetryImages
+      ? () => {
+          setFailed(new Set());
+          onRetryImages();
+        }
+      : undefined,
     video: it.video,
     viewUrl,
     onImageFail: () => it.image && fail(it.image),

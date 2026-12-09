@@ -14,6 +14,12 @@ declare
   v_n   integer;
   u     uuid;
 begin
+  -- M0. Migration fm1_fill_mode_track đã chạy chưa (fn_track trong database phải biết 'fill_mode_choice')
+  if not exists (select 1 from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'fn_track' and p.prosrc like '%fill_mode_choice%') then
+    raise exception 'M0: database chưa có bản fn_track mới. Chạy file supabase/migrations/20261210100000_fm1_fill_mode_track.sql trước (dán TOÀN BỘ file vào một tab mới, không bôi đen dòng nào, rồi bấm Run), sau đó mới chạy file test này.';
+  end if;
+
   foreach u in array array[v_p, v_q] loop
     insert into auth.users (id, email, aud, role) values (u, 'fm1-' || u::text || '@fb.local', 'authenticated', 'authenticated');
     update public.profiles set school = 'UEH', year_of_study = 3, major_group = 'CNTT' where id = u;

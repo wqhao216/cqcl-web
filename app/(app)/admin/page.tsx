@@ -10,7 +10,7 @@ import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminOrders } from "@/components/account/admin-orders";
 import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
 import { Icon, type IconName } from "@/components/brand/icons";
-import { formatDate, rpc, vnd } from "@/lib/cqcl";
+import { formatDate, rpc, vnd, type ReciprocityStats } from "@/lib/cqcl";
 import type { AdminBoostOrder } from "@/lib/boost";
 import type { AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
@@ -85,6 +85,52 @@ function Tile({ icon, tint, value, label, note }: { icon: IconName; tint: string
   );
 }
 
+/** Batch CQ1: số liệu "Có qua có lại" (fn_admin_reciprocity_stats), cùng quy tắc loại tài khoản và form như Số liệu. */
+function ReciprocityCard({ r }: { r: ReciprocityStats }) {
+  const nums: { value: string | number; label: string }[] = [
+    { value: r.pairs, label: "Cặp người đăng và người từng điền giúp" },
+    { value: r.reciprocal_turns, label: "Lượt điền lại" },
+    { value: r.reciprocal_accepted, label: "Lượt điền lại được chấp nhận" },
+    { value: r.reciprocal_share == null ? "–" : `${r.reciprocal_share}%`, label: `Tỷ lệ trên ${r.submitted_turns} lượt đã gửi` },
+    { value: r.notify_open_sent, label: "Thông báo đã gửi" },
+    { value: r.notify_open_converted, label: "Thông báo dẫn tới lượt trong 7 ngày" },
+  ];
+  return (
+    <section className="card-soft space-y-4 p-6">
+      <div className="space-y-0.5">
+        <h2 className="t-hl">Có qua có lại</h2>
+        <p className="t-cap c2">Lượt điền lại: người đăng điền form của người từng điền cho mình, bắt đầu sau lượt của người đó.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+        {nums.map((n) => (
+          <div key={n.label}>
+            <p className="text-[24px] font-extrabold leading-none tracking-[-0.02em]">{n.value}</p>
+            <p className="t-cap c2 mt-1">{n.label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="t-cap c2 text-left">
+              <th className="py-1.5 pr-4 font-semibold">Ngày</th>
+              <th className="py-1.5 font-semibold">Lượt điền lại</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {r.by_day.map((d) => (
+              <tr key={d.day}>
+                <td className="py-1.5 pr-4">{`${d.day.slice(8, 10)}/${d.day.slice(5, 7)}`}</td>
+                <td className="py-1.5 font-semibold">{d.reciprocal_turns}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 async function Body() {
   const supabase = await createClient();
   let m: Metrics;
@@ -94,7 +140,7 @@ async function Body() {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
   // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
-  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys] = await Promise.all([
+  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys, recip] = await Promise.all([
     rpc<AdminBoostOrder[]>(supabase, "fn_admin_list_orders", { p_limit: 200 }).catch(() => [] as AdminBoostOrder[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
@@ -106,6 +152,8 @@ async function Body() {
     rpc<QueueDispute[]>(supabase, "fn_admin_queue_disputes").catch(() => [] as QueueDispute[]),
     // Batch AD1: database chưa chạy migration AD1 thì coi như rỗng
     rpc<AdminSurveyRow[]>(supabase, "fn_admin_list_surveys").catch(() => [] as AdminSurveyRow[]),
+    // Batch CQ1: lỗi (ví dụ chưa chạy migration CQ1) thì ẩn thẻ "Có qua có lại"
+    rpc<ReciprocityStats>(supabase, "fn_admin_reciprocity_stats").catch(() => null),
   ]);
   const decidedDisputes = disputes.filter((d) => d.status !== "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
@@ -166,6 +214,8 @@ async function Body() {
           )}
         </div>
       )}
+
+      {recip && <ReciprocityCard r={recip} />}
 
       <AdminLabelsPanel />
 

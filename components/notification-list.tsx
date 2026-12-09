@@ -33,6 +33,9 @@ const KIND_ICON: Record<string, { icon: IconName; tone: string }> = {
   appeal_result: { icon: "shield", tone: "bg-peri-soft" },
   // Batch AD1: báo người quản trị có form mới chờ duyệt
   admin_survey_pending: { icon: "forms", tone: "bg-peri-soft text-peri" },
+  // Batch CQ1 "Có qua có lại"
+  reciprocity_open: { icon: "gift", tone: "bg-peach-soft" },
+  reciprocity_back: { icon: "check", tone: "bg-peach-soft" },
 };
 
 function notifyBell() {

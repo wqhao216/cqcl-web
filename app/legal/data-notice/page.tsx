@@ -47,7 +47,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Ai thấy dữ liệu của bạn",
     paragraphs: [
-      "Người đăng form không thấy email hay hồ sơ của người điền, chỉ thấy mã lượt, trạng thái, thời gian điền, số xu và cờ kiểm tra. Người điền không thấy email của người đăng. Nhóm vận hành xem dữ liệu khi duyệt form, đối soát, xử lý khiếu nại, thanh toán hoặc yêu cầu của bạn. Fillback không bán và không chia sẻ dữ liệu cho bên khác, trừ các nhà cung cấp hạ tầng: Supabase lưu cơ sở dữ liệu và xử lý đăng nhập, Vercel chạy website, Google cung cấp đăng nhập và nhận câu trả lời gửi tới Google Form. Khi bạn mua Gói Tăng tốc, mã QR chuyển khoản được tạo qua dịch vụ VietQR.",
+      "Người đăng form không thấy email hay hồ sơ của người điền, chỉ thấy mã lượt, trạng thái, thời gian điền, số xu và cờ kiểm tra. Ở mục Có qua có lại, người đăng thấy form đang mở của người đã điền cho mình và số lượt người đó đã điền, không thấy người đó là ai. Người điền không thấy email của người đăng. Nhóm vận hành xem dữ liệu khi duyệt form, đối soát, xử lý khiếu nại, thanh toán hoặc yêu cầu của bạn. Fillback không bán và không chia sẻ dữ liệu cho bên khác, trừ các nhà cung cấp hạ tầng: Supabase lưu cơ sở dữ liệu và xử lý đăng nhập, Vercel chạy website, Google cung cấp đăng nhập và nhận câu trả lời gửi tới Google Form. Khi bạn mua Gói Tăng tốc, mã QR chuyển khoản được tạo qua dịch vụ VietQR.",
     ],
   },
   {

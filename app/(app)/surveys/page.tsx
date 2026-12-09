@@ -1,13 +1,16 @@
 // Trang Khám phá form. Màn hình làm việc: nền trơn, đúng MỘT thẻ nổi bật (form của bạn).
 // Batch AD1: người quản trị thấy thêm khối "Form ngoài tiêu chí của bạn" dưới danh sách chính (chỉ xem, không có nút
 // Bắt đầu điền: fn_start_turn vẫn chặn FB018). Người không phải quản trị: không gọi thêm hàm nào.
+// Batch CQ1: dải "Có qua có lại" trên khối "Hợp với bạn" và nhãn "Đã điền cho bạn" trên thẻ form của người từng
+// điền cho bạn. Không đổi thứ tự danh sách; lỗi fn_reciprocity_for_me thì ẩn cả hai.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
-import { boostBonus, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey } from "@/lib/cqcl";
+import { ReciprocityStrip } from "@/components/reciprocity-strip";
+import { boostBonus, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { BOOST_LABEL } from "@/lib/boost";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
@@ -52,13 +55,15 @@ export default function SurveysPage() {
 
 async function Body() {
   const supabase = await createClient();
-  const [items, mine, wallet, turns] = await Promise.all([
+  const [items, mine, wallet, turns, recip] = await Promise.all([
     rpc<Item[]>(supabase, "fn_list_surveys_for_me"),
     rpc<MySurvey[]>(supabase, "fn_my_surveys").catch(() => [] as MySurvey[]),
     rpc<WalletLite>(supabase, "fn_my_wallet").catch(() => null),
     // Lỗi thì bỏ qua, không hiện dải nhắc
     rpc<TurnLite[]>(supabase, "fn_my_turns").catch(() => [] as TurnLite[]),
+    rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null),
   ]);
+  const helpedMe = new Set((recip?.available ?? []).map((r) => r.survey_id));
   const outside = await adminOutsideList(supabase);
   const active = mine.find((s) => s.status === "open" || s.status === "paused");
   // Lượt đang điền còn giờ giữ chỗ (fn_my_turns đã đổi lượt quá giờ thành hold_expired). Nhiều lượt: lấy lượt hết hạn sớm nhất.
@@ -91,6 +96,7 @@ async function Body() {
 
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}
+        <ReciprocityStrip count={recip?.available.length ?? 0} />
         <div className="flex items-baseline justify-between">
           <h2 className="t-t2">Hợp với bạn</h2>
           {items.length > 0 && <span className="t-foot c2">{items.length} form</span>}
@@ -98,7 +104,7 @@ async function Body() {
         {items.length ? (
           <div className="grid gap-3 lg:grid-cols-2">
             {items.map((s, i) => (
-              <SurveyRow key={s.id} s={s} i={i} />
+              <SurveyRow key={s.id} s={s} i={i} helpedMe={helpedMe.has(s.id)} />
             ))}
           </div>
         ) : (
@@ -242,7 +248,7 @@ function FillingReminder({ t }: { t: TurnLite }) {
   );
 }
 
-function SurveyRow({ s, i }: { s: Item; i: number }) {
+function SurveyRow({ s, i, helpedMe }: { s: Item; i: number; helpedMe: boolean }) {
   return (
     <Link
       href={`/s/${s.share_slug}`}
@@ -261,6 +267,9 @@ function SurveyRow({ s, i }: { s: Item; i: number }) {
           Hạn {formatDate(s.deadline)}
           {s.fill_mode === "relay" && <span className="font-semibold text-success"> · điền ngay trong app</span>}
         </span>
+        {helpedMe && (
+          <span className="t-cap mt-1 inline-block rounded-full bg-peach-soft px-2.5 py-0.5">Đã điền cho bạn</span>
+        )}
       </span>
       <span className="flex flex-none flex-col items-end gap-2">
         <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>

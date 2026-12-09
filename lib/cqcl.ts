@@ -253,3 +253,48 @@ export type MySurvey = {
   fill_mode?: "link" | "relay";
   relay_form_id?: string | null;
 };
+
+// Batch CQ1 "Có qua có lại" (fn_reciprocity_for_me). Không có danh tính người kia: chỉ form và số lượt.
+export type ReciprocityItem = {
+  survey_id: string;
+  share_slug: string | null;
+  title: string | null;
+  minutes: number | null;
+  points: number | null;
+  deadline: string | null;
+  target_criteria: Criteria | null;
+  fill_mode: "link" | "relay" | null;
+  boosted: boolean;
+  helped_turns: number;
+  last_helped_at: string | null;
+};
+
+export type ReciprocityReturned = {
+  survey_id: string;
+  share_slug: string | null;
+  title: string | null;
+  my_turn_status: string;
+  my_turn_started_at: string;
+  helped_turns: number;
+  is_open: boolean;
+};
+
+export type Reciprocity = {
+  helpers_total: number;
+  returned_count: number;
+  available: ReciprocityItem[];
+  returned: ReciprocityReturned[];
+  unavailable_count: number;
+};
+
+// fn_admin_reciprocity_stats (chỉ quản trị)
+export type ReciprocityStats = {
+  pairs: number;
+  submitted_turns: number;
+  reciprocal_turns: number;
+  reciprocal_accepted: number;
+  reciprocal_share: number | null;
+  notify_open_sent: number;
+  notify_open_converted: number;
+  by_day: { day: string; reciprocal_turns: number }[];
+};

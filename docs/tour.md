@@ -12,6 +12,7 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 | `goi-tang-toc` | `/pricing` (Gói Tăng tốc), chỉ khi đã mở thu tiền | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn Gói Tăng tốc (`/pricing?tour=goi-tang-toc`) |
 | `dien-ma` | `/s/[slug]` (`match: /^\/s\/[^/]+$/`, `trigger: "event"`): không tự chạy khi vào trang, chạy khi thẻ "Mã lượt của bạn" hiện lần đầu (form dùng Mã Fillback, không phải form điền ngay trong Fillback) | Nút "Xem hướng dẫn" cạnh "Sao chép mã" (`requestTour("dien-ma", true)`) |
 | `doi-soat` | `/poster/surveys/[id]/reconcile` (Quản lý lượt, `match: /^\/poster\/surveys\/[^/]+\/reconcile$/`), chỉ form có khối "Đối soát bằng mã" | Link "Xem hướng dẫn" ở đầu khối Đối soát bằng mã (`?tour=doi-soat`) |
+| `co-qua-co-lai` | `/co-qua-co-lai` (Có qua có lại) | Cài đặt › Hướng dẫn sử dụng › Xem lại hướng dẫn Có qua có lại (`/co-qua-co-lai?tour=co-qua-co-lai`) |
 
 `goi-tang-toc` thêm ở Batch UX3 (06/12, hướng C, xem CLAUDE.md): Gói Tăng tốc là gì, giá và số lượt (`goi-gia`), mua cho form nào (`goi-mua`), thanh toán và người nhận tiền (`goi-thanh-toan`), đơn của bạn (`goi-don`, chỉ khi đã có đơn), giao lượt và hoàn tiền (`goi-hoi-dap`). Chưa mở thu tiền thì trang `/pricing` không có neo `goi-gia`, tour không chạy. Tour `chung` có thêm bước `nav-goi` chỉ vào mục Gói Tăng tốc (thanh bên trên máy tính, nút trên thanh đầu trang ở điện thoại); chưa mở thu tiền thì bước này bị bỏ qua.
 
@@ -25,6 +26,8 @@ Batch UX1. Dùng thư viện [driver.js](https://driverjs.com) (giấy phép MIT
 - Không chạy khi trang đang có hộp thoại mở, không chạy 2 tour cùng lúc, rời trang thì tour tự đóng.
 
 `dien-ma` thêm ở Batch UX4: form dùng Mã Fillback (`dien-ma`, 4 bước sau lời mở đầu: mã của riêng bạn `ma-luot`, dán mã vào form `mo-form`, gửi rồi quay lại `da-gui`, khi nào nhận xu). Chữ bước `mo-form` đổi theo `data-prefilled` của neo (link mở form đã chứa mã thì mã được điền sẵn). `doi-soat` thêm ở Batch UX4: Mã Fillback dùng để làm gì, robot tự đối soát (`ds-robot`, chỉ khi có khối robot), lượt đang chờ (`ds-cho-xem`), dán cả cột Mã Fillback (`ds-dan-ma`), hạn xem lượt. Form điền ngay trong Fillback không có khối dán mã nên không có neo `ds-dan-ma`: tour không chạy và không bị đánh dấu đã xem.
+
+`co-qua-co-lai` thêm ở Batch CQ1 (10/12): đây là form của người từng điền cho bạn (`cq-tieu-de`, cũng là neo `ready`), bấm Điền lại để điền như bình thường, vẫn nhận xu, vẫn phải đúng tiêu chí và nghiêm túc (`cq-dien-lai`, nút Điền lại của thẻ đầu tiên; chưa có form điền được thì bước này bị bỏ qua), hai bên không thấy danh tính nhau (`cq-rieng-tu`, dòng chữ nhỏ cuối trang).
 
 ### Trang có tham số và tour chạy theo sự kiện (Batch UX4)
 

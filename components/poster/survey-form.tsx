@@ -9,6 +9,8 @@
 // Batch ED1: bấm Gửi duyệt thì mở hộp thoại "Kiểm tra lại trước khi gửi"; gửi xong có nút "Hoàn tác" 20 giây
 // (fn_withdraw_survey, cùng hàm với nút "Rút lại để sửa"). Form đã được duyệt thì không sửa được thời lượng,
 // số lượt hay tiêu chí.
+// Batch FD1: bấm Kiểm tra thì cảnh báo sớm nếu tài khoản đã có form cùng link (fn_my_duplicate_form). Gửi duyệt bị
+// chặn vì trùng link (FB025, FB026, FB027) thì hiện câu báo của database kèm nút tới form cũ. Chặn thật ở database.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -37,9 +39,11 @@ import {
   formatDateFull,
   lengthTier,
   pointsFor,
+  errorCode,
   rpc,
   type MySurvey,
   type Option,
+  type RpcError,
 } from "@/lib/cqcl";
 
 type Question = { id: string; text: string; pass_answer: boolean };
@@ -70,6 +74,8 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 type ActiveForm = { id: string; title: string | null; status: string };
+/** Batch FD1: form cùng link của chính tài khoản (fn_my_duplicate_form). */
+type DupForm = { id: string; title: string | null; status: string };
 
 const ONE_FORM_RULE = "Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng.";
 /** Batch ED1: thời gian hoàn tác sau khi gửi duyệt (giây) */
@@ -144,6 +150,9 @@ export function SurveyForm({
   const [undoLeft, setUndoLeft] = useState(0);
   const [undoBusy, setUndoBusy] = useState(false);
   const [undoError, setUndoError] = useState<string | null>(null);
+  // Batch FD1: cảnh báo form cùng link lúc bấm Kiểm tra; nút tới form cũ khi gửi duyệt bị chặn vì trùng link
+  const [dupWarn, setDupWarn] = useState<DupForm | null>(null);
+  const [dupBlock, setDupBlock] = useState<{ id: string; close: boolean } | null>(null);
 
   useEffect(() => {
     if (submittedAt === null) return;
@@ -186,6 +195,8 @@ export function SurveyForm({
       });
       const d = await res.json();
       if (!res.ok) return setInspect({ kind: "error", text: d.error ?? "Không kiểm tra được link." });
+      // Batch FD1: chỉ cảnh báo, không chặn. Lỗi mạng thì bỏ qua cảnh báo.
+      void findDuplicate(link, d.relay ? String(d.formId ?? "") || null : null).then(setDupWarn);
       if (d.platform === "other") return setInspect({ kind: "other" });
       if (d.title && !title.trim()) setTitle(String(d.title).slice(0, 120));
       if (d.description && !objective.trim()) setObjective(String(d.description).slice(0, 300));
@@ -203,11 +214,33 @@ export function SurveyForm({
     }
   }
 
+  /** Batch FD1: form đầu tiên của chính mình cùng link (Nháp, Trả về, Chờ duyệt, Đang mở, Tạm dừng), trừ form đang sửa. */
+  async function findDuplicate(link: string, relayFormId: string | null, exclude: string | null = surveyId): Promise<DupForm | null> {
+    return rpc<DupForm | null>(createClient(), "fn_my_duplicate_form", {
+      p_form_url: link,
+      p_exclude: exclude,
+      p_relay_form_id: relayFormId,
+    }).catch(() => null);
+  }
+
+  /** Batch FD1: form cùng link đang chờ duyệt, đang mở hoặc tạm dừng (theo lần bấm Kiểm tra gần nhất). */
+  function activeDup(): DupForm | null {
+    return dupWarn && ["pending_review", "open", "paused"].includes(dupWarn.status) ? dupWarn : null;
+  }
+
   // Kiểm tra trước khi gửi duyệt. Nhận số lượt làm tham số vì nút "Gửi duyệt với N lượt"
   // gửi ngay với N, khi state turns chưa kịp đổi (xem onSubmit).
   function problemsFor(t: number): string[] {
     const p: string[] = [];
-    if (activeForm) p.push(`Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được`);
+    // Batch FD1: form đang chiếm chỗ mà trùng link với form này thì báo lý do trùng link (giống database, FB025)
+    const dup = activeDup();
+    if (dup)
+      p.push(
+        dup.status === "pending_review"
+          ? `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang chờ duyệt. Bạn sửa form cũ thay vì gửi form này: rút form cũ về Nháp để sửa, hoặc bỏ form này`
+          : `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang ${dup.status === "open" ? "mở" : "tạm dừng"}. Bạn đóng form cũ trước rồi gửi duyệt form này`,
+      );
+    else if (activeForm) p.push(`Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được`);
     if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push("Chưa có link form");
     else if (inspect.kind === "idle" || inspect.kind === "checking") p.push("Bấm Kiểm tra link form ở bước 1");
     else if (inspect.kind === "error") p.push("Link form chưa kiểm tra được");
@@ -257,6 +290,7 @@ export function SurveyForm({
   async function onSaveDraft() {
     setBusy(true);
     setMessage(null);
+    setDupBlock(null);
     try {
       await save();
       setMessage({ kind: "ok", text: "Đã lưu nháp." });
@@ -281,9 +315,12 @@ export function SurveyForm({
     if (p.length) {
       setShortage(null);
       setMessage({ kind: "error", text: p.join(" · ") });
+      const dup = activeDup();
+      setDupBlock(dup ? { id: dup.id, close: dup.status !== "pending_review" } : null);
       return;
     }
     setMessage(null);
+    setDupBlock(null);
     setReview({ turns: sendTurns, quick });
   }
 
@@ -300,7 +337,9 @@ export function SurveyForm({
       const supabase = createClient();
       // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
       // Database vẫn chặn bằng FB005; kiểm tra trước ở đây để báo sớm, không phải chờ lỗi từ database.
-      const other = activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
+      // Batch FD1: có form cùng link thì để database báo đúng lý do trùng link (FB025, FB026), không báo luật 1 form.
+      const dup = await findDuplicate(formUrl.trim(), inspect.kind === "relay" ? inspect.formId : null, id);
+      const other = dup ? null : activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
       if (other) {
         setShortage(null);
         setActiveForm({ id: other.id, title: other.title, status: other.status });
@@ -322,7 +361,17 @@ export function SurveyForm({
       }
     } catch (e) {
       setShortage(null);
-      setMessage({ kind: "error", text: (e as Error).message });
+      const code = errorCode(e);
+      if (code === "FB025" || code === "FB026" || code === "FB027") {
+        // Lỗi đến từ fn_submit_survey, sau khi save() đã lưu nháp
+        const text = (e as Error).message;
+        const oldId = (e as RpcError).detail;
+        // FB025 với form cũ đang mở hoặc tạm dừng: việc cần làm là đóng form cũ. Còn lại: mở form cũ để sửa hoặc rút lại.
+        if (oldId && code !== "FB027") setDupBlock({ id: oldId, close: code === "FB025" && !/chờ duyệt/.test(text) });
+        setMessage({ kind: "error", text: `Đã lưu nháp. ${text}` });
+      } else {
+        setMessage({ kind: "error", text: (e as Error).message });
+      }
     } finally {
       setBusy(false);
       setQuickSubmitting(false);
@@ -517,6 +566,7 @@ export function SurveyForm({
             onChange={(e) => {
               setFormUrl(e.target.value);
               if (inspect.kind !== "idle") setInspect({ kind: "idle" });
+              if (dupWarn) setDupWarn(null);
               if (robotOn) setRobotOn(false);
             }}
             placeholder="https://forms.gle/… hoặc https://forms.office.com/…"
@@ -628,6 +678,19 @@ export function SurveyForm({
             >
               Đăng bằng mã lượt, không cần kiểm tra
             </button>
+          </div>
+        )}
+
+        {dupWarn && (
+          <div role="status" className="t-sub space-y-1 rounded-2xl bg-warning-soft px-4 py-3">
+            <p className="font-semibold">Bạn đã có form cùng link này. Sửa form cũ thay vì tạo form mới.</p>
+            <p>
+              Form <b>“{dupWarn.title || "Chưa đặt tên"}”</b> đang ở trạng thái{" "}
+              {(SURVEY_STATUS[dupWarn.status] ?? dupWarn.status).toLowerCase()}.{" "}
+              <Link href={`/poster/surveys/${dupWarn.id}`} className="font-semibold underline underline-offset-2">
+                Mở form cũ
+              </Link>
+            </p>
           </div>
         )}
       </section>
@@ -884,6 +947,14 @@ export function SurveyForm({
         <p role={message.kind === "error" ? "alert" : "status"} className={cn("t-sub rounded-2xl px-4 py-3", message.kind === "ok" ? "bg-success-soft" : "bg-destructive/10 text-destructive")}>
           {message.text}
         </p>
+      )}
+      {dupBlock && (
+        <Link
+          href={`/poster/surveys/${dupBlock.id}`}
+          className="press inline-flex h-11 items-center rounded-full border border-border bg-card px-5 text-[15px] font-semibold"
+        >
+          {dupBlock.close ? "Đóng form cũ" : "Mở form cũ"}
+        </Link>
       )}
       {shortage && (() => {
         // Xu mỗi lượt theo đúng số database đã tính cho lần gửi này

@@ -27,7 +27,14 @@ export type AdminSurveyRow = {
   fund_free: number;
   boost_left: number;
   mismatch: string[];
+  /** Batch FD1: người đăng đã bỏ form (Nháp/Trả về). null: chưa bỏ. */
+  discarded_at?: string | null;
+  /** Batch FD1: các form khác cùng mã form (của bất kỳ ai, trừ form đã bỏ). */
+  duplicates?: AdminDuplicate[];
 };
+
+/** Batch FD1: một form trùng link, chỉ quản trị thấy. */
+export type AdminDuplicate = { id: string; title: string | null; status: string; poster_email: string };
 
 /** Lý do form không hiện trong Khám phá của chính người quản trị. Khớp mảng mismatch của fn_admin_list_surveys. */
 export const MISMATCH_LABEL: Record<string, string> = {
@@ -39,4 +46,5 @@ export const MISMATCH_LABEL: Record<string, string> = {
   excluded: "Email bị loại",
   no_slot: "Hết suất",
   expired: "Quá hạn",
+  filled_before: "Đã điền đợt trước",
 };

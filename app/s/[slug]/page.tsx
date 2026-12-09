@@ -31,6 +31,8 @@ type PublicSurvey = {
   has_slot: boolean;
   /** Batch B1a: form còn suất Paid (Gói Tăng tốc) */
   boosted?: boolean;
+  /** Batch FD1: người đang xem đã điền form gốc ở một đợt trước của cùng người đăng */
+  filled_before?: boolean;
 };
 
 export default function SharePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -109,6 +111,8 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
             <p className="t-sub c2">Gửi link trang này vào nhóm lớp, Zalo, Facebook để có thêm người điền.</p>
             <CopyLinkButton slug={s.share_slug} />
           </div>
+        ) : s.filled_before ? (
+          <Notice title="Bạn đã điền form này" text="Bạn đã điền form này ở một đợt trước nên không điền lại được." />
         ) : s.status === "paused" ? (
           <Notice title="Form đang tạm dừng" text="Người đăng đang bổ sung xu hoặc đối soát. Vui lòng quay lại sau." />
         ) : !s.has_slot ? (

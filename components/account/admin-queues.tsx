@@ -8,6 +8,7 @@ import { AdminDisputeActions } from "@/components/account/admin-dispute-actions"
 import { AdminReviewCard, waitedText, type QueueSurvey } from "@/components/account/admin-review-card";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, REJECT_REASON, formatDate, rpc } from "@/lib/cqcl";
+import type { AdminDuplicate } from "@/lib/admin-surveys";
 import { cn } from "@/lib/utils";
 
 export type QueueTurn = {
@@ -69,9 +70,11 @@ type Props = {
   unmatched: QueueTurn[];
   ops: QueueTurn[];
   disputes: QueueDispute[];
+  /** Batch FD1: form trùng link theo id form chờ duyệt (từ fn_admin_list_surveys). */
+  duplicates?: Record<string, AdminDuplicate[]>;
 };
 
-export function AdminQueues({ surveys, flagged, unmatched, ops, disputes }: Props) {
+export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, duplicates = {} }: Props) {
   const tabs = [
     { key: "surveys", label: "Form chờ duyệt", count: surveys.length },
     { key: "ops", label: "Lượt mốc 120 giờ", count: ops.length },
@@ -119,7 +122,7 @@ export function AdminQueues({ surveys, flagged, unmatched, ops, disputes }: Prop
 
       <div role="tabpanel" className="space-y-3">
         {tab === "surveys" &&
-          (surveys.length ? surveys.map((s) => <AdminReviewCard key={s.id} s={s} />) : <Empty text="Không có form chờ duyệt." />)}
+          (surveys.length ? surveys.map((s) => <AdminReviewCard key={s.id} s={s} duplicates={duplicates[s.id]} />) : <Empty text="Không có form chờ duyệt." />)}
 
         {tab === "ops" &&
           (ops.length ? (

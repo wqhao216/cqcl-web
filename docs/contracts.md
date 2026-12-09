@@ -183,7 +183,19 @@ Không trả pass_answer, form_url, prefill_url, poster_id. fn_get_survey_by_slu
 - Trả `{"result": "draft"}`. Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 
 ### fn_my_surveys() → jsonb · RPC
-Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm accepted, pending, fund. Dùng cho trang Bài của tôi và Đối soát.
+Trả mảng bài của người gọi (lọc poster_id = auth.uid()), kèm accepted, pending, fund. Dùng cho trang Bài của tôi và Đối soát. Từ Batch FD1 không trả form đã bỏ (discarded_at).
+
+### Mã form và form trùng link · Batch FD1
+- Cột sinh `surveys.form_key` = `fn__form_key(form_url, relay_form_id)`: có relay_form_id thì `g:<relay_form_id>`; `docs.google.com/forms/[u/N/]d/e/<id>` → `g:<id>`; `/d/<id>` (link sửa) → `ge:<id>`; `forms.gle/<code>` → `s:<code viết thường>`; nền tảng khác → `u:<host viết thường, bỏ www.><path bỏ / cuối>`. Bỏ query và #. Link trống → null, không so trùng. Giới hạn: link sửa và link công khai của cùng một Google Form ra 2 mã khác nhau; forms.gle là link rút gọn, database không mở ra được.
+- fn_submit_survey (trước luật 1 form) và fn_review_survey (khi duyệt) khóa `pg_advisory_xact_lock` theo mã form rồi kiểm tra: form khác của chính mình đang chờ duyệt/mở/tạm dừng → FB025; form khác của chính mình đang Nháp/Trả về, chưa bỏ → FB026 (chỉ lúc gửi duyệt); tài khoản khác đang đăng (chờ duyệt/mở/tạm dừng) → FB027, câu báo không có tiêu đề, email hay id của người kia. FB025, FB026 có id form trùng ở `details` của lỗi (RpcError.detail). Form đã đóng, bị từ chối hoặc đã bỏ không chặn.
+- Đợt mới cùng link sau khi form cũ đóng: được. Người đã có lượt ở form khác cùng người đăng, cùng mã form, trạng thái pending_review/accepted/rejected/ops_review/disputed và có submitted_at (trừ lượt relay trượt câu bẫy: rejected, attention_check_failed, decided_by auto_check) thì: không thấy form trong fn_list_surveys_for_me, fn_start_turn báo FB028, fn_get_survey_by_slug trả `filled_before: true`.
+- `surveys.discarded_at`: fn_save_survey_draft và fn_submit_survey từ chối form đã bỏ (FB002 "Form này đã bị bỏ."). fn_admin_list_surveys vẫn trả form đã bỏ (cả Nháp), xếp cuối, kèm `discarded_at`; mỗi form trả thêm `duplicates` (form khác cùng mã form, trừ form đã bỏ: id, title, status, poster_email) và lý do mismatch `filled_before`.
+
+### fn_discard_survey(p_survey_id uuid) → jsonb · RPC · Batch FD1
+Chủ form (FB003) bỏ form Nháp hoặc Trả về (trạng thái khác FB002, câu báo nói việc cần làm). Đặt discarded_at, ghi audit_log survey_discard. Không xóa dòng, không đụng ví hay sổ xu. Gọi lại trên form đã bỏ: trả kết quả cũ. Trả `{"result": "discarded", "discarded_at"}`.
+
+### fn_my_duplicate_form(p_form_url text, p_exclude uuid default null, p_relay_form_id text default null) → jsonb · RPC · Batch FD1
+Cảnh báo sớm ở trang Đăng form: form đầu tiên của chính người gọi cùng mã form ở Nháp, Trả về, Chờ duyệt, Đang mở hoặc Tạm dừng (chưa bỏ), trừ p_exclude; ưu tiên form đang chiếm chỗ. Trả `{id, title, status}` hoặc null. Chỉ để cảnh báo, chặn thật ở fn_submit_survey.
 ### fn_edit_open_survey · M3-04 · fn_confirm_payment · M8-04
 Tham số do Uyên chốt và bổ sung vào file này trước khi code.
 
@@ -366,6 +378,10 @@ Batch B2 (05/12/2026) đổi lớp mã từ PT sang FB, giữ nguyên số (PT00
 | ALREADY_APPEALED | FB022 | Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần |
 | BOOST_CAP_REACHED | FB023 | Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn |
 | WITHDRAW_LIMIT | FB024 | Bạn đã rút lại form này 5 lần trong 24 giờ (Batch ED1) |
+| DUPLICATE_ACTIVE | FB025 | Form trùng link với form khác của chính mình đang chờ duyệt, đang mở hoặc tạm dừng; details = id form đó (Batch FD1) |
+| DUPLICATE_DRAFT | FB026 | Đã có form cùng link ở Nháp hoặc Trả về; details = id form đó (Batch FD1) |
+| DUPLICATE_OTHER | FB027 | Link form đang được tài khoản khác đăng (Batch FD1) |
+| FILLED_BEFORE | FB028 | Đã điền form này ở một đợt trước nên không điền lại được (Batch FD1) |
 
 Bản ghi không tìm thấy: với người dùng trả FB003 để không lộ bản ghi có tồn tại hay không; với quản trị trả FB002.
 
@@ -411,3 +427,4 @@ order by 1;
 - 07/12/2026 · Batch B1b: giao diện Gói Tăng tốc (bảng mua, mã VietQR, đơn của tôi, dải tiến độ trên thẻ form, 5 tab quản trị), fn_admin_list_orders trả thêm câu sàng lọc và tiêu chí. Gỡ lối vào /pricing ngoài 3 thẻ chào bán. Thu tiền vẫn tắt.
 - 07/12/2026 · Batch B2: trang khung /legal/refund (Chính sách thanh toán và hoàn tiền, 7 chỗ "[Nhóm điền]"), link ở Cài đặt khi bật thu tiền và trong luồng mua gói. Không có migration.
 - 06/12/2026 · Batch B2 (bổ sung): nhóm điền đủ 7 mục /legal/refund; trang hết nhãn "Bản nháp" và hết noindex.
+- 09/12/2026 · Batch FD1: mã form (surveys.form_key), chặn form trùng link khi gửi duyệt và khi duyệt (FB025, FB026, FB027), bỏ form Nháp/Trả về (surveys.discarded_at, fn_discard_survey), chặn điền lại ở đợt sau (FB028), fn_my_duplicate_form, fn_admin_list_surveys thêm duplicates và discarded_at.

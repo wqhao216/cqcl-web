@@ -1,5 +1,5 @@
-// TỰ SINH từ lib/form-schema.ts + lib/gform-public.ts (đúng bộ đọc và gửi hộ của app). Đừng sửa tay.
-// Dùng cho scripts/check-form.mjs chạy thử trên máy có mạng tới Google.
+// TỰ SINH từ lib/form-schema.ts + lib/gform-public.ts + lib/gform-sections.ts (đúng bộ đọc và gửi hộ của app). Đừng sửa tay.
+// Dùng cho scripts/check-form.mjs, scripts/check-form-images.mjs chạy thử trên máy có mạng tới Google.
 // Cấu trúc form dùng chung cho: điền trên Fillback, chọn câu bẫy, chấm câu bẫy (server và robot).
 // Không chứa đáp án câu bẫy: đáp án chỉ nằm trong database và server.
 /** Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác. */
@@ -68,7 +68,7 @@ export function isGoogleFormUrl(url) {
 // Google không công bố hai cơ chế này: Fillback đọc dữ liệu form nhúng trong trang viewform
 // (FB_PUBLIC_LOAD_DATA_) và gửi câu trả lời tới /formResponse giống trình duyệt.
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
-const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+export const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const KIND = {
     0: "short", 1: "paragraph", 2: "radio", 3: "dropdown", 4: "checkbox", 5: "scale", 6: "text",
     7: "grid_radio", 9: "date", 10: "time", 11: "image", 12: "video", 13: "upload", 18: "rating",
@@ -152,20 +152,53 @@ export async function readPublicForm(input, opts = {}) {
 }
 const arr = (x) => (Array.isArray(x) ? x : []);
 const str = (x) => (typeof x === "string" ? x : "");
-/** Ảnh của từng mục: lấy ảnh googleusercontent đầu tiên trong khối HTML có data-item-id của mục đó. */
-function imagesByItem(html) {
+// Batch RL1: link ảnh trong trang form. Google hiện trả ảnh ở docs.google.com/forms-images-rt/…, form cũ dùng
+// lh*.googleusercontent.com. Dữ liệu JSON (FB_PUBLIC_LOAD_DATA_) chỉ có mã blob, không có link, nên phải đọc từ HTML.
+const IMAGE_URL = /https:\/\/(?:docs\.google\.com\/forms-images-rt\/|lh\d+(?:-[a-z]+)?\.googleusercontent\.com\/)[^"'\s\\)<>]+/g;
+// Mở đầu khối HTML của một mục: mục hình ảnh, video, đoạn chữ dùng data-item-id; câu hỏi dùng data-params="%.@.[<id>,…
+const ITEM_START = /data-item-id="(\d+)"|data-params="%\.@\.\[(\d+),/g;
+/**
+ * Link ảnh của từng mục trong một trang form, theo đúng thứ tự xuất hiện trong khối HTML của mục:
+ * ảnh câu hỏi (nếu có) trước, rồi ảnh của từng lựa chọn. Google chỉ vẽ HTML của phần đang mở,
+ * nên trang viewform chỉ có ảnh của phần đầu; trang các phần sau lấy qua lib/gform-sections.ts.
+ */
+export function imageUrlsByItem(html) {
+    const starts = [...html.matchAll(ITEM_START)].map((m) => ({ id: m[1] ?? m[2], at: m.index ?? 0 }));
     const map = new Map();
-    const parts = html.split(/data-item-id="/);
-    for (let i = 1; i < parts.length; i++) {
-        const id = parts[i].match(/^(\d+)"/)?.[1];
-        if (!id || map.has(id))
+    for (let i = 0; i < starts.length; i++) {
+        const { id, at } = starts[i];
+        if (map.has(id))
             continue;
-        const img = parts[i].match(/https:\/\/lh\d+(?:-[a-z]+)?\.googleusercontent\.com\/[^"'\s\\)]+/)?.[0];
-        if (img)
-            map.set(id, img.replace(/&amp;/g, "&"));
+        const block = html.slice(at, i + 1 < starts.length ? starts[i + 1].at : html.length);
+        const urls = [...block.matchAll(IMAGE_URL)].map((m) => m[0].replace(/&amp;/g, "&"));
+        map.set(id, [...new Set(urls)]);
     }
     return map;
 }
+/**
+ * Điền link ảnh cho các chỗ đang chờ ảnh ("") của một mục: ảnh câu hỏi trước, rồi ảnh lựa chọn theo thứ tự.
+ * Thiếu link thì giữ "" (giao diện hiện thẻ "Mở form gốc để xem hình"). Trả về số chỗ đã điền.
+ */
+export function fillItemImages(item, urls) {
+    let k = 0;
+    let filled = 0;
+    if (item.image === "" && urls[k]) {
+        item.image = urls[k++];
+        filled++;
+    }
+    for (const o of item.options ?? []) {
+        if (o.image === "" && urls[k]) {
+            o.image = urls[k++];
+            filled++;
+        }
+    }
+    return filled;
+}
+/** Mục còn chỗ chờ ảnh (ảnh câu hỏi hoặc ảnh lựa chọn chưa có link). */
+export function missingImage(item) {
+    return item.image === "" || (item.options ?? []).some((o) => o.image === "");
+}
+const hasImageBlob = (x) => arr(x).some((v) => typeof v === "string" && v.includes("IMAGE"));
 const LOGIN_WALL = /accounts\.google\.com(?:\/|&#47;)ServiceLogin|class="sign-in-button|class="document-root loading"/;
 export function parseHtml(html, finalUrl) {
     const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
@@ -189,7 +222,7 @@ export function parseHtml(html, finalUrl) {
         return { ok: false, reason: "unreadable" };
     const fbzx = html.match(/name="fbzx"\s+value="([^"]+)"/)?.[1] ?? null;
     const askEmail = /name="emailAddress"/.test(html);
-    const images = imagesByItem(html);
+    const images = imageUrlsByItem(html);
     const body = arr(data[1]);
     const rawItems = arr(body[1]);
     // Mã mục của các phần (section) để dịch "chuyển tới phần …"
@@ -226,11 +259,17 @@ export function parseHtml(html, finalUrl) {
         const e0 = arr(entries[0]);
         const base = {
             id, entry: e0[0] != null ? String(e0[0]) : null, kind, title, description,
-            required: entries.some((e) => arr(e)[2] === 1), section, image: images.get(id) ?? null,
+            required: entries.some((e) => arr(e)[2] === 1), section, image: null,
         };
-        // Ảnh ở các phần sau không có link trong trang đầu: đánh dấu để báo người điền xem trong form gốc
-        if (!base.image && (type === 11 || arr(it[9]).length || arr(it[6]).some((x) => typeof x === "string" && x.includes("IMAGE")))) {
+        // Mục có ảnh: mục Hình ảnh (it[6] có mã blob IMAGE) hoặc câu hỏi có ảnh (it[9]). Đánh dấu "" (chờ ảnh),
+        // link lấy từ HTML ở cuối vòng lặp; phần sau không có trong trang đầu thì còn "" (Batch RL1).
+        if (type === 11 || arr(it[9]).length || hasImageBlob(it[6]))
             base.image = "";
+        // Mục video YouTube: it[6] = [null, 1, [rộng, cao], "<mã video>"]
+        if (type === 12) {
+            const yt = str(arr(it[6])[3]);
+            if (/^[A-Za-z0-9_-]{6,20}$/.test(yt))
+                base.video = yt;
         }
         if (kind === "upload")
             blockers.add("upload");
@@ -238,7 +277,13 @@ export function parseHtml(html, finalUrl) {
             base.options = arr(e0[1]).map((o) => {
                 const op = arr(o);
                 const other = op[4] === 1;
-                return { label: other ? "Mục khác" : str(op[0]), other, goTo: goToIndex(op[2]) };
+                // Lựa chọn có ảnh: op[5] = ["s-blob-v1-IMAGE-…", …] (Batch RL1)
+                const opt = {
+                    label: other ? "Mục khác" : str(op[0]), other, goTo: goToIndex(op[2]),
+                };
+                if (!other && hasImageBlob(op[5]))
+                    opt.image = "";
+                return opt;
             }).filter((o) => o.other || o.label !== "");
             if (kind === "scale") {
                 const labels = arr(e0[3]);
@@ -259,6 +304,7 @@ export function parseHtml(html, finalUrl) {
         }
         if (kind === "unknown")
             blockers.add(`type_${type}`);
+        fillItemImages(base, images.get(id) ?? []);
         items.push(base);
     }
     const { questionCount, estimatedMinutes } = estimateItems(items);
@@ -372,3 +418,226 @@ export const READ_REASON = {
     upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
     shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
 };
+const MAX_POSTS = 12;
+const REQUEST_MS = 5_000;
+const TOTAL_MS = 12_000;
+const CACHE_MS = 30 * 60_000;
+/** Link ảnh đã lấy được theo từng mục (cùng thứ tự như imageUrlsByItem), lưu theo formId. */
+const imageCache = new Map();
+const inflight = new Map();
+export function imageWalkEnabled() {
+    return process.env.RELAY_IMAGE_WALK === "1";
+}
+/**
+ * Điền link ảnh cho mục ở phần 2 trở đi (đang là ""). Sửa thẳng vào schema. Không làm gì nếu biến môi trường
+ * RELAY_IMAGE_WALK chưa bật hoặc không còn mục chờ ảnh. Lỗi mạng hay Google đổi giao diện: bỏ qua, không throw.
+ */
+export async function fillSectionImages(schema) {
+    if (!imageWalkEnabled())
+        return;
+    if (!schema.items.some((it) => it.section > 0 && missingImage(it)))
+        return;
+    let urls;
+    const hit = imageCache.get(schema.formId);
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+        urls = hit.urls;
+    }
+    else {
+        let p = inflight.get(schema.formId);
+        if (!p) {
+            p = walkSections(schema)
+                .catch((e) => {
+                console.warn("gform-sections: dừng đi qua phần", schema.formId, e.message);
+                return new Map();
+            })
+                .finally(() => inflight.delete(schema.formId));
+            inflight.set(schema.formId, p);
+        }
+        urls = await p;
+        imageCache.set(schema.formId, { at: Date.now(), urls });
+    }
+    for (const it of schema.items) {
+        if (it.section > 0 && missingImage(it))
+            fillItemImages(it, urls.get(it.id) ?? []);
+    }
+}
+// ---------------------------------------------------------------------------
+// Đường đi giữa các phần: cùng luật với nextSection() của components/participant/relay-form.tsx
+// ---------------------------------------------------------------------------
+/** Phần kế mặc định sau phần s (cài đặt cuối phần, không thì phần kế). -1 = gửi form. */
+function defaultNext(schema, s) {
+    const after = schema.sections[s + 1]?.goTo;
+    if (after !== null && after !== undefined)
+        return after;
+    return s + 1 < schema.sections.length ? s + 1 : -1;
+}
+/** Câu chuyển phần theo câu trả lời trong phần s (chọn 1 hoặc danh sách có lựa chọn "chuyển tới phần …"). */
+function branchItem(schema, s) {
+    return schema.items.find((it) => it.section === s &&
+        (it.kind === "radio" || it.kind === "dropdown") &&
+        it.entry &&
+        (it.options ?? []).some((o) => !o.other && o.goTo !== null && o.goTo !== undefined));
+}
+function edges(schema, s) {
+    const b = branchItem(schema, s);
+    if (!b)
+        return [{ to: defaultNext(schema, s), choice: null }];
+    return (b.options ?? [])
+        .filter((o) => !o.other && o.label)
+        .map((o) => ({ to: o.goTo !== null && o.goTo !== undefined ? o.goTo : defaultNext(schema, s), choice: o.label }));
+}
+/** Đường ngắn nhất từ phần from tới một phần trong targets (không đi qua -1). null nếu không tới được. */
+function pathTo(schema, from, targets) {
+    const prev = new Map();
+    const seen = new Set([from]);
+    const queue = [from];
+    while (queue.length) {
+        const s = queue.shift();
+        if (s !== from && targets.has(s)) {
+            const path = [];
+            for (let x = s; x !== from;) {
+                const p = prev.get(x);
+                path.unshift(p);
+                x = p.section;
+            }
+            return path;
+        }
+        // Không đi tiếp từ phần cuối cùng (luật 2)
+        if (s === schema.sections.length - 1)
+            continue;
+        for (const e of edges(schema, s)) {
+            if (e.to < 0 || e.to >= schema.sections.length || seen.has(e.to))
+                continue;
+            seen.add(e.to);
+            prev.set(e.to, { section: s, edge: e });
+            queue.push(e.to);
+        }
+    }
+    return null;
+}
+// ---------------------------------------------------------------------------
+// Đáp án giả cho câu bắt buộc của phần đang đứng (không gửi về Google như một câu trả lời: chỉ để qua phần)
+// ---------------------------------------------------------------------------
+function fakeAnswers(schema, s, choice, body) {
+    const b = choice ? branchItem(schema, s) : undefined;
+    for (const it of schema.items.filter((x) => x.section === s)) {
+        if (b && it.id === b.id && it.entry) {
+            body.append(`entry.${it.entry}`, choice);
+            continue;
+        }
+        if (!it.required)
+            continue;
+        const plain = (it.options ?? []).filter((o) => !o.other && o.label);
+        // Lựa chọn không chuyển phần, để đi đúng đường đã tính
+        const stay = plain.find((o) => o.goTo === null || o.goTo === undefined) ?? plain[0];
+        if ((it.kind === "short" || it.kind === "paragraph") && it.entry)
+            body.append(`entry.${it.entry}`, "1");
+        else if (["radio", "dropdown", "checkbox", "scale", "rating"].includes(it.kind) && it.entry && stay)
+            body.append(`entry.${it.entry}`, stay.label);
+        else if (it.rows && it.columns?.length)
+            for (const r of it.rows)
+                body.append(`entry.${r.entry}`, it.columns[0]);
+        else if (it.kind === "date" && it.entry) {
+            if (it.date?.year !== false)
+                body.append(`entry.${it.entry}_year`, "2026");
+            body.append(`entry.${it.entry}_month`, "1");
+            body.append(`entry.${it.entry}_day`, "1");
+            if (it.date?.time) {
+                body.append(`entry.${it.entry}_hour`, "10");
+                body.append(`entry.${it.entry}_minute`, "00");
+            }
+        }
+        else if (it.kind === "time" && it.entry) {
+            body.append(`entry.${it.entry}_hour`, "10");
+            body.append(`entry.${it.entry}_minute`, "00");
+        }
+    }
+    if (s === 0 && schema.askEmail)
+        body.append("emailAddress", "fillback.preview@example.com");
+}
+function hidden(html, name) {
+    const m = html.match(new RegExp(`name="${name}"\\s+value="([^"]*)"`));
+    return m ? m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&") : null;
+}
+/** Mã các mục có khối HTML trong trang (theo thứ tự). */
+function itemIdsIn(html) {
+    return [...imageUrlsByItem(html).keys()];
+}
+async function timed(url, init, deadline) {
+    const left = deadline - Date.now();
+    if (left <= 0)
+        throw new Error("hết 12 giây");
+    return fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(Math.min(REQUEST_MS, left)) });
+}
+/** POST sang phần kế. Luật 2: body phải có continue=1, không thì throw trước khi gửi. */
+async function postContinue(formId, body, deadline) {
+    if (body.get("continue") !== "1")
+        throw new Error("gform-sections: thiếu continue=1, không gửi");
+    const res = await timed(`https://docs.google.com/forms/d/e/${formId}/formResponse`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": UA }, body: body.toString() }, deadline);
+    return res.text();
+}
+/** Đi qua các phần có mục chờ ảnh, trả link ảnh theo mục. */
+async function walkSections(schema) {
+    const deadline = Date.now() + TOTAL_MS;
+    const found = new Map();
+    const sectionItems = (s) => schema.items.filter((it) => it.section === s);
+    const targets = new Set(schema.items.filter((it) => it.section > 0 && missingImage(it)).map((it) => it.section));
+    let posts = 0;
+    let restarts = 0;
+    while (targets.size && posts < MAX_POSTS && restarts < 3) {
+        restarts++;
+        // Trang viewform mới cho mỗi lần đi (fbzx riêng, không dùng chung với người điền)
+        const first = await timed(`https://docs.google.com/forms/d/e/${schema.formId}/viewform`, { headers: { "user-agent": UA, "accept-language": "vi,en;q=0.8" } }, deadline);
+        let html = await first.text();
+        if (!/FB_PUBLIC_LOAD_DATA_/.test(html))
+            break;
+        let cur = 0;
+        const history = [0];
+        let progressed = false;
+        for (let path = pathTo(schema, cur, targets); path && path.length; path = pathTo(schema, cur, targets)) {
+            for (const step of path) {
+                if (posts >= MAX_POSTS)
+                    return found;
+                if (step.section !== cur)
+                    return found; // không khớp đường đi: dừng cho an toàn
+                if (cur === schema.sections.length - 1)
+                    return found; // luật 2: không POST từ phần cuối
+                const fbzx = hidden(html, "fbzx");
+                const body = new URLSearchParams();
+                fakeAnswers(schema, cur, step.edge.choice, body);
+                body.append("fvv", "1");
+                body.append("partialResponse", hidden(html, "partialResponse") ?? JSON.stringify([null, null, fbzx]));
+                body.append("pageHistory", hidden(html, "pageHistory") ?? history.join(","));
+                if (fbzx)
+                    body.append("fbzx", fbzx);
+                body.append("continue", "1");
+                posts++;
+                const next = await postContinue(schema.formId, body, deadline);
+                // Phải là trang của phần kế: có dữ liệu form và có mục của phần step.edge.to.
+                // Không phải (trang cũ do đáp án giả không qua xác thực, hay trang xác nhận): dừng.
+                const want = new Set(sectionItems(step.edge.to).map((it) => it.id));
+                const ids = itemIdsIn(next);
+                if (!/FB_PUBLIC_LOAD_DATA_/.test(next) || !ids.some((id) => want.has(id))) {
+                    if (/usp=form_confirm|vHW8K/.test(next))
+                        console.warn("gform-sections: Google trả trang xác nhận", schema.formId);
+                    return found;
+                }
+                html = next;
+                cur = step.edge.to;
+                history.push(cur);
+                const urls = imageUrlsByItem(html);
+                for (const it of sectionItems(cur))
+                    if (urls.has(it.id))
+                        found.set(it.id, urls.get(it.id));
+                targets.delete(cur);
+                progressed = true;
+            }
+        }
+        // Còn phần chờ ảnh nhưng không tới được từ chỗ đang đứng: đi lại từ đầu nếu lần này có tiến triển
+        if (!progressed)
+            break;
+        if (![...targets].some((t) => pathTo(schema, 0, new Set([t]))))
+            break;
+    }
+    return found;
+}

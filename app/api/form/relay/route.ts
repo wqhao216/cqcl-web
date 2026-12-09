@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { countWrong, type Answers, type Trap } from "@/lib/form-schema";
 import { missingRequired, readPublicForm, READ_REASON, submitToGoogle } from "@/lib/gform-public";
+import { fillSectionImages } from "@/lib/gform-sections";
 import { createClient } from "@/lib/supabase/server";
 
 type Ctx =
@@ -39,6 +40,8 @@ export async function GET(request: Request) {
   if ("error" in c) return c.error;
   const r = await readPublicForm(viewUrl(c.ctx.relay_form_id));
   if (!r.ok) return NextResponse.json({ error: READ_REASON[r.reason] ?? "Không đọc được form." }, { status: 502 });
+  // Batch RL1: ảnh của phần 2 trở đi (chỉ khi RELAY_IMAGE_WALK=1). Chỉ ở GET để hiện form; POST gửi câu trả lời không gọi.
+  await fillSectionImages(r.schema);
   return NextResponse.json({
     schema: r.schema,
     turn: { id: c.ctx.turn_id, code: c.ctx.code, status: c.ctx.status, hold_until: c.ctx.hold_until, points: c.ctx.points },

@@ -4,7 +4,7 @@
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
 import { estimateItems, type Answers, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
 
-const UA =
+export const UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 const KIND: Record<number, QKind> = {
@@ -97,18 +97,56 @@ type Raw = unknown[];
 const arr = (x: unknown): Raw => (Array.isArray(x) ? x : []);
 const str = (x: unknown): string => (typeof x === "string" ? x : "");
 
-/** Ảnh của từng mục: lấy ảnh googleusercontent đầu tiên trong khối HTML có data-item-id của mục đó. */
-function imagesByItem(html: string): Map<string, string> {
-  const map = new Map<string, string>();
-  const parts = html.split(/data-item-id="/);
-  for (let i = 1; i < parts.length; i++) {
-    const id = parts[i].match(/^(\d+)"/)?.[1];
-    if (!id || map.has(id)) continue;
-    const img = parts[i].match(/https:\/\/lh\d+(?:-[a-z]+)?\.googleusercontent\.com\/[^"'\s\\)]+/)?.[0];
-    if (img) map.set(id, img.replace(/&amp;/g, "&"));
+// Batch RL1: link ảnh trong trang form. Google hiện trả ảnh ở docs.google.com/forms-images-rt/…, form cũ dùng
+// lh*.googleusercontent.com. Dữ liệu JSON (FB_PUBLIC_LOAD_DATA_) chỉ có mã blob, không có link, nên phải đọc từ HTML.
+const IMAGE_URL = /https:\/\/(?:docs\.google\.com\/forms-images-rt\/|lh\d+(?:-[a-z]+)?\.googleusercontent\.com\/)[^"'\s\\)<>]+/g;
+// Mở đầu khối HTML của một mục: mục hình ảnh, video, đoạn chữ dùng data-item-id; câu hỏi dùng data-params="%.@.[<id>,…
+const ITEM_START = /data-item-id="(\d+)"|data-params="%\.@\.\[(\d+),/g;
+
+/**
+ * Link ảnh của từng mục trong một trang form, theo đúng thứ tự xuất hiện trong khối HTML của mục:
+ * ảnh câu hỏi (nếu có) trước, rồi ảnh của từng lựa chọn. Google chỉ vẽ HTML của phần đang mở,
+ * nên trang viewform chỉ có ảnh của phần đầu; trang các phần sau lấy qua lib/gform-sections.ts.
+ */
+export function imageUrlsByItem(html: string): Map<string, string[]> {
+  const starts = [...html.matchAll(ITEM_START)].map((m) => ({ id: m[1] ?? m[2], at: m.index ?? 0 }));
+  const map = new Map<string, string[]>();
+  for (let i = 0; i < starts.length; i++) {
+    const { id, at } = starts[i];
+    if (map.has(id)) continue;
+    const block = html.slice(at, i + 1 < starts.length ? starts[i + 1].at : html.length);
+    const urls = [...block.matchAll(IMAGE_URL)].map((m) => m[0].replace(/&amp;/g, "&"));
+    map.set(id, [...new Set(urls)]);
   }
   return map;
 }
+
+/**
+ * Điền link ảnh cho các chỗ đang chờ ảnh ("") của một mục: ảnh câu hỏi trước, rồi ảnh lựa chọn theo thứ tự.
+ * Thiếu link thì giữ "" (giao diện hiện thẻ "Mở form gốc để xem hình"). Trả về số chỗ đã điền.
+ */
+export function fillItemImages(item: FormItem, urls: string[]): number {
+  let k = 0;
+  let filled = 0;
+  if (item.image === "" && urls[k]) {
+    item.image = urls[k++];
+    filled++;
+  }
+  for (const o of item.options ?? []) {
+    if (o.image === "" && urls[k]) {
+      o.image = urls[k++];
+      filled++;
+    }
+  }
+  return filled;
+}
+
+/** Mục còn chỗ chờ ảnh (ảnh câu hỏi hoặc ảnh lựa chọn chưa có link). */
+export function missingImage(item: FormItem): boolean {
+  return item.image === "" || (item.options ?? []).some((o) => o.image === "");
+}
+
+const hasImageBlob = (x: unknown): boolean => arr(x).some((v) => typeof v === "string" && v.includes("IMAGE"));
 
 const LOGIN_WALL = /accounts\.google\.com(?:\/|&#47;)ServiceLogin|class="sign-in-button|class="document-root loading"/;
 
@@ -130,7 +168,7 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
   if (!formId) return { ok: false, reason: "unreadable" };
   const fbzx = html.match(/name="fbzx"\s+value="([^"]+)"/)?.[1] ?? null;
   const askEmail = /name="emailAddress"/.test(html);
-  const images = imagesByItem(html);
+  const images = imageUrlsByItem(html);
 
   const body = arr(data[1]);
   const rawItems = arr(body[1]);
@@ -167,11 +205,15 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
     const e0 = arr(entries[0]);
     const base: FormItem = {
       id, entry: e0[0] != null ? String(e0[0]) : null, kind, title, description,
-      required: entries.some((e) => arr(e)[2] === 1), section, image: images.get(id) ?? null,
+      required: entries.some((e) => arr(e)[2] === 1), section, image: null,
     };
-    // Ảnh ở các phần sau không có link trong trang đầu: đánh dấu để báo người điền xem trong form gốc
-    if (!base.image && (type === 11 || arr(it[9]).length || arr(it[6]).some((x) => typeof x === "string" && x.includes("IMAGE")))) {
-      base.image = "";
+    // Mục có ảnh: mục Hình ảnh (it[6] có mã blob IMAGE) hoặc câu hỏi có ảnh (it[9]). Đánh dấu "" (chờ ảnh),
+    // link lấy từ HTML ở cuối vòng lặp; phần sau không có trong trang đầu thì còn "" (Batch RL1).
+    if (type === 11 || arr(it[9]).length || hasImageBlob(it[6])) base.image = "";
+    // Mục video YouTube: it[6] = [null, 1, [rộng, cao], "<mã video>"]
+    if (type === 12) {
+      const yt = str(arr(it[6])[3]);
+      if (/^[A-Za-z0-9_-]{6,20}$/.test(yt)) base.video = yt;
     }
 
     if (kind === "upload") blockers.add("upload");
@@ -179,7 +221,12 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
       base.options = arr(e0[1]).map((o) => {
         const op = arr(o);
         const other = op[4] === 1;
-        return { label: other ? "Mục khác" : str(op[0]), other, goTo: goToIndex(op[2]) };
+        // Lựa chọn có ảnh: op[5] = ["s-blob-v1-IMAGE-…", …] (Batch RL1)
+        const opt: { label: string; other: boolean; goTo: number | null; image?: string } = {
+          label: other ? "Mục khác" : str(op[0]), other, goTo: goToIndex(op[2]),
+        };
+        if (!other && hasImageBlob(op[5])) opt.image = "";
+        return opt;
       }).filter((o) => o.other || o.label !== "");
       if (kind === "scale") {
         const labels = arr(e0[3]);
@@ -199,6 +246,7 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
       base.date = { time: flags[0] === 1, year: flags[1] !== 0 };
     }
     if (kind === "unknown") blockers.add(`type_${type}`);
+    fillItemImages(base, images.get(id) ?? []);
     items.push(base);
   }
 

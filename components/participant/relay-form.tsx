@@ -2,10 +2,12 @@
 
 // Điền ngay trên Fillback: hiện lại Google Form trong app, gửi hộ câu trả lời về form gốc.
 // Hỗ trợ: trả lời ngắn, đoạn văn, chọn 1, chọn nhiều, danh sách, thang điểm, đánh giá sao, lưới,
-// ngày, giờ, nhiều phần, chuyển phần theo câu trả lời, ảnh trong câu hỏi.
+// ngày, giờ, nhiều phần, chuyển phần theo câu trả lời, ảnh trong câu hỏi và trong từng lựa chọn.
+// Batch RL1: mục còn thiếu ảnh (phần sau khi chưa bật RELAY_IMAGE_WALK, hoặc ảnh tải lỗi) hiện thẻ "Mở form gốc
+// để xem hình" kèm cảnh báo không bấm Gửi ở form gốc. Mục video YouTube có link xem video.
 import { useEffect, useMemo, useState } from "react";
 import { Formi } from "@/components/brand/formi";
-import type { Answers, FormItem, FormSchema } from "@/lib/form-schema";
+import type { Answers, FormItem, FormSchema, QOption } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 
 export type RelayResult = { result: string; reason?: string; answers?: Answers };
@@ -187,6 +189,7 @@ export function RelayForm({
           set={set}
           setOther={(e, v) => setOther((o) => ({ ...o, [e]: v }))}
           error={showErrors && missing.has(it.id)}
+          viewUrl={`https://docs.google.com/forms/d/e/${schema.formId}/viewform`}
         />
       ))}
 
@@ -222,6 +225,34 @@ export function RelayForm({
   );
 }
 
+/** Batch RL1: thẻ thay cho hình Fillback chưa hiện được (phương án C). Mở form gốc ở tab mới, chỉ để xem hình. */
+function OriginalFormImage({ viewUrl }: { viewUrl: string }) {
+  return (
+    <div className="space-y-2 rounded-2xl bg-muted/60 px-4 py-3">
+      <p className="t-foot font-semibold">Câu này có hình trong form gốc</p>
+      <a
+        href={viewUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="press inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-[13px] font-semibold"
+      >
+        Mở form gốc để xem hình
+      </a>
+      <p className="t-foot text-destructive">
+        Chỉ xem hình. Đừng bấm Gửi ở tab đó: câu trả lời gửi ở form gốc không có Mã Fillback nên không được tính xu.
+      </p>
+    </div>
+  );
+}
+
+/** Ảnh trong form. Tải lỗi thì gọi onFail để thẻ hiện "Mở form gốc để xem hình". */
+function FormImage({ src, className, onFail }: { src: string; className: string; onFail: () => void }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" onError={onFail} className={className} />
+  );
+}
+
 function Card({
   id,
   title,
@@ -229,6 +260,10 @@ function Card({
   required,
   error,
   image,
+  missingImage,
+  video,
+  viewUrl,
+  onImageFail,
   children,
 }: {
   id: string;
@@ -237,6 +272,11 @@ function Card({
   required?: boolean;
   error?: boolean;
   image?: string | null;
+  /** Có hình (câu hỏi hoặc lựa chọn) mà Fillback chưa hiện được: hiện thẻ mở form gốc */
+  missingImage?: boolean;
+  video?: string | null;
+  viewUrl?: string;
+  onImageFail?: () => void;
   children?: React.ReactNode;
 }) {
   return (
@@ -248,12 +288,18 @@ function Card({
         </p>
         {description && <p className="t-foot c2 whitespace-pre-line">{description}</p>}
       </div>
-      {image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" referrerPolicy="no-referrer" loading="lazy" className="max-h-80 w-auto max-w-full rounded-2xl border border-border" />
-      ) : image === "" ? (
-        <p className="t-foot rounded-2xl bg-muted/60 px-4 py-2.5 c2">Mục này có hình ảnh trong form gốc. Fillback chưa hiển thị được hình ở phần này.</p>
-      ) : null}
+      {image && <FormImage src={image} onFail={() => onImageFail?.()} className="max-h-80 w-auto max-w-full rounded-2xl border border-border" />}
+      {missingImage && viewUrl && <OriginalFormImage viewUrl={viewUrl} />}
+      {video && (
+        <a
+          href={`https://www.youtube.com/watch?v=${encodeURIComponent(video)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="t-foot inline-flex font-semibold underline underline-offset-2"
+        >
+          Xem video trên YouTube
+        </a>
+      )}
       {children}
       {error && <p className="t-foot font-semibold text-destructive">Câu này bắt buộc</p>}
     </div>
@@ -267,6 +313,7 @@ function Question({
   set,
   setOther,
   error,
+  viewUrl,
 }: {
   it: FormItem;
   answers: Answers;
@@ -274,10 +321,31 @@ function Question({
   set: (entry: string, v: string[]) => void;
   setOther: (entry: string, v: string) => void;
   error: boolean;
+  viewUrl: string;
 }) {
   const e = it.entry ?? "";
   const v = answers[e] ?? [];
-  const common = { id: it.id, title: it.title, description: it.description, required: it.required, error, image: it.image };
+  // Ảnh tải lỗi (link hết hạn, mạng chặn): ẩn ảnh đó, hiện thẻ mở form gốc
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const fail = (src: string) => setFailed((f) => new Set(f).add(src));
+  const shownImage = it.image && !failed.has(it.image) ? it.image : null;
+  const optionImage = (o: QOption) => (o.image && !failed.has(o.image) ? o.image : null);
+  const missingImage =
+    it.image === "" ||
+    (!!it.image && failed.has(it.image)) ||
+    (it.options ?? []).some((o) => o.image === "" || (!!o.image && failed.has(o.image)));
+  const common = {
+    id: it.id,
+    title: it.title,
+    description: it.description,
+    required: it.required,
+    error,
+    image: shownImage,
+    missingImage,
+    video: it.video,
+    viewUrl,
+    onImageFail: () => it.image && fail(it.image),
+  };
 
   switch (it.kind) {
     case "text":
@@ -285,7 +353,7 @@ function Question({
     case "video":
       return (
         <Card {...common} required={false} error={false}>
-          {it.kind === "video" && <p className="t-foot c2">Câu này có video trong form gốc.</p>}
+          {it.kind === "video" && !it.video && <p className="t-foot c2">Câu này có video trong form gốc.</p>}
         </Card>
       );
     case "short":
@@ -331,7 +399,17 @@ function Question({
                     >
                       {on && (multi ? "✓" : <span className="h-2 w-2 rounded-full bg-primary-foreground" />)}
                     </span>
-                    <span>{o.label}</span>
+                    <span className="min-w-0 space-y-2">
+                      <span className="block">{o.label}</span>
+                      {/* Batch RL1: ảnh của lựa chọn nằm trong nút, bấm vào ảnh vẫn chọn được */}
+                      {optionImage(o) && (
+                        <FormImage
+                          src={optionImage(o)!}
+                          onFail={() => o.image && fail(o.image)}
+                          className="block max-h-48 w-auto max-w-full rounded-xl border border-border"
+                        />
+                      )}
+                    </span>
                   </button>
                   {o.other && on && (
                     <input className={cn(input, "h-11")} value={other[e] ?? ""} onChange={(x) => setOther(e, x.target.value)} placeholder="Ghi rõ…" />

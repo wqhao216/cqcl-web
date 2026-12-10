@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { AppNav, BoostNavButton } from "@/components/app-nav";
+import { AppNav, BoostNavButton, ReciprocityNavButton } from "@/components/app-nav";
 import { AdminNavLink } from "@/components/admin-nav-link";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
@@ -34,6 +34,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-2">
             {/* Batch UX3: chỉ hiện khi đã mở thu tiền (ngoại lệ hướng C, CLAUDE.md) */}
             <Suspense fallback={null}><BoostNavButton /></Suspense>
+            {/* Batch MB3: lối vào Có qua có lại ở điện thoại (máy tính đã có ở thanh bên) */}
+            <Suspense fallback={null}><ReciprocityNavButton /></Suspense>
             <Suspense fallback={null}><NotificationBell /></Suspense>
             <Suspense fallback={<span className="h-9 w-16 animate-pulse rounded-full bg-muted" />}>
               <HeaderPoints />

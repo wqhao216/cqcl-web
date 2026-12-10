@@ -51,7 +51,8 @@ const PLUS = (
 
 /**
  * Batch UX3: nút "Gói Tăng tốc" trên thanh đầu trang ở điện thoại (thanh dưới đã đủ 4 mục + nút Đăng form).
- * Màn hẹp hơn 400px (đo 06/12: iPhone 390px kèm 3 chữ số xu thì tràn 8px) chỉ hiện biểu tượng, aria-label vẫn đọc đủ tên. Chưa mở thu tiền thì không hiện.
+ * Màn hẹp hơn 460px chỉ hiện biểu tượng (đo 06/12: iPhone 390px kèm 3 chữ số xu thì tràn 8px; Batch MB3 thêm nút
+ * Có qua có lại nên nâng mốc từ 400px lên 460px), aria-label vẫn đọc đủ tên. Chưa mở thu tiền thì không hiện.
  */
 export function BoostNavButton() {
   const pathname = usePathname();
@@ -64,12 +65,35 @@ export function BoostNavButton() {
       aria-current={active ? "page" : undefined}
       data-tour={BOOST.tour}
       className={cn(
-        "press shadow-soft flex h-9 min-w-9 flex-none items-center justify-center gap-1 rounded-full px-2 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[400px]:pl-2 min-[400px]:pr-2.5",
+        "press shadow-soft flex h-9 min-w-9 flex-none items-center justify-center gap-1 rounded-full px-2 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[460px]:pl-2 min-[460px]:pr-2.5",
         active ? "bg-butter" : "bg-butter-soft",
       )}
     >
       <Icon name={BOOST.icon} size={18} />
-      <span className="hidden min-[400px]:inline">{BOOST.label}</span>
+      <span className="hidden min-[460px]:inline">{BOOST.label}</span>
+    </Link>
+  );
+}
+
+/**
+ * Batch MB3: lối vào "Có qua có lại" trên thanh đầu trang ở điện thoại. Thanh dưới không đủ chỗ cho mục thứ 5 (ghi chú UX3).
+ * Chỉ biểu tượng, aria-label đọc đủ tên. Màn hẹp hơn 360px thì ẩn, khi đó vào từ trang Tài khoản.
+ * Máy tính không đổi: vẫn là lối tắt ở thanh bên (SUB). Không đếm số form để không gọi thêm RPC mỗi lần đổi trang.
+ */
+export function ReciprocityNavButton() {
+  const pathname = usePathname();
+  const active = under(pathname, "/co-qua-co-lai");
+  return (
+    <Link
+      href="/co-qua-co-lai"
+      aria-label="Có qua có lại"
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "press shadow-soft hidden h-9 w-9 flex-none items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring min-[360px]:flex",
+        active ? "bg-peach-soft" : "bg-card",
+      )}
+    >
+      <Icon name="gift" size={20} />
     </Link>
   );
 }

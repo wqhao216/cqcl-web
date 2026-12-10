@@ -30,6 +30,7 @@ import { SelfCheck } from "@/components/poster/self-check";
 import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
 import { withdrawSurvey } from "@/components/poster/withdraw-survey-button";
 import { TrapPicker } from "@/components/poster/trap-picker";
+import { AudienceFields, MinutesStepper, RejectReasonsField, ScreeningEditor } from "@/components/poster/survey-fields";
 import {
   AUTO_PREFILL_RE,
   FILL_MODE_LABEL,
@@ -46,12 +47,10 @@ import { requestTour } from "@/lib/tour";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
-  LENGTH_TIERS,
   MAX_DEADLINE,
   MAX_DEADLINE_INPUT,
   MAX_DEADLINE_LABEL,
   PAID_ENABLED,
-  REJECT_REASON,
   ROBOT_ENABLED,
   SURVEY_STATUS,
   timeLeftText,
@@ -101,10 +100,6 @@ function toLocalInput(iso: string | null): string {
   const d = new Date(iso);
   const off = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - off).toISOString().slice(0, 16);
-}
-
-function toggle<T>(list: T[], v: T): T[] {
-  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
 type ActiveForm = { id: string; title: string | null; status: string };
@@ -904,33 +899,7 @@ export function SurveyForm({
                   ? `Fillback ước tính ${estimate.minutes} phút từ ${estimate.questions} câu hỏi. Bạn chỉnh nếu form có câu khó hơn bình thường.`
                   : "Fillback chưa đọc được form ở nền tảng này, vui lòng chọn mức thời lượng. Tính cả thời gian đọc câu hỏi; nhóm Fillback duyệt lại trước khi mở form."}
               </p>
-            <div className="grid grid-cols-3 gap-2">
-              {LENGTH_TIERS.map((t) => {
-                const active = pointsFor(minutes) === t.points;
-                return (
-                  <button
-                    key={t.name}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setMinutes(t.points === 1 ? 5 : t.points === 2 ? 8 : 12)}
-                    className={cn("press rounded-2xl border p-3 text-left", active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
-                  >
-                    <span className="block text-[15px] font-bold">{t.name}</span>
-                    <span className={cn("t-cap block", active ? "text-primary-foreground/80" : "c2")}>{t.range}</span>
-                    <span className="t-cap block font-bold">{t.points} xu / lượt</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-3 pt-1">
-              <button type="button" aria-label="Bớt 1 phút" disabled={minutes <= 3} onClick={() => setMinutes(minutes - 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
-                −
-              </button>
-              <span className="min-w-[72px] text-center text-lg font-extrabold">{minutes} phút</span>
-              <button type="button" aria-label="Thêm 1 phút" disabled={minutes >= 15} onClick={() => setMinutes(minutes + 1)} className="press h-10 w-10 rounded-full border border-border bg-card text-lg font-bold disabled:opacity-40">
-                +
-              </button>
-            </div>
+            <MinutesStepper minutes={minutes} onChange={setMinutes} />
             </>
           )}
         </div>
@@ -1004,63 +973,22 @@ export function SurveyForm({
 
       <section id="buoc-doi-tuong" className={cn(box, "scroll-mt-24")} data-tour="doi-tuong">
         <Head n={4} title="Ai được điền" note="Không chọn gì nghĩa là mọi sinh viên đều điền được." />
-        <Chips title="Trường" options={schools} value={selSchools} onToggle={(v) => setSelSchools(toggle(selSchools, v))} />
-        <Chips
-          title="Năm học"
-          options={[1, 2, 3, 4, 5].map((y) => ({ code: String(y), label: y === 5 ? "Năm 5+" : `Năm ${y}` }))}
-          value={years.map(String)}
-          onToggle={(v) => setYears(toggle(years, Number(v)))}
+        <AudienceFields
+          schools={schools}
+          majorGroups={majorGroups}
+          selSchools={selSchools}
+          onSchools={setSelSchools}
+          years={years}
+          onYears={setYears}
+          selMajors={selMajors}
+          onMajors={setSelMajors}
         />
-        <Chips title="Nhóm ngành" options={majorGroups} value={selMajors} onToggle={(v) => setSelMajors(toggle(selMajors, v))} />
         {workerWarning && (
           <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">
             Form nhắm người đi làm hoặc phụ huynh: người dùng Fillback chủ yếu là sinh viên nên có thể khó đủ lượt.
           </p>
         )}
-        <div className="space-y-3">
-          <div>
-            <p className="text-[15px] font-bold">Câu hỏi sàng lọc (không bắt buộc)</p>
-            <p className="t-foot c2">Tối đa 2 câu Có/Không hỏi trước khi bắt đầu. Ai trả lời khác đáp án đạt sẽ không vào được form. Bỏ trống nếu form không cần sàng lọc.</p>
-          </div>
-          {questions.map((q, i) => (
-            <div key={i} className="space-y-3 rounded-2xl bg-muted/60 p-4">
-              <input
-                className={input}
-                placeholder={`Câu ${i + 1}, ví dụ: Bạn đang đi làm thêm?`}
-                value={q.text}
-                onChange={(e) => setQuestions(questions.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="t-foot c2">Đáp án đạt:</span>
-                {[true, false].map((v) => (
-                  <button
-                    key={String(v)}
-                    type="button"
-                    aria-pressed={q.pass_answer === v}
-                    onClick={() => setQuestions(questions.map((x, j) => (j === i ? { ...x, pass_answer: v } : x)))}
-                    className={cn("press h-9 rounded-full border px-4 text-sm font-semibold", q.pass_answer === v ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
-                  >
-                    {v ? "Có" : "Không"}
-                  </button>
-                ))}
-                {questions.length > 0 && (
-                  <button type="button" className="t-foot ml-auto font-semibold text-destructive" onClick={() => setQuestions(questions.filter((_, j) => j !== i))}>
-                    Xóa câu
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          {questions.length < 2 && (
-            <button
-              type="button"
-              className="t-sub font-semibold"
-              onClick={() => setQuestions([...questions, { id: `q${questions.length + 1}`, text: "", pass_answer: true }])}
-            >
-              {questions.length === 0 ? "+ Thêm câu sàng lọc" : "+ Thêm câu thứ 2"}
-            </button>
-          )}
-        </div>
+        <ScreeningEditor questions={questions} onChange={setQuestions} inputClass={input} />
       </section>
 
       <section id="buoc-chat-luong" className={cn(box, "scroll-mt-24")} data-tour="chat-luong">
@@ -1073,32 +1001,7 @@ export function SurveyForm({
             Form có câu kiểm tra sự tập trung (bạn tự xem câu trả lời và từ chối lượt sai)
           </label>
         )}
-        <div className="space-y-2">
-          <p className="text-[15px] font-bold">Lượt bị từ chối nếu</p>
-          {Object.entries(REJECT_REASON)
-            .filter(([code]) => !relayChosen || code !== "code_not_found")
-            .map(([code, label]) => {
-              const locked = code === "code_not_found" || (code === "attention_check_failed" && trapsOn);
-              const on = code === "code_not_found" || (code === "attention_check_failed" ? attentionOn : reasons.includes(code));
-              const disabled = locked || (code === "attention_check_failed" && !attentionOn);
-              return (
-                <label key={code} className={cn("t-sub flex items-start gap-3", disabled && !on && "opacity-50")}>
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-5 w-5 accent-[hsl(var(--primary))]"
-                    disabled={disabled}
-                    checked={on}
-                    onChange={() => setReasons(toggle(reasons, code))}
-                  />
-                  <span>
-                    {label}
-                    {code === "code_not_found" && <span className="t-cap c2"> · luôn áp dụng</span>}
-                    {code === "attention_check_failed" && trapsOn && <span className="t-cap c2"> · bật khi có câu bẫy</span>}
-                  </span>
-                </label>
-              );
-            })}
-        </div>
+        <RejectReasonsField reasons={reasons} onChange={setReasons} relayChosen={relayChosen} trapsOn={trapsOn} attentionOn={attentionOn} />
         <label data-tour="cam-ket" className="t-sub flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[hsl(var(--primary))]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span>
@@ -1234,40 +1137,6 @@ function Head({ n, title, note }: { n: number; title: string; note?: string }) {
       <div className="space-y-0.5">
         <p className="t-hl">{title}</p>
         {note && <p className="t-foot c2">{note}</p>}
-      </div>
-    </div>
-  );
-}
-
-function Chips({
-  title,
-  options,
-  value,
-  onToggle,
-}: {
-  title: string;
-  options: Option[];
-  value: string[];
-  onToggle: (code: string) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <p className="text-[15px] font-bold">{title}</p>
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => {
-          const on = value.includes(o.code);
-          return (
-            <button
-              key={o.code}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onToggle(o.code)}
-              className={cn("press h-9 rounded-full border px-4 text-sm font-semibold transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
-            >
-              {o.label}
-            </button>
-          );
-        })}
       </div>
     </div>
   );

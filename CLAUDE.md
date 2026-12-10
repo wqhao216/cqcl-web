@@ -57,7 +57,14 @@ Gia hạn form (Batch GH1, Hạo chốt 10/12)
 - Link form và cách điền không đổi khi gia hạn. Gói Tăng tốc của đợt trước không sống lại.
 - Tạo form mới cùng link với form đã đóng của chính mình bị chặn, hướng sang Gia hạn (FB029).
 - Người đã gửi câu trả lời cho cùng Google Form ở bất kỳ đợt nào, của bất kỳ người đăng nào, không điền lại được (FB028). Người chỉ giữ chỗ rồi hết giờ thì thấy lại form.
-- Sửa tiêu đề, thời lượng, người điền, câu sàng lọc: cần duyệt lại (Batch GH2, chưa làm).
+
+Gia hạn kèm sửa nội dung (Batch GH2, Hạo chốt 11/12)
+- Yêu cầu gia hạn là một dòng riêng trong `survey_extensions` (kind `review`), không tạo bản Nháp. Form giữ trạng thái Đã đóng khi chờ duyệt; chỉ form Đã đóng mới gửi được yêu cầu kèm sửa. Form đang mở hoặc tạm dừng muốn sửa thì đóng trước.
+- Sửa được (cần duyệt lại): tiêu đề, thời lượng khai báo, tiêu chí người điền, câu sàng lọc, có câu kiểm tra chú ý, lý do từ chối. Không cần duyệt: thêm lượt, hạn chót, mô tả. Không đổi được: link form, link điền sẵn, cách điền, câu bẫy.
+- Yêu cầu chờ duyệt tính vào luật 1 form. Mỗi form tối đa 1 yêu cầu chờ duyệt; người đăng rút được (form vẫn Đã đóng).
+- Còn lượt chưa quyết (đang điền, chờ đối soát, chờ vận hành) thì không sửa tiêu chí người điền, câu sàng lọc, câu kiểm tra chú ý hay lý do từ chối (FB031), vì các lượt đó được xét theo điều kiện cũ.
+- Xu chỉ giữ trước lúc duyệt. Duyệt: kiểm tra ví TRƯỚC khi áp thay đổi (thiếu xu thì yêu cầu tự trả về, form không đổi); áp thay đổi kèm thời lượng chốt mới; câu sàng lọc đổi thì xóa kết quả sàng lọc cũ của người chưa có lượt; mở lại form như GH1 với mã `survey:<id>:extend:<extension_id>`.
+- Trả về hoặc từ chối: ghi lý do, form cũ không đổi gì. Người đăng sửa yêu cầu bị trả về và gửi lại thành yêu cầu mới.
 
 Lượt và đối soát
 - Bắt đầu: tạo mã 6 ký tự, giữ chỗ 60 phút, khóa xu của lượt trong quỹ form.

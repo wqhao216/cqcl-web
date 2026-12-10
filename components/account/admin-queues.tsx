@@ -2,9 +2,12 @@
 
 // Batch A5: khối "Việc cần làm" đầu trang Quản trị. 5 hàng chờ, mỗi tab có số đếm, chờ lâu nhất lên đầu.
 // Dữ liệu do trang server đọc sẵn (fn_admin_queue_*), khối này chỉ chuyển tab và gọi hàm quyết định.
+// Batch GH2: tab "Form chờ duyệt" có thêm khối "Yêu cầu gia hạn" ngay dưới các form chờ duyệt (fn_admin_queue_extensions);
+// số trên tab gồm cả yêu cầu gia hạn.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminDisputeActions } from "@/components/account/admin-dispute-actions";
+import { AdminExtensionCard, type QueueExtension } from "@/components/account/admin-extension-card";
 import { AdminReviewCard, waitedText, type QueueSurvey } from "@/components/account/admin-review-card";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, REJECT_REASON, formatDate, rpc } from "@/lib/cqcl";
@@ -70,13 +73,15 @@ type Props = {
   unmatched: QueueTurn[];
   ops: QueueTurn[];
   disputes: QueueDispute[];
+  /** Batch GH2: yêu cầu gia hạn kèm sửa nội dung chờ duyệt */
+  extensions?: QueueExtension[];
   /** Batch FD1: form trùng link theo id form chờ duyệt (từ fn_admin_list_surveys). */
   duplicates?: Record<string, AdminDuplicate[]>;
 };
 
-export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, duplicates = {} }: Props) {
+export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, extensions = [], duplicates = {} }: Props) {
   const tabs = [
-    { key: "surveys", label: "Form chờ duyệt", count: surveys.length },
+    { key: "surveys", label: "Form chờ duyệt", count: surveys.length + extensions.length },
     { key: "ops", label: "Lượt mốc 120 giờ", count: ops.length },
     { key: "disputes", label: "Khiếu nại", count: disputes.length },
     { key: "flagged", label: "Lượt có cờ quá 72 giờ", count: flagged.length },
@@ -123,6 +128,21 @@ export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, duplic
       <div role="tabpanel" className="space-y-3">
         {tab === "surveys" &&
           (surveys.length ? surveys.map((s) => <AdminReviewCard key={s.id} s={s} duplicates={duplicates[s.id]} />) : <Empty text="Không có form chờ duyệt." />)}
+
+        {/* Batch GH2: yêu cầu gia hạn kèm sửa nội dung, ngay dưới form chờ duyệt */}
+        {tab === "surveys" && extensions.length > 0 && (
+          <div className="space-y-3 pt-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="t-hl">
+                Yêu cầu gia hạn <span className="c2 font-semibold">· {extensions.length}</span>
+              </h3>
+              <p className="t-cap c2">Form đã đóng, người đăng sửa nội dung kèm gia hạn. Form giữ Đã đóng tới khi duyệt.</p>
+            </div>
+            {extensions.map((e) => (
+              <AdminExtensionCard key={e.id} e={e} />
+            ))}
+          </div>
+        )}
 
         {tab === "ops" &&
           (ops.length ? (

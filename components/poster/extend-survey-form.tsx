@@ -7,23 +7,40 @@
 // - Số lượt thêm, hạn chót, mô tả, kiểm tra form Google còn nhận câu trả lời (/api/form/inspect).
 // - Bấm nút thì mở hộp thoại xem lại (SubmitReviewDialog). Mã yêu cầu (p_request_id) tạo 1 lần khi mở hộp thoại và
 //   giữ nguyên khi thử lại vì lỗi mạng, nên bấm lại không gia hạn 2 lần.
+// Batch GH2: form đã đóng có khối mở rộng "Sửa nội dung form (cần duyệt lại)" dùng lại các khối nhập của bộ đăng form
+// (components/poster/survey-fields.tsx): tiêu đề, thời lượng, ai được điền, câu sàng lọc, câu kiểm tra chú ý, lý do từ
+// chối. Link form và cách điền chỉ để xem. Có thay đổi thì nút chính thành "Gửi duyệt gia hạn" và gọi
+// fn_request_extension với ĐÚNG các trường đã đổi (p_changes); form giữ Đã đóng tới khi được duyệt. Không đổi gì thì
+// vẫn "Gia hạn và mở lại" (fn_extend_survey) như GH1.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
 import {
+  AudienceFields,
+  MinutesStepper,
+  RejectReasonsField,
+  ScreeningEditor,
+  type ScreeningQuestion,
+} from "@/components/poster/survey-fields";
+import {
+  EXTENSION_FIELD_LABEL,
   MAX_DEADLINE,
   MAX_DEADLINE_INPUT,
   MAX_DEADLINE_LABEL,
   errorCode,
+  extensionValueText,
   formatDateFull,
   pointsFor,
   rpc,
   timeLeftText,
+  type Criteria,
+  type ExtensionChanges,
+  type Option,
   type RpcError,
 } from "@/lib/cqcl";
-import { READ_REASON, blockedHint } from "@/lib/fill-mode";
+import { FILL_MODE_LABEL, READ_REASON, blockedHint } from "@/lib/fill-mode";
 import { isGoogleFormUrl } from "@/lib/form-schema";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -53,6 +70,49 @@ type ExtendResult =
   | { result: "insufficient_points"; needed: number; available: number; shortfall: number; max_add: number }
   | { result: string; survey_id: string; turns_needed: number; duplicate?: boolean };
 
+/** Batch GH2: nội dung hiện tại của form đã đóng, để sửa kèm gia hạn. */
+export type ExtendEdit = {
+  title: string | null;
+  declared_minutes: number | null;
+  target_criteria: Criteria;
+  screening_questions: ScreeningQuestion[];
+  has_attention_check: boolean;
+  allowed_reject_reasons: string[];
+  fill_mode: "link" | "relay";
+  /** Form có câu bẫy: câu kiểm tra chú ý và lý do trượt câu kiểm tra giữ nguyên. */
+  has_traps: boolean;
+  /** Lượt chưa có quyết định (đang điền, chờ đối soát, chờ vận hành). Còn lượt thì chưa sửa người điền và chất lượng (FB031). */
+  undecided: number;
+  schools: Option[];
+  majorGroups: Option[];
+  /** "Sửa yêu cầu": phần sửa của yêu cầu bị trả về */
+  prefill: { changes: ExtensionChanges } | null;
+};
+
+/** Các trường cần không còn lượt chưa quyết mới sửa được (FB031). */
+const LOCKED_KEYS: (keyof ExtensionChanges)[] = ["target_criteria", "screening_questions", "has_attention_check", "allowed_reject_reasons"];
+
+/** Hai danh sách giống nhau, không kể thứ tự và phần tử trùng */
+function sameSet(a: readonly (string | number)[] = [], b: readonly (string | number)[] = []): boolean {
+  const x = [...new Set(a.map(String))].sort().join("\u0001");
+  const y = [...new Set(b.map(String))].sort().join("\u0001");
+  return x === y;
+}
+
+/** Lý do từ chối dạng chuẩn, cùng cách fn__extension_changes: luôn có mã không có, không có câu kiểm tra thì bỏ lý do 3. */
+function normReasons(list: string[], attention: boolean): string[] {
+  return [...new Set(["code_not_found", ...list])].filter((r) => r !== "attention_check_failed" || attention).sort();
+}
+
+/** Câu sàng lọc dạng gửi đi: bỏ câu trống, đánh lại id q1, q2 như bộ đăng form. */
+function cleanQuestions(qs: ScreeningQuestion[]): ScreeningQuestion[] {
+  return qs.filter((q) => q.text.trim()).map((q, i) => ({ id: `q${i + 1}`, text: q.text.trim(), pass_answer: q.pass_answer }));
+}
+
+type RequestResult =
+  | { result: "insufficient_points"; needed: number; available: number; shortfall: number; max_add: number }
+  | { result: "pending"; extension_id: string; survey_id: string; needed: number; points_per_turn: number; duplicate?: boolean };
+
 /** Kết quả kiểm tra form còn nhận câu trả lời */
 type Accepting = { kind: "checking" } | { kind: "accepting" } | { kind: "closed" } | { kind: "unknown" };
 
@@ -78,23 +138,44 @@ export function ExtendSurveyForm({
   survey: s,
   available: availableAtLoad,
   defaultDeadline,
+  initialAdd,
+  initialObjective,
   oldDeadlineInput,
   blockers,
+  edit = null,
 }: {
   survey: ExtendSurvey;
   /** Xu dùng được (fn_my_wallet.available). null: không đọc được, không báo thiếu xu trước. */
   available: number | null;
   /** Hạn chót mặc định, dạng ô datetime-local theo giờ Việt Nam */
   defaultDeadline: string;
+  /** Batch GH2 "Sửa yêu cầu": số lượt thêm và mô tả của yêu cầu bị trả về */
+  initialAdd?: number;
+  initialObjective?: string;
   /** Hạn cũ của form đang chạy (dạng ô datetime-local). Hạn mới không được sớm hơn. */
   oldDeadlineInput: string | null;
   blockers: Blockers;
+  /** Batch GH2: chỉ có với form đã đóng */
+  edit?: ExtendEdit | null;
 }) {
   const router = useRouter();
   const closed = s.status === "closed";
-  const [add, setAdd] = useState<number>(DEFAULT_ADD);
+  const [add, setAdd] = useState<number>(initialAdd ?? DEFAULT_ADD);
   const [deadline, setDeadline] = useState(defaultDeadline);
-  const [objective, setObjective] = useState(s.objective ?? "");
+  const [objective, setObjective] = useState(initialObjective ?? s.objective ?? "");
+
+  // Batch GH2: phần sửa nội dung (bắt đầu từ giá trị hiện tại, hoặc từ yêu cầu bị trả về)
+  const pre = edit?.prefill?.changes ?? {};
+  const baseCrit = pre.target_criteria ?? edit?.target_criteria ?? {};
+  const [editOpen, setEditOpen] = useState(Object.keys(pre).length > 0);
+  const [eTitle, setETitle] = useState(pre.title ?? edit?.title ?? "");
+  const [eMinutes, setEMinutes] = useState(pre.declared_minutes ?? edit?.declared_minutes ?? 5);
+  const [eSchools, setESchools] = useState<string[]>(baseCrit.schools ?? []);
+  const [eYears, setEYears] = useState<number[]>(baseCrit.years ?? []);
+  const [eMajors, setEMajors] = useState<string[]>(baseCrit.major_groups ?? []);
+  const [eQuestions, setEQuestions] = useState<ScreeningQuestion[]>(pre.screening_questions ?? edit?.screening_questions ?? []);
+  const [eAttention, setEAttention] = useState(pre.has_attention_check ?? edit?.has_attention_check ?? false);
+  const [eReasons, setEReasons] = useState<string[]>(pre.allowed_reject_reasons ?? edit?.allowed_reject_reasons ?? ["code_not_found"]);
   const [available, setAvailable] = useState<number | null>(availableAtLoad);
   const [accepting, setAccepting] = useState<Accepting>(() =>
     s.form_url && isGoogleFormUrl(s.form_url) ? { kind: "checking" } : { kind: "unknown" },
@@ -112,7 +193,33 @@ export function ExtendSurveyForm({
   // Lỗi mạng: chưa biết database đã gia hạn chưa. Giữ mã yêu cầu kể cả khi người đăng sửa số, để không gia hạn 2 lần.
   const uncertain = useRef(false);
 
-  const points = Math.max(1, s.points);
+  // Batch GH2: chỉ các trường khác giá trị hiện tại (so như fn__extension_changes, không kể thứ tự)
+  const relay = edit?.fill_mode === "relay";
+  // Điền trên Fillback (câu bẫy) hoặc có câu bẫy: câu kiểm tra chú ý giữ nguyên khi gia hạn
+  const attentionLocked = !!edit && (relay || edit.has_traps);
+  const changes: ExtensionChanges = {};
+  if (edit && closed) {
+    const t = eTitle.trim();
+    if (t !== (edit.title ?? "").trim()) changes.title = t;
+    if (eMinutes !== edit.declared_minutes) changes.declared_minutes = eMinutes;
+    const c = edit.target_criteria;
+    if (!sameSet(eSchools, c.schools) || !sameSet(eYears, c.years) || !sameSet(eMajors, c.major_groups)) {
+      changes.target_criteria = { schools: eSchools, years: eYears, major_groups: eMajors };
+    }
+    const qs = cleanQuestions(eQuestions);
+    const oldQs = edit.screening_questions.map((q) => ({ id: q.id.trim(), text: q.text.trim(), pass_answer: q.pass_answer }));
+    if (JSON.stringify(qs) !== JSON.stringify(oldQs)) changes.screening_questions = qs;
+    const att = attentionLocked ? edit.has_attention_check : eAttention;
+    if (att !== edit.has_attention_check) changes.has_attention_check = att;
+    const reasons = normReasons(eReasons, att);
+    if (!sameSet(reasons, normReasons(edit.allowed_reject_reasons, edit.has_attention_check))) changes.allowed_reject_reasons = reasons;
+  }
+  const changedKeys = (Object.keys(EXTENSION_FIELD_LABEL) as (keyof ExtensionChanges)[]).filter((k) => k in changes);
+  const needsReview = changedKeys.length > 0;
+  const lockedChanged = !!edit && edit.undecided > 0 && changedKeys.some((k) => LOCKED_KEYS.includes(k));
+
+  // Xu mỗi lượt: đổi thời lượng thì theo mức mới (người duyệt chốt lại số phút lúc duyệt)
+  const points = Math.max(1, needsReview && changes.declared_minutes ? pointsFor(changes.declared_minutes) : s.points);
   const addOk = Number.isInteger(add) && add >= 1;
   const target = (closed ? s.accepted + s.inflight : s.turns_needed) + (addOk ? add : 0);
   const needed = (addOk ? add : 0) * points;
@@ -120,8 +227,8 @@ export function ExtendSurveyForm({
   const maxAdd = available !== null ? Math.floor(available / points) : null;
   const confirmAccepting = accepting.kind === "accepting" || (accepting.kind === "unknown" && manualAck);
   const blocked = closed && (!!blockers.other || blockers.stale > 0 || !!blockers.draftDup);
-  const longer = estimate !== null && pointsFor(estimate) > points;
-  const actionLabel = closed ? "Gia hạn và mở lại" : "Thêm lượt";
+  const longer = estimate !== null && pointsFor(estimate) > Math.max(1, s.points);
+  const actionLabel = needsReview ? "Gửi duyệt gia hạn" : closed ? "Gia hạn và mở lại" : "Thêm lượt";
 
   async function checkAccepting() {
     if (!s.form_url || !isGoogleFormUrl(s.form_url)) return setAccepting({ kind: "unknown" });
@@ -174,6 +281,11 @@ export function ExtendSurveyForm({
       else if (oldDeadlineInput && s.deadline && t < new Date(s.deadline).getTime()) p.push("Hạn chót mới không được sớm hơn hạn cũ");
     }
     if (objective.trim().length > 300) p.push("Mô tả tối đa 300 ký tự");
+    if (edit && closed) {
+      if (!eTitle.trim()) p.push("Tiêu đề không được để trống");
+      else if (eTitle.trim().length > 120) p.push("Tiêu đề tối đa 120 ký tự");
+      if (lockedChanged) p.push(`Còn ${edit.undecided} lượt chưa có quyết định nên chưa sửa được người điền, câu sàng lọc hay kiểm soát chất lượng`);
+    }
     if (accepting.kind === "checking") p.push("Đang kiểm tra form còn nhận câu trả lời, bạn chờ chút");
     else if (accepting.kind === "closed") p.push("Form đang tắt nhận câu trả lời");
     else if (!confirmAccepting) p.push("Xác nhận form vẫn đang nhận câu trả lời");
@@ -197,21 +309,33 @@ export function ExtendSurveyForm({
     setBusy(true);
     setError(null);
     const objTrim = objective.trim();
+    // null = giữ mô tả cũ; chuỗi rỗng = xóa mô tả
+    const pObjective = objTrim === (s.objective ?? "").trim() ? null : objTrim;
     try {
-      const r = await rpc<ExtendResult>(createClient(), "fn_extend_survey", {
-        p_request_id: requestId.current,
-        p_survey_id: s.id,
-        p_add_turns: add,
-        p_deadline: deadlineIso(),
-        // null = giữ mô tả cũ; chuỗi rỗng = xóa mô tả
-        p_objective: objTrim === (s.objective ?? "").trim() ? null : objTrim,
-        p_confirm_accepting: confirmAccepting,
-        p_estimated_minutes: estimate,
-      });
+      const r = needsReview
+        ? // Batch GH2: gửi duyệt, chỉ kèm các trường đã đổi. Form giữ Đã đóng tới khi được duyệt.
+          await rpc<RequestResult>(createClient(), "fn_request_extension", {
+            p_request_id: requestId.current,
+            p_survey_id: s.id,
+            p_add_turns: add,
+            p_deadline: deadlineIso(),
+            p_objective: pObjective,
+            p_changes: changes,
+            p_confirm_accepting: confirmAccepting,
+          })
+        : await rpc<ExtendResult>(createClient(), "fn_extend_survey", {
+            p_request_id: requestId.current,
+            p_survey_id: s.id,
+            p_add_turns: add,
+            p_deadline: deadlineIso(),
+            p_objective: pObjective,
+            p_confirm_accepting: confirmAccepting,
+            p_estimated_minutes: estimate,
+          });
       uncertain.current = false;
       if (r.result === "insufficient_points") {
         // Số dư vừa đổi: quay về phần số lượt với số mới, lần gửi sau là yêu cầu mới
-        const short = r as Extract<ExtendResult, { result: "insufficient_points" }>;
+        const short = r as { available: number };
         requestId.current = null;
         setAvailable(short.available);
         setServerShort(true);
@@ -227,7 +351,9 @@ export function ExtendSurveyForm({
         // Lỗi mạng: chưa rõ database đã nhận chưa. Giữ mã yêu cầu, bấm lại không bị gia hạn 2 lần.
         uncertain.current = true;
         setError({
-          text: "Kết nối mạng không ổn định, chưa rõ đã gia hạn chưa. Bạn bấm Thử lại, form không bị gia hạn 2 lần.",
+          text: needsReview
+            ? "Kết nối mạng không ổn định, chưa rõ đã gửi yêu cầu chưa. Bạn bấm Thử lại, yêu cầu không bị gửi 2 lần."
+            : "Kết nối mạng không ổn định, chưa rõ đã gia hạn chưa. Bạn bấm Thử lại, form không bị gia hạn 2 lần.",
           network: true,
         });
       } else {
@@ -236,7 +362,7 @@ export function ExtendSurveyForm({
         requestId.current = null;
         const detail = (e as RpcError).detail;
         const link =
-          code === "FB030"
+          code === "FB030" || code === "FB031"
             ? { href: `/poster/surveys/${s.id}/reconcile`, label: "Đối soát trước" }
             : detail && ["FB005", "FB025", "FB026"].includes(code)
               ? { href: `/poster/surveys/${detail}`, label: "Xem form đó" }
@@ -266,7 +392,28 @@ export function ExtendSurveyForm({
       value: objective.trim() === (s.objective ?? "").trim() ? "Giữ nguyên" : objective.trim() || "Bỏ mô tả",
       target: "buoc-mo-ta",
     },
+    // Batch GH2: phần sửa cần duyệt, dạng trước → sau
+    ...changedKeys.map((k) => ({
+      label: EXTENSION_FIELD_LABEL[k],
+      value: `${extensionValueText(k, beforeOf(k))} → ${extensionValueText(k, changes[k])}`,
+      target: "buoc-sua",
+    })),
   ];
+
+  /** Giá trị hiện tại của một trường sửa được (để so trước → sau) */
+  function beforeOf(k: keyof ExtensionChanges): unknown {
+    if (!edit) return null;
+    if (k === "allowed_reject_reasons") return normReasons(edit.allowed_reject_reasons, edit.has_attention_check);
+    return edit[k];
+  }
+
+  /** Sửa một trường nội dung: lần gửi sau là yêu cầu mới */
+  function editField<T>(set: (v: T) => void) {
+    return (v: T) => {
+      set(v);
+      changed();
+    };
+  }
 
   const input = "h-12 w-full rounded-2xl border border-input bg-card px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
   const box = "card-soft space-y-4 p-5 sm:p-6";
@@ -278,9 +425,10 @@ export function ExtendSurveyForm({
       <section className={box}>
         <p className="line-clamp-2 text-[17px] font-bold leading-snug">{s.title || "Form chưa có tiêu đề"}</p>
         <p className="t-sub">
-          <b>{s.accepted}</b> lượt đã duyệt · <b>{s.inflight}</b> lượt đang chờ · <b>{points}</b> xu mỗi lượt
+          <b>{s.accepted}</b> lượt đã duyệt · <b>{s.inflight}</b> lượt đang chờ · <b>{Math.max(1, s.points)}</b> xu mỗi lượt
         </p>
         <p className="t-foot c2">Link chia sẻ và cách điền giữ nguyên.</p>
+        {!closed && <p className="t-foot c2">Muốn đổi thời lượng hoặc người điền? Đóng form trước, rồi bấm Gia hạn form.</p>}
       </section>
 
       {/* Chỗ chặn khi mở lại form đã đóng */}
@@ -289,7 +437,7 @@ export function ExtendSurveyForm({
           {blockers.other && (
             <div role="alert" className="t-sub space-y-3 rounded-2xl bg-warning-soft px-4 py-3">
               <p>
-                Bạn đang có form <b>“{blockers.other.title || "Chưa đặt tên"}”</b> chờ duyệt, đang mở hoặc tạm dừng. Mỗi tài khoản 1 form một
+                Bạn đang có form <b>“{blockers.other.title || "Chưa đặt tên"}”</b> chờ duyệt, đang mở, tạm dừng hoặc chờ duyệt gia hạn. Mỗi tài khoản 1 form một
                 lúc, nên form này chưa mở lại được.
               </p>
               <Link href={`/poster/surveys/${blockers.other.id}`} className={secondary}>
@@ -424,6 +572,115 @@ export function ExtendSurveyForm({
         <p className="t-foot c2">{objective.trim().length}/300 ký tự. Sửa mô tả không cần duyệt lại.</p>
       </section>
 
+      {/* Batch GH2: sửa nội dung form đã đóng, cần duyệt lại */}
+      {edit && closed && (
+        <section id="buoc-sua" className={cn(box, "scroll-mt-24")}>
+          <button
+            type="button"
+            aria-expanded={editOpen}
+            aria-controls="sua-noi-dung"
+            onClick={() => setEditOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span className="t-hl">Sửa nội dung form (cần duyệt lại)</span>
+            <span className="flex flex-none items-center gap-2">
+              {needsReview && <span className="t-cap rounded-full bg-warning-soft px-3 py-1 font-semibold">Cần duyệt lại</span>}
+              <span aria-hidden className={cn("text-lg transition-transform", editOpen && "rotate-180")}>
+                ⌄
+              </span>
+            </span>
+          </button>
+          {!editOpen && (
+            <p className="t-foot c2">Tiêu đề, thời lượng, người điền, câu sàng lọc, kiểm soát chất lượng. Không sửa thì form mở lại ngay.</p>
+          )}
+          {editOpen && (
+            <div id="sua-noi-dung" className="space-y-5">
+              <dl className="t-sub grid gap-2 rounded-2xl bg-muted/60 p-4">
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="c2">Link form</dt>
+                  <dd className="min-w-0 truncate font-semibold">{s.form_url || "Chưa có"}</dd>
+                </div>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt className="c2">Cách điền</dt>
+                  <dd className="font-semibold">{FILL_MODE_LABEL[edit.fill_mode]}</dd>
+                </div>
+                <p className="t-cap c2">Không đổi được khi gia hạn.</p>
+              </dl>
+
+              <label className="block space-y-1.5">
+                <span className="text-[15px] font-bold">Tiêu đề</span>
+                <input className={input} value={eTitle} maxLength={120} onChange={(e) => editField(setETitle)(e.target.value)} />
+              </label>
+
+              <div className="space-y-2">
+                <p className="text-[15px] font-bold">Thời lượng</p>
+                <MinutesStepper minutes={eMinutes} onChange={editField(setEMinutes)} />
+                {changes.declared_minutes !== undefined && (
+                  <p className="t-foot c2">Nhóm Fillback chạy thử lại và chốt số phút lúc duyệt. Xu mỗi lượt theo số phút được chốt.</p>
+                )}
+              </div>
+
+              {edit.undecided > 0 && (
+                <div role="status" className="t-sub space-y-3 rounded-2xl bg-warning-soft px-4 py-3">
+                  <p>
+                    Form còn {edit.undecided} lượt đang điền hoặc chờ đối soát. Những lượt này được xét theo điều kiện cũ, nên bạn xử lý xong rồi
+                    mới sửa được người điền, câu sàng lọc và kiểm soát chất lượng.
+                  </p>
+                  <Link href={`/poster/surveys/${s.id}/reconcile`} className={secondary}>
+                    Đối soát trước
+                  </Link>
+                </div>
+              )}
+
+              <AudienceFields
+                schools={edit.schools}
+                majorGroups={edit.majorGroups}
+                selSchools={eSchools}
+                onSchools={editField(setESchools)}
+                years={eYears}
+                onYears={editField(setEYears)}
+                selMajors={eMajors}
+                onMajors={editField(setEMajors)}
+              />
+
+              <ScreeningEditor questions={eQuestions} onChange={editField(setEQuestions)} inputClass={input} />
+              {changes.screening_questions !== undefined && (
+                <p className="t-foot c2">Người đã trả lời câu sàng lọc cũ mà chưa điền được trả lời lại câu mới.</p>
+              )}
+
+              <div className="space-y-3">
+                <p className="text-[15px] font-bold">Kiểm soát chất lượng</p>
+                {attentionLocked ? (
+                  <p className="t-sub">
+                    Câu kiểm tra sự tập trung: <b>{edit.has_attention_check ? "Có" : "Không"}</b>
+                    <span className="t-cap c2 block">
+                      {relay ? "Câu bẫy của form điền trên Fillback" : "Câu bẫy"} không đổi được khi gia hạn.
+                    </span>
+                  </p>
+                ) : (
+                  <label className="t-sub flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-[hsl(var(--primary))]"
+                      checked={eAttention}
+                      onChange={(e) => editField(setEAttention)(e.target.checked)}
+                    />
+                    Form có câu kiểm tra sự tập trung (bạn tự xem câu trả lời và từ chối lượt sai)
+                  </label>
+                )}
+                <RejectReasonsField
+                  reasons={eReasons}
+                  onChange={editField(setEReasons)}
+                  relayChosen={relay}
+                  trapsOn={edit.has_traps}
+                  attentionOn={attentionLocked ? edit.has_attention_check : eAttention}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Form còn nhận câu trả lời */}
       <section className={box}>
         <p className="t-hl">Form còn nhận câu trả lời?</p>
@@ -460,6 +717,7 @@ export function ExtendSurveyForm({
         {longer && (
           <p role="status" className="t-sub rounded-2xl bg-warning-soft px-4 py-3">
             Form có vẻ dài hơn lúc duyệt. Nếu bạn đã thêm câu hỏi, nhóm Fillback sẽ mở thử lại.
+            {edit && closed && " Bạn cũng có thể khai lại thời lượng ở phần Sửa nội dung form."}
           </p>
         )}
       </section>
@@ -484,6 +742,13 @@ export function ExtendSurveyForm({
         </div>
       )}
 
+      {needsReview && (
+        <div role="status" className="t-sub space-y-1 rounded-2xl bg-warning-soft px-4 py-3">
+          <p className="font-semibold">Cần duyệt lại</p>
+          <p>Form giữ nguyên trạng thái Đã đóng tới khi nhóm Fillback duyệt, thường trong 12 giờ (08:00–22:00).</p>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -502,14 +767,18 @@ export function ExtendSurveyForm({
         <SubmitReviewDialog
           rows={rows}
           busy={busy}
-          title={closed ? "Kiểm tra lại trước khi gia hạn" : "Kiểm tra lại trước khi thêm lượt"}
+          title={
+            needsReview ? "Kiểm tra lại trước khi gửi duyệt" : closed ? "Kiểm tra lại trước khi gia hạn" : "Kiểm tra lại trước khi thêm lượt"
+          }
           note={
-            closed
-              ? "Form mở lại ngay, không cần duyệt lại. Xu giữ trước mà chưa dùng hết sẽ về ví khi form đóng."
-              : "Số lượt và hạn chót đổi ngay, không cần duyệt lại. Xu giữ trước mà chưa dùng hết sẽ về ví khi form đóng."
+            needsReview
+              ? "Form giữ nguyên trạng thái Đã đóng tới khi nhóm Fillback duyệt, thường trong 12 giờ (08:00–22:00). Xu chỉ được giữ trước khi yêu cầu được duyệt; lúc đó ví cần đủ xu."
+              : closed
+                ? "Form mở lại ngay, không cần duyệt lại. Xu giữ trước mà chưa dùng hết sẽ về ví khi form đóng."
+                : "Số lượt và hạn chót đổi ngay, không cần duyệt lại. Xu giữ trước mà chưa dùng hết sẽ về ví khi form đóng."
           }
           confirmLabel={error?.network ? "Thử lại" : actionLabel}
-          busyLabel={closed ? "Đang gia hạn..." : "Đang thêm lượt..."}
+          busyLabel={needsReview ? "Đang gửi..." : closed ? "Đang gia hạn..." : "Đang thêm lượt..."}
           onEdit={(target) => {
             if (busy) return;
             setReview(false);

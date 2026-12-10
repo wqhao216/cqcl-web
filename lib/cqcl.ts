@@ -221,9 +221,73 @@ export function beforeMaxDeadline(now: number = Date.now()): boolean {
 /** Trạng thái tính vào giới hạn 1 form mỗi tài khoản. Khớp public.fn__active_survey_count. */
 export const ACTIVE_STATUS = ["pending_review", "open", "paused"];
 
-/** Form khác (không phải exceptId) đang chiếm suất 1 form của tài khoản, nếu có. */
-export function activeSurveyOf<T extends { id: string; status: string }>(list: T[], exceptId?: string | null): T | null {
-  return list.find((s) => ACTIVE_STATUS.includes(s.status) && s.id !== exceptId) ?? null;
+/** Form khác (không phải exceptId) đang chiếm suất 1 form của tài khoản, nếu có.
+ *  Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt cũng chiếm suất. */
+export function activeSurveyOf<T extends { id: string; status: string; extension_pending?: unknown }>(
+  list: T[],
+  exceptId?: string | null,
+): T | null {
+  return list.find((s) => (ACTIVE_STATUS.includes(s.status) || !!s.extension_pending) && s.id !== exceptId) ?? null;
+}
+
+/** Batch GH2: phần người đăng sửa khi gia hạn kèm duyệt lại (chỉ các trường thay đổi). Khớp fn__extension_changes. */
+export type ExtensionChanges = {
+  title?: string;
+  declared_minutes?: number;
+  target_criteria?: Criteria;
+  screening_questions?: { id: string; text: string; pass_answer: boolean }[];
+  has_attention_check?: boolean;
+  allowed_reject_reasons?: string[];
+};
+/** Batch GH2: yêu cầu gia hạn đang chờ duyệt. */
+export type ExtensionPending = {
+  id: string;
+  created_at: string;
+  add_turns: number;
+  new_deadline: string;
+  changes: ExtensionChanges;
+};
+/** Batch GH2: yêu cầu gia hạn gần nhất đã có kết quả (duyệt, trả về, từ chối, đã rút). */
+export type ExtensionLast = ExtensionPending & {
+  status: "approved" | "returned" | "rejected" | "cancelled";
+  review_note: string | null;
+  reviewed_at: string | null;
+  objective_changed: boolean;
+  new_objective: string | null;
+};
+
+/** Batch GH2: tên các trường sửa được khi gia hạn kèm duyệt lại, theo thứ tự hiển thị. */
+export const EXTENSION_FIELD_LABEL: Record<keyof ExtensionChanges, string> = {
+  title: "Tiêu đề",
+  declared_minutes: "Thời lượng",
+  target_criteria: "Ai được điền",
+  screening_questions: "Câu sàng lọc",
+  has_attention_check: "Câu kiểm tra chú ý",
+  allowed_reject_reasons: "Lượt bị từ chối nếu",
+};
+
+/** Batch GH2: một giá trị của phần sửa nội dung, dạng chữ để so trước và sau. */
+export function extensionValueText(key: keyof ExtensionChanges, v: unknown): string {
+  switch (key) {
+    case "title":
+      return (v as string | null) || "Chưa đặt tên";
+    case "declared_minutes": {
+      const m = v as number | null;
+      return m ? `${m} phút (${lengthTier(m).name}, ${pointsFor(m)} xu / lượt)` : "chưa đặt";
+    }
+    case "target_criteria":
+      return criteriaText(v as Criteria | null);
+    case "screening_questions": {
+      const qs = (v as { text: string; pass_answer: boolean }[] | null) ?? [];
+      return qs.length ? qs.map((q) => `${q.text} (đạt: ${q.pass_answer ? "Có" : "Không"})`).join(" · ") : "Không có";
+    }
+    case "has_attention_check":
+      return v ? "Có" : "Không";
+    case "allowed_reject_reasons": {
+      const rs = (v as string[] | null) ?? [];
+      return rs.length ? rs.map((r) => REJECT_REASON[r] ?? r).join("; ") : "Không có";
+    }
+  }
 }
 
 export type MySurvey = {
@@ -268,6 +332,11 @@ export type MySurvey = {
   extensions?: number;
   /** Số lượt chờ duyệt quá 48 giờ mà người đăng chưa dán mã kể từ lúc đó. Còn lượt như vậy thì chưa mở lại form đã đóng được. */
   stale_pending?: number;
+  // Batch GH2: gia hạn kèm sửa nội dung
+  /** Lượt chưa có quyết định: đang điền còn giờ, chờ duyệt, chờ vận hành. Còn lượt thì chưa sửa người điền, sàng lọc, chất lượng được. */
+  undecided_turns?: number;
+  extension_pending?: ExtensionPending | null;
+  extension_last?: ExtensionLast | null;
 };
 
 // Batch CQ1 "Có qua có lại" (fn_reciprocity_for_me). Không có danh tính người kia: chỉ form và số lượt.

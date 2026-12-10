@@ -409,6 +409,69 @@ export type Database = {
           },
         ]
       }
+      survey_extensions: {
+        Row: {
+          add_turns: number
+          before_close_reason: Database["public"]["Enums"]["close_reason"] | null
+          before_deadline: string | null
+          before_status: Database["public"]["Enums"]["survey_status"]
+          before_turns_needed: number | null
+          created_at: string
+          estimated_minutes: number | null
+          held: number
+          id: string
+          kind: string
+          new_deadline: string | null
+          new_turns_needed: number
+          objective_changed: boolean
+          points_per_turn: number
+          poster_id: string
+          result: Json
+          status: string
+          survey_id: string
+        }
+        Insert: {
+          add_turns: number
+          before_close_reason?: Database["public"]["Enums"]["close_reason"] | null
+          before_deadline?: string | null
+          before_status: Database["public"]["Enums"]["survey_status"]
+          before_turns_needed?: number | null
+          created_at?: string
+          estimated_minutes?: number | null
+          held: number
+          id: string
+          kind?: string
+          new_deadline?: string | null
+          new_turns_needed: number
+          objective_changed?: boolean
+          points_per_turn: number
+          poster_id: string
+          result?: Json
+          status?: string
+          survey_id: string
+        }
+        Update: {
+          add_turns?: number
+          before_close_reason?: Database["public"]["Enums"]["close_reason"] | null
+          before_deadline?: string | null
+          before_status?: Database["public"]["Enums"]["survey_status"]
+          before_turns_needed?: number | null
+          created_at?: string
+          estimated_minutes?: number | null
+          held?: number
+          id?: string
+          kind?: string
+          new_deadline?: string | null
+          new_turns_needed?: number
+          objective_changed?: boolean
+          points_per_turn?: number
+          poster_id?: string
+          result?: Json
+          status?: string
+          survey_id?: string
+        }
+        Relationships: []
+      }
       surveys: {
         Row: {
           ack_72h_rule: boolean
@@ -423,7 +486,9 @@ export type Database = {
           excluded_emails: string[]
           expected_points: number | null
           form_key: string | null
+          form_keys: string[] | null
           form_url: string | null
+          google_public_id: string | null
           has_attention_check: boolean
           id: string
           last_paste_at: string | null
@@ -459,7 +524,9 @@ export type Database = {
           excluded_emails?: string[]
           expected_points?: number | null
           form_key?: string | null
+          form_keys?: never
           form_url?: string | null
+          google_public_id?: string | null
           has_attention_check?: boolean
           id?: string
           last_paste_at?: string | null
@@ -495,7 +562,9 @@ export type Database = {
           excluded_emails?: string[]
           expected_points?: number | null
           form_key?: string | null
+          form_keys?: never
           form_url?: string | null
+          google_public_id?: string | null
           has_attention_check?: boolean
           id?: string
           last_paste_at?: string | null
@@ -708,6 +777,18 @@ export type Database = {
       fn_accept_turns: { Args: { p_turn_ids: string[] }; Returns: Json }
       fn_complete_onboarding: { Args: never; Returns: Json }
       fn_discard_survey: { Args: { p_survey_id: string }; Returns: Json }
+      fn_extend_survey: {
+        Args: {
+          p_add_turns: number
+          p_confirm_accepting?: boolean
+          p_deadline: string
+          p_estimated_minutes?: number | null
+          p_objective?: string | null
+          p_request_id: string
+          p_survey_id: string
+        }
+        Returns: Json
+      }
       fn_gen_turn_code: { Args: never; Returns: string }
       fn_my_duplicate_form: {
         Args: { p_exclude?: string | null; p_form_url: string; p_relay_form_id?: string | null }
@@ -720,6 +801,10 @@ export type Database = {
       fn_refresh_survey_status: {
         Args: { p_survey_id: string }
         Returns: undefined
+      }
+      fn_set_survey_public_id: {
+        Args: { p_public_id: string | null; p_survey_id: string }
+        Returns: Json
       }
       fn_report_submitted: { Args: { p_turn_id: string }; Returns: Json }
       fn_start_turn: {

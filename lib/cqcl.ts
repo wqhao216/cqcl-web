@@ -212,6 +212,12 @@ export const PAID_ENABLED = process.env.NEXT_PUBLIC_PAID_ENABLED === "true";
 export const ROBOT_ENABLED = !!process.env.NEXT_PUBLIC_ROBOT_EMAIL;
 /** Trạng thái form mua được Gói Tăng tốc (còn hạn chót). Khớp fn__create_boost_order (Batch B1a). */
 export const BUYABLE_STATUS = ["open", "paused"];
+/** Batch GH1: trạng thái form gia hạn được (thêm lượt, lùi hạn chót). Khớp fn_extend_survey. */
+export const EXTENDABLE_STATUS = ["open", "paused", "closed"];
+/** Còn gia hạn được theo thời gian: chưa qua hạn chót muộn nhất của pilot. */
+export function beforeMaxDeadline(now: number = Date.now()): boolean {
+  return now < new Date(MAX_DEADLINE).getTime();
+}
 /** Trạng thái tính vào giới hạn 1 form mỗi tài khoản. Khớp public.fn__active_survey_count. */
 export const ACTIVE_STATUS = ["pending_review", "open", "paused"];
 
@@ -252,6 +258,16 @@ export type MySurvey = {
   // Phần 6: điền ngay trên Fillback
   fill_mode?: "link" | "relay";
   relay_form_id?: string | null;
+  // Batch GH1: gia hạn form
+  points_per_turn?: number | null;
+  /** Lượt đang giữ suất trong quỹ: đang điền còn giờ, chờ duyệt, chờ vận hành, tranh chấp, mới bị từ chối còn khiếu nại được. */
+  inflight?: number;
+  opened_at?: string | null;
+  closed_at?: string | null;
+  /** Số lần đã gia hạn. */
+  extensions?: number;
+  /** Số lượt chờ duyệt quá 48 giờ mà người đăng chưa dán mã kể từ lúc đó. Còn lượt như vậy thì chưa mở lại form đã đóng được. */
+  stale_pending?: number;
 };
 
 // Batch CQ1 "Có qua có lại" (fn_reciprocity_for_me). Không có danh tính người kia: chỉ form và số lượt.

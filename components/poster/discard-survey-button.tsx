@@ -3,6 +3,7 @@
 // Batch FD1: bỏ form Nháp hoặc Trả về (fn_discard_survey). Form đã bỏ biến mất khỏi danh sách của người đăng,
 // không sửa, không gửi duyệt được nữa và không còn chặn form khác cùng link. Database không xóa dòng, không đụng xu.
 // Dùng ở thẻ form trong /poster/surveys và trang sửa /poster/surveys/[id].
+// Batch GH1: trang Gia hạn dùng để bỏ form nháp cùng link, rồi quay lại chính trang Gia hạn (redirectTo).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -12,10 +13,13 @@ export function DiscardSurveyButton({
   surveyId,
   title,
   className,
+  redirectTo = "/poster/surveys",
 }: {
   surveyId: string;
   title: string | null;
   className?: string;
+  /** Trang mở sau khi bỏ form. Mặc định danh sách Form của tôi. */
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -37,7 +41,7 @@ export function DiscardSurveyButton({
     try {
       await rpc<{ result: string }>(createClient(), "fn_discard_survey", { p_survey_id: surveyId });
       setOpen(false);
-      router.push("/poster/surveys");
+      router.push(redirectTo);
       router.refresh();
     } catch (e) {
       setError((e as Error).message);

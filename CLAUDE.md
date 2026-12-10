@@ -49,7 +49,15 @@ Form
   (4) chạy thử, chốt t trong 3 đến 15 phút;
   (5) chủ đề rủi ro thấp, không hỏi thông tin nhạy cảm;
   (6) tiêu chí đúng phân khúc sinh viên, câu sàng lọc, lý do từ chối và câu bẫy rõ ràng.
-- Khi form đang mở, người đăng được sửa mô tả, lùi hạn chót (vẫn trong giới hạn 15/12) và tăng số lượt Free nếu đủ xu. Muốn đổi link, thời lượng hay tiêu chí thì đóng form, tạo form mới.
+
+Gia hạn form (Batch GH1, Hạo chốt 10/12)
+- Form Đang mở, Tạm dừng hoặc Đã đóng: người đăng thêm lượt, lùi hạn chót (trong giới hạn 15/12), sửa mô tả mà không cần duyệt lại.
+- Form Đã đóng mở lại ngay khi gia hạn; tính vào luật 1 form; không mở lại khi còn lượt chờ quá 48 giờ chưa đối soát.
+- Mục tiêu mới của form đã đóng = lượt đã duyệt + lượt đang giữ suất + lượt thêm. Giữ trước đúng (lượt thêm × xu mỗi lượt).
+- Link form và cách điền không đổi khi gia hạn. Gói Tăng tốc của đợt trước không sống lại.
+- Tạo form mới cùng link với form đã đóng của chính mình bị chặn, hướng sang Gia hạn (FB029).
+- Người đã gửi câu trả lời cho cùng Google Form ở bất kỳ đợt nào, của bất kỳ người đăng nào, không điền lại được (FB028). Người chỉ giữ chỗ rồi hết giờ thì thấy lại form.
+- Sửa tiêu đề, thời lượng, người điền, câu sàng lọc: cần duyệt lại (Batch GH2, chưa làm).
 
 Lượt và đối soát
 - Bắt đầu: tạo mã 6 ký tự, giữ chỗ 60 phút, khóa xu của lượt trong quỹ form.

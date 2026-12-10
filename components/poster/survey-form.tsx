@@ -14,6 +14,9 @@
 // số lượt hay tiêu chí.
 // Batch FD1: bấm Kiểm tra thì cảnh báo sớm nếu tài khoản đã có form cùng link (fn_my_duplicate_form). Gửi duyệt bị
 // chặn vì trùng link (FB025, FB026, FB027) thì hiện câu báo của database kèm nút tới form cũ. Chặn thật ở database.
+// Batch GH1: form cùng link của chính mình đã đóng thì hướng sang Gia hạn form cũ (FB029): hiện thẻ "Gia hạn form cũ"
+// dưới bước 1, chặn Gửi duyệt nhưng vẫn lưu nháp được. Lưu form thì ghi thêm mã công khai của Google Form
+// (fn_set_survey_public_id) để link forms.gle và link dài của cùng một form nhận ra nhau.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -105,8 +108,14 @@ function toggle<T>(list: T[], v: T): T[] {
 }
 
 type ActiveForm = { id: string; title: string | null; status: string };
-/** Batch FD1: form cùng link của chính tài khoản (fn_my_duplicate_form). */
-type DupForm = { id: string; title: string | null; status: string };
+/** Batch FD1: form cùng link của chính tài khoản (fn_my_duplicate_form). Batch GH1: có cả form đã đóng. */
+type DupForm = { id: string; title: string | null; status: string; opened_at?: string | null; closed_at?: string | null };
+
+/** Batch GH1: ngày theo giờ Việt Nam, ví dụ "08/12/2026". */
+function vnDay(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  return new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
+}
 
 const ONE_FORM_RULE = "Mỗi tài khoản chỉ có 1 form chờ duyệt, đang mở hoặc tạm dừng.";
 /** Batch ED1: thời gian hoàn tác sau khi gửi duyệt (giây) */
@@ -187,7 +196,8 @@ export function SurveyForm({
   const [undoError, setUndoError] = useState<string | null>(null);
   // Batch FD1: cảnh báo form cùng link lúc bấm Kiểm tra; nút tới form cũ khi gửi duyệt bị chặn vì trùng link
   const [dupWarn, setDupWarn] = useState<DupForm | null>(null);
-  const [dupBlock, setDupBlock] = useState<{ id: string; close: boolean } | null>(null);
+  // Batch GH1: extend = form cũ đã đóng, nút dẫn tới trang Gia hạn
+  const [dupBlock, setDupBlock] = useState<{ id: string; close: boolean; extend?: boolean } | null>(null);
 
   useEffect(() => {
     if (submittedAt === null) return;
@@ -256,7 +266,8 @@ export function SurveyForm({
       const d = await res.json();
       if (!res.ok) return setInspect({ kind: "error", text: d.error ?? "Không kiểm tra được link." });
       // Batch FD1: chỉ cảnh báo, không chặn. Lỗi mạng thì bỏ qua cảnh báo.
-      void findDuplicate(link, d.relay ? String(d.formId ?? "") || null : null).then(setDupWarn);
+      // Batch GH1: gửi mã Google Form cả khi không điền trên Fillback, để link forms.gle và link dài nhận ra nhau.
+      void findDuplicate(link, d.formId ? String(d.formId) : null).then(setDupWarn);
       // Batch FM1: gợi ý cách điền. Giữ cách đang chọn (hoặc cách đã lưu của form đang sửa) nếu còn dùng được,
       // không thì theo gợi ý. Nhờ vậy bấm "Kiểm tra lại" sau khi sửa câu mã không đổi lựa chọn của người đăng.
       const adv: FillAdvice | null = d.advice ?? null;
@@ -303,6 +314,11 @@ export function SurveyForm({
     return dupWarn && ["pending_review", "open", "paused"].includes(dupWarn.status) ? dupWarn : null;
   }
 
+  /** Batch GH1: form cùng link của chính mình đã đóng. Gửi duyệt bị chặn (FB029), hướng sang Gia hạn form cũ. */
+  function closedDup(): DupForm | null {
+    return dupWarn?.status === "closed" ? dupWarn : null;
+  }
+
   // Kiểm tra trước khi gửi duyệt. Nhận số lượt làm tham số vì nút "Gửi duyệt với N lượt"
   // gửi ngay với N, khi state turns chưa kịp đổi (xem onSubmit).
   function problemsFor(t: number): Problem[] {
@@ -316,6 +332,11 @@ export function SurveyForm({
           dup.status === "pending_review"
             ? `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang chờ duyệt. Bạn sửa form cũ thay vì gửi form này: rút form cũ về Nháp để sửa, hoặc bỏ form này`
             : `Form này trùng link với form “${dup.title || "Chưa đặt tên"}” đang ${dup.status === "open" ? "mở" : "tạm dừng"}. Bạn đóng form cũ trước rồi gửi duyệt form này`,
+      });
+    else if (closedDup())
+      p.push({
+        text: `Bạn đã đăng form này trước đây (“${closedDup()!.title || "Chưa đặt tên"}”, đã đóng). Gia hạn form cũ thay vì gửi form mới`,
+        target: "buoc-link",
       });
     else if (activeForm) p.push({ text: `Bạn đang có form “${activeForm.title || "Chưa đặt tên"}”. ${ONE_FORM_RULE} Form này chỉ lưu nháp được` });
     if (!/^https:\/\/\S+$/i.test(formUrl.trim())) p.push({ text: "Chưa có link form", target: "buoc-link" });
@@ -375,6 +396,9 @@ export function SurveyForm({
       p_relay_form_id: inspect.kind === "relay" && relayChosen ? inspect.formId : null,
       p_traps: trapsOn ? traps : [],
     });
+    // Batch GH1: mã công khai của Google Form (từ lần Kiểm tra gần nhất, null nếu không có) để so trùng form.
+    // Lỗi thì bỏ qua: không chặn lưu form.
+    await rpc(supabase, "fn_set_survey_public_id", { p_survey_id: id, p_public_id: formId }).catch(() => undefined);
     return id;
   }
 
@@ -407,7 +431,10 @@ export function SurveyForm({
       setShortage(null);
       setMessage({ kind: "error", text: p.map((x) => x.text).join(" · ") });
       const dup = activeDup();
-      setDupBlock(dup ? { id: dup.id, close: dup.status !== "pending_review" } : null);
+      const closed = closedDup();
+      setDupBlock(
+        dup ? { id: dup.id, close: dup.status !== "pending_review" } : closed ? { id: closed.id, close: false, extend: true } : null,
+      );
       // Batch FM1: cuộn tới phần của lỗi đầu tiên có chỗ sửa (ví dụ bước 2 Cách điền)
       const target = p.find((x) => x.target)?.target;
       if (target) setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -426,13 +453,17 @@ export function SurveyForm({
     setMessage(null);
     // Gửi từ thẻ thiếu xu: giữ thẻ để hiện "Đang gửi duyệt..." trên chính nó tới khi có kết quả
     if (!quick) setShortage(null);
+    // Batch GH1: id form vừa lưu, để nhánh FB029 bỏ chính form này khi tìm form cũ đã đóng
+    let savedId: string | null = surveyId;
     try {
       const id = await save(overrideTurns);
+      savedId = id;
       const supabase = createClient();
       // Kiểm tra lại giới hạn 1 form ngay lúc gửi (trang có thể đã mở từ lâu hoặc mở ở tab khác).
       // Database vẫn chặn bằng FB005; kiểm tra trước ở đây để báo sớm, không phải chờ lỗi từ database.
       // Batch FD1: có form cùng link thì để database báo đúng lý do trùng link (FB025, FB026), không báo luật 1 form.
-      const dup = await findDuplicate(formUrl.trim(), inspect.kind === "relay" && relayChosen ? inspect.formId : null, id);
+      // Batch GH1: có form cùng link đã đóng thì database báo FB029 (hướng sang Gia hạn).
+      const dup = await findDuplicate(formUrl.trim(), formId, id);
       const other = dup ? null : activeSurveyOf(await rpc<MySurvey[]>(supabase, "fn_my_surveys"), id);
       if (other) {
         setShortage(null);
@@ -478,6 +509,15 @@ export function SurveyForm({
         // FB025 với form cũ đang mở hoặc tạm dừng: việc cần làm là đóng form cũ. Còn lại: mở form cũ để sửa hoặc rút lại.
         if (oldId && code !== "FB027") setDupBlock({ id: oldId, close: code === "FB025" && !/chờ duyệt/.test(text) });
         setMessage({ kind: "error", text: `Đã lưu nháp. ${text}` });
+      } else if (code === "FB029") {
+        // Batch GH1: form cùng link của chính mình đã đóng. Hiện thẻ "Gia hạn form cũ" theo id database trả về.
+        const oldId = (e as RpcError).detail;
+        setMessage({ kind: "error", text: `Đã lưu nháp. ${(e as Error).message}` });
+        if (oldId) {
+          setDupBlock({ id: oldId, close: false, extend: true });
+          const found = await findDuplicate(formUrl.trim(), formId, savedId);
+          setDupWarn(found?.id === oldId ? found : { id: oldId, title: null, status: "closed" });
+        }
       } else {
         setMessage({ kind: "error", text: (e as Error).message });
       }
@@ -631,7 +671,7 @@ export function SurveyForm({
           Nhóm Fillback mở thử form và duyệt trong 12 giờ (08:00–22:00). Khi form được mở, {needed} xu được giữ trước cho các lượt điền.
           Khi form được duyệt, bạn nhận thông báo kèm link chia sẻ để gửi bạn bè.
         </p>
-        {/* Chưa có chức năng tăng số lượt khi form đang mở (trang sửa chỉ nhận form Nháp, Trả về), nên chỉ ghi số lượt đã gửi. */}
+        {/* Form đã được duyệt thì thêm lượt ở trang Thêm lượt (Batch GH1); ở đây chỉ ghi số lượt đã gửi. */}
         {reducedTo !== null && <p className="t-sub max-w-[440px] font-semibold">Form được gửi với {reducedTo} lượt.</p>}
         <div className="flex flex-wrap items-center justify-center gap-2">
           {undoLeft > 0 && surveyId && (
@@ -730,7 +770,21 @@ export function SurveyForm({
           </div>
         )}
 
-        {dupWarn && (
+        {dupWarn?.status === "closed" && (
+          <div role="status" className="t-sub space-y-3 rounded-2xl bg-warning-soft px-4 py-3">
+            <p>
+              {vnDay(dupWarn.opened_at) ? `Bạn đã đăng form này ngày ${vnDay(dupWarn.opened_at)}.` : "Bạn đã đăng form này trước đây."} Gia hạn
+              form cũ thay vì tạo form mới: người đã điền không phải điền lại, link chia sẻ giữ nguyên.
+            </p>
+            <Link
+              href={`/poster/surveys/${dupWarn.id}/extend`}
+              className="press inline-flex h-11 items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground"
+            >
+              Gia hạn form cũ
+            </Link>
+          </div>
+        )}
+        {dupWarn && dupWarn.status !== "closed" && (
           <div role="status" className="t-sub space-y-1 rounded-2xl bg-warning-soft px-4 py-3">
             <p className="font-semibold">Bạn đã có form cùng link này. Sửa form cũ thay vì tạo form mới.</p>
             <p>
@@ -1084,10 +1138,13 @@ export function SurveyForm({
       )}
       {dupBlock && (
         <Link
-          href={`/poster/surveys/${dupBlock.id}`}
-          className="press inline-flex h-11 items-center rounded-full border border-border bg-card px-5 text-[15px] font-semibold"
+          href={dupBlock.extend ? `/poster/surveys/${dupBlock.id}/extend` : `/poster/surveys/${dupBlock.id}`}
+          className={cn(
+            "press inline-flex h-11 items-center rounded-full px-5 text-[15px] font-semibold",
+            dupBlock.extend ? "bg-primary text-primary-foreground" : "border border-border bg-card",
+          )}
         >
-          {dupBlock.close ? "Đóng form cũ" : "Mở form cũ"}
+          {dupBlock.extend ? "Gia hạn form cũ" : dupBlock.close ? "Đóng form cũ" : "Mở form cũ"}
         </Link>
       )}
       {shortage && (() => {

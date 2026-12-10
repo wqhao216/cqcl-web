@@ -3,7 +3,7 @@
 // Bắt đầu điền: fn_start_turn vẫn chặn FB018). Người không phải quản trị: không gọi thêm hàm nào.
 // Batch CQ1: dải "Có qua có lại" trên khối "Hợp với bạn" và nhãn "Đã điền cho bạn" trên thẻ form của người từng
 // điền cho bạn. Không đổi thứ tự danh sách; lỗi fn_reciprocity_for_me thì ẩn cả hai.
-// Batch FL1: bộ lọc (chủ đề, chip, sắp xếp, tìm) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
+// Batch FL1, FL1b: ô tìm và nút Lọc (sắp xếp, 4 lọc cơ bản) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";

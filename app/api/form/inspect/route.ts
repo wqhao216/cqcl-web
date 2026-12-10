@@ -2,6 +2,7 @@
 // Batch FM1: mọi trường hợp đều trả thêm advice (gợi ý cách điền, lib/fill-mode.ts); khi đọc được form thì có cả
 // media (số hình, video), codeQuestion (câu Mã Fillback) và formId. Giữ nguyên các field cũ.
 // Người quản trị cũng gọi route này từ thẻ duyệt ("Xem gợi ý cách điền").
+// Batch SG1: form Google bắt đăng nhập lúc gửi → reason "signin", chỉ điền trên form gốc, kèm cách tắt cài đặt.
 import { NextResponse } from "next/server";
 import { adviseFillMode, summarizeMedia } from "@/lib/fill-mode";
 import { isGoogleFormUrl } from "@/lib/form-schema";
@@ -35,7 +36,8 @@ export async function POST(request: Request) {
   const media = summarizeMedia(s.items);
   const codeQuestion = s.codeQuestion ?? null;
   if (s.blockers.length) {
-    const reason = s.blockers.includes("upload") ? "upload" : "unreadable";
+    // Batch SG1: "signin" (Google bắt đăng nhập lúc gửi) đứng trước "upload": sửa cài đặt là gỡ được ngay
+    const reason = s.blockers.includes("signin") ? "signin" : s.blockers.includes("upload") ? "upload" : "unreadable";
     return NextResponse.json({
       platform: "google", relay: false, reason, reasonText: READ_REASON[reason],
       title: s.title, description: s.description, questionCount: s.questionCount, estimatedMinutes: s.estimatedMinutes,

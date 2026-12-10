@@ -42,7 +42,7 @@ export type FormSchema = {
   askEmail: boolean;
   sections: FormSection[];
   items: FormItem[];
-  blockers: string[];         // lý do không gửi hộ được (rỗng = gửi hộ được)
+  blockers: string[];         // lý do không gửi hộ được (rỗng = gửi hộ được): upload, signin (Batch SG1), type_<số>…
   questionCount: number;
   estimatedMinutes: number;
   /** Batch FM1: câu Mã Fillback (null: form không có câu nào giống). Bản đọc cũ trong bộ nhớ đệm có thể chưa có. */

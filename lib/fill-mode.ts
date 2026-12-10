@@ -30,7 +30,21 @@ export const READ_REASON: Record<string, string> = {
   network: "Không kết nối được tới Google, bạn thử lại sau ít phút.",
   upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
   shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
+  // Batch SG1: form mở được không cần đăng nhập, nhưng Google bắt đăng nhập lúc bấm Gửi
+  signin:
+    "Google Form đang bắt người điền đăng nhập tài khoản Google lúc bấm Gửi (thường do bật “Giới hạn ở 1 câu trả lời” hoặc “Thu thập địa chỉ email: Đã xác minh”), nên Fillback không gửi hộ câu trả lời được.",
 };
+
+/**
+ * Batch SG1: cách tắt các cài đặt khiến Google bắt đăng nhập lúc gửi. Dùng chung cho gợi ý khi bấm Kiểm tra link,
+ * thẻ duyệt của người quản trị và thông báo gửi người đăng (bản SQL trong migration sg1 giữ cùng nội dung).
+ */
+export const SIGNIN_FIX =
+  "Vào Google Form → Cài đặt → Câu trả lời: tắt “Giới hạn ở 1 câu trả lời”; ở “Thu thập địa chỉ email” chọn “Không thu thập”; nếu form chỉ cho người trong trường hoặc tổ chức trả lời thì tắt giới hạn đó.";
+
+/** Batch SG1: câu báo người điền khi form điền trên Fillback bị Google bắt đăng nhập lúc gửi. */
+export const SIGNIN_FILLER_MESSAGE =
+  "Form gốc đang yêu cầu đăng nhập Google khi gửi nên Fillback chưa gửi hộ được câu trả lời. Đây không phải lỗi của bạn: Fillback đã báo người đăng tắt cài đặt đó. Bạn không bị trừ xu, chỗ giữ sẽ tự hết hạn. Bạn điền form khác trước nhé.";
 
 const REVIEW_RETURN = "Nhóm duyệt sẽ trả về form cần đăng nhập hoặc đang đóng. Bạn sửa cài đặt rồi bấm Kiểm tra lại.";
 
@@ -38,6 +52,7 @@ const REVIEW_RETURN = "Nhóm duyệt sẽ trả về form cần đăng nhập ho
 export function blockedHint(reason?: string): string {
   if (reason === "shortlink") return "Bạn dán link đầy đủ rồi bấm Kiểm tra lại để người điền làm ngay trong app được.";
   if (reason === "closed") return "Bạn mở lại nhận câu trả lời trong Google Forms rồi bấm Kiểm tra lại.";
+  if (reason === "signin") return `${SIGNIN_FIX} Sau đó bấm Kiểm tra lại để người điền làm ngay trên Fillback được.`;
   if (reason === "login" || reason === "upload")
     return "Bạn tắt cài đặt đó (hoặc bỏ câu tải tệp) rồi bấm Kiểm tra lại để người điền làm ngay trong app được.";
   return "Bạn có thể bấm Kiểm tra lại sau ít phút.";
@@ -64,7 +79,7 @@ export function summarizeMedia(items: FormItem[]): MediaSummary {
 export type AdviceInput = {
   platform: "google" | "other";
   readable: boolean;
-  /** Mã lý do trong READ_REASON (login, closed, upload, unreadable, shortlink…) */
+  /** Mã lý do trong READ_REASON (login, signin, closed, upload, unreadable, shortlink…) */
   blockReason?: string;
   media?: MediaSummary;
 };
@@ -80,6 +95,8 @@ export function adviseFillMode(input: AdviceInput): FillAdvice {
     const reason = input.blockReason ?? "unreadable";
     const reasons = [READ_REASON[reason] ?? READ_REASON.unreadable];
     if (reason === "login" || reason === "upload" || reason === "closed") reasons.push(REVIEW_RETURN);
+    // Batch SG1: link vẫn mở được, chỉ lúc gửi mới cần đăng nhập, nên form gốc vẫn dùng được (người điền tự đăng nhập)
+    if (reason === "signin") reasons.push("Bạn vẫn đăng được bằng cách Điền trên form gốc: người điền đăng nhập Google rồi gửi.");
     return { relayAvailable: false, recommended: "link", strength: "required", reasons, fixHint: blockedHint(reason) };
   }
   const m = input.media ?? { images: 0, optionImages: 0, videos: 0, laterSectionImages: false };

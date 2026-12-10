@@ -6,6 +6,7 @@
 // Batch FM1: bước 2 và 3 theo cách điền người đăng chọn ở bước 2 của bộ sửa, lấy trạng thái từ checklist
 // "Chuẩn bị form gốc" (components/poster/link-mode-checklist.tsx).
 import { useState } from "react";
+import { SIGNIN_FIX } from "@/lib/fill-mode";
 import type { FormItem } from "@/lib/form-schema";
 import { reviewSteps, type FillMode } from "@/lib/review-checklist";
 import { cn } from "@/lib/utils";
@@ -80,6 +81,9 @@ export function evaluate(x: SelfCheckInput): Check[] {
   if (readable) c1 = { state: "ok" };
   else if (x.inspectKind === "blocked" && x.blockedReason === "login")
     c1 = { state: "warn", note: "Form đang bắt đăng nhập Google. Vào Cài đặt của form, tắt Giới hạn 1 câu trả lời và giới hạn trong tổ chức." };
+  // Batch SG1: link mở được nhưng Google bắt đăng nhập lúc bấm Gửi
+  else if (x.inspectKind === "blocked" && x.blockedReason === "signin")
+    c1 = { state: "warn", note: `Google bắt người điền đăng nhập lúc bấm Gửi. ${SIGNIN_FIX}` };
   else if (x.inspectKind === "idle" || x.inspectKind === "checking" || x.inspectKind === "error")
     c1 = { state: "warn", note: "Bấm Kiểm tra link ở bước 1." };
   else c1 = { state: "confirm", note: "Mở link ở tab ẩn danh, không đăng nhập vẫn thấy form." };

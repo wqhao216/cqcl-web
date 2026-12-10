@@ -1,7 +1,7 @@
 // Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
 // lượt có cờ và lượt chưa khớp mã quá 72 giờ. Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
 // Batch AD1: ngay dưới "Việc cần làm" là "Tất cả form" (fn_admin_list_surveys, chỉ xem).
-// Batch EX1: dưới "Tất cả form" là "Xuất dữ liệu (CSV)" (/api/admin/export, fn_admin_export).
+// Batch EX1: nút "Xuất dữ liệu" (dropdown 9 loại CSV) ở góc phải tiêu đề (/api/admin/export, fn_admin_export).
 // Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
@@ -60,7 +60,10 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="t-lt">Quản trị</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="t-lt">Quản trị</h1>
+          <AdminExport />
+        </div>
         <p className="t-sub c2">
           Số liệu thực tế của đợt thử nghiệm, không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed. Có thể dùng trực tiếp cho báo cáo.
         </p>
@@ -173,8 +176,6 @@ async function Body() {
       />
 
       <AdminAllSurveys surveys={allSurveys ?? []} />
-
-      <AdminExport />
 
       <AdminOrders orders={orders} />
 

@@ -46,6 +46,9 @@ export function RelayForm({
   useEffect(() => {
     onLoadedRef.current = onLoaded;
   }, [onLoaded]);
+  // Batch MB2: neo đầu form, và lý do cần cuộn. Chỉ cuộn sau khi bấm Tiếp hoặc Quay lại, không cuộn lúc form vừa tải.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const scrollAfter = useRef<"next" | "back" | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -71,6 +74,34 @@ export function RelayForm({
 
   const cur = history[history.length - 1];
   const items = useMemo(() => (schema ? schema.items.filter((i) => i.section === cur) : []), [schema, cur]);
+
+  // Batch MB2: cuộn SAU khi phần mới đã vẽ xong.
+  // Không có hàm dọn (cleanup) để chạy đúng cả khi React StrictMode chạy effect 2 lần lúc npm run dev:
+  // jump() tự kiểm tra rootRef, component đã gỡ thì không làm gì.
+  useEffect(() => {
+    const why = scrollAfter.current;
+    if (!why) return;
+    scrollAfter.current = null;
+    const phone = window.matchMedia("(max-width: 1023px)").matches;
+    if (!phone) {
+      // Máy tính: giữ đúng hành vi cũ, chỉ khi bấm Tiếp, cuộn mượt lên đầu trang
+      if (why === "next") window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    // Điện thoại: đóng bàn phím trước, vì bàn phím đang mở làm khung nhìn đổi cỡ và cắt ngang lần cuộn
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement) focused.blur();
+    const jump = () => {
+      const el = rootRef.current;
+      if (!el) return;
+      // 72 = thanh đầu trang dính 64px (app/s/[slug] và khung app) + 8px khoảng thở
+      const top = el.getBoundingClientRect().top + window.scrollY - 72;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+    };
+    window.requestAnimationFrame(jump);
+    // Bàn phím đóng xong khoảng 300ms sau: cuộn lại một lần nữa cho chắc
+    window.setTimeout(jump, 350);
+  }, [history]);
 
   if (loadError) {
     return (
@@ -187,7 +218,7 @@ export function RelayForm({
     else {
       const path = [...history, next];
       setHistory(path);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollAfter.current = "next"; // Batch MB2: cuộn trong useEffect sau khi phần mới đã vẽ
       // Batch RL2: hiện phần mới ngay, ảnh tải sau. Ảnh đã có thì không tải lại.
       const needs = schema!.items.some((it) => it.section === next && hasMissingImage(it));
       if (imageSteps && needs && imageState[next] !== "loading") void loadSectionImages(path);
@@ -199,7 +230,7 @@ export function RelayForm({
 
   return (
     // Batch FM1: neo của hướng dẫn "dien-ngay" (chỉ khi điền thật, không phải bản xem thử của người đăng)
-    <div className="space-y-4" data-tour={previewUrl ? undefined : "dien-ngay-form"}>
+    <div ref={rootRef} className="space-y-4" data-tour={previewUrl ? undefined : "dien-ngay-form"}>
       <div className="space-y-2">
         {total > 1 && (
           <div className="flex items-center gap-3">
@@ -265,7 +296,10 @@ export function RelayForm({
           <button
             type="button"
             disabled={busy}
-            onClick={() => setHistory((h) => h.slice(0, -1))}
+            onClick={() => {
+              scrollAfter.current = "back"; // Batch MB2: điện thoại cũng lên đầu form khi quay lại phần trước
+              setHistory((h) => h.slice(0, -1));
+            }}
             className="press inline-flex h-12 items-center rounded-full border border-border bg-card px-6 text-[15px] font-semibold disabled:opacity-50"
           >
             Quay lại

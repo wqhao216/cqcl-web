@@ -3,15 +3,15 @@
 // Bắt đầu điền: fn_start_turn vẫn chặn FB018). Người không phải quản trị: không gọi thêm hàm nào.
 // Batch CQ1: dải "Có qua có lại" trên khối "Hợp với bạn" và nhãn "Đã điền cho bạn" trên thẻ form của người từng
 // điền cho bạn. Không đổi thứ tự danh sách; lỗi fn_reciprocity_for_me thì ẩn cả hai.
+// Batch FL1: bộ lọc (chủ đề, chip, sắp xếp, tìm) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
-import { Icon, type IconName } from "@/components/brand/icons";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
+import { ExploreList } from "@/components/explore/explore-list";
 import { ReciprocityStrip } from "@/components/reciprocity-strip";
-import { boostBonus, PAUSE_REASON, criteriaText, formatDate, lengthTier, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
-import { BOOST_LABEL } from "@/lib/boost";
+import { PAUSE_REASON, criteriaText, formatDate, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,6 +28,12 @@ type Item = {
   deadline: string | null;
   boosted?: boolean;
   fill_mode?: "link" | "relay";
+  // Batch FL1 (fn_list_surveys_for_me): chủ đề quản trị gán, mục tiêu, lượt đang chiếm chỗ, lượt đã chấp nhận.
+  // Chưa chạy migration FL1 thì không có các khóa này: giao diện tự đoán chủ đề, không hiện "còn thiếu", không có nhãn Gấp.
+  topic?: string | null;
+  turns_needed?: number | null;
+  filled?: number | null;
+  accepted?: number | null;
 };
 
 type WalletLite = { available: number; locked: number; in_funds: number } | null;
@@ -39,9 +45,6 @@ type TurnLite = { id: string; status: string; hold_until: string; title: string 
 function vnTime(iso: string): string {
   return new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }
-
-const TINTS = ["bg-butter-soft", "bg-peri-soft", "bg-peach-soft"];
-const ICONS: IconName[] = ["post", "explore", "forms"];
 
 export default function SurveysPage() {
   return (
@@ -97,18 +100,13 @@ async function Body() {
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}
         <ReciprocityStrip count={recip?.available.length ?? 0} />
-        <div className="flex items-baseline justify-between">
-          <h2 className="t-t2">Hợp với bạn</h2>
-          {items.length > 0 && <span className="t-foot c2">{items.length} form</span>}
-        </div>
         {items.length ? (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {items.map((s, i) => (
-              <SurveyRow key={s.id} s={s} i={i} helpedMe={helpedMe.has(s.id)} />
-            ))}
-          </div>
+          <ExploreList items={items} helpedMeIds={Array.from(helpedMe)} serverNow={now} />
         ) : (
-          <EmptyList />
+          <>
+            <h2 className="t-t2">Hợp với bạn</h2>
+            <EmptyList />
+          </>
         )}
       </section>
 
@@ -245,43 +243,6 @@ function FillingReminder({ t }: { t: TurnLite }) {
         Tiếp tục
       </Link>
     </div>
-  );
-}
-
-function SurveyRow({ s, i, helpedMe }: { s: Item; i: number; helpedMe: boolean }) {
-  return (
-    <Link
-      href={`/s/${s.share_slug}`}
-      data-tour={i === 0 ? "form-dau-tien" : undefined}
-      className="press shadow-soft group flex items-center gap-3.5 rounded-3xl bg-card p-3.5 pr-4 transition-shadow hover:shadow-md"
-    >
-      <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${TINTS[i % 3]}`}>
-        <Icon name={ICONS[i % 3]} size={22} />
-      </span>
-      <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="line-clamp-2 block text-[15px] font-bold leading-snug">{s.title}</span>
-        <span className="t-foot c2 block truncate">
-          Form {lengthTier(s.minutes).name.toLowerCase()} · {s.minutes} phút · {criteriaText(s.target_criteria)}
-        </span>
-        <span className="t-foot c2 block">
-          Hạn {formatDate(s.deadline)}
-          {/* Batch FM1: ghi rõ cách điền */}
-          {s.fill_mode === "relay" ? <span className="font-semibold text-success"> · điền ngay trong app</span> : " · mở form gốc"}
-        </span>
-        {helpedMe && (
-          <span className="t-cap mt-1 inline-block rounded-full bg-peach-soft px-2.5 py-0.5">Đã điền cho bạn</span>
-        )}
-      </span>
-      <span className="flex flex-none flex-col items-end gap-2">
-        <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>
-          +{s.points + (s.boosted ? boostBonus(s.points) : 0)} xu
-        </span>
-        {s.boosted && <span className="t-cap whitespace-nowrap rounded-full bg-foreground px-2 py-0.5 text-white">⚡ {BOOST_LABEL}</span>}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
-          <path d="M7 17L17 7M9 7h8v8" />
-        </svg>
-      </span>
-    </Link>
   );
 }
 

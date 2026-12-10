@@ -98,6 +98,9 @@ div.c2, a.c2 { color: hsl(var(--foreground)); background: hsl(var(--card)); bord
 .card-soft { background: rgba(255, 255, 255, 0.92); border-radius: 24px; box-shadow: 0 1px 2px rgba(27, 35, 64, 0.04), 0 8px 24px rgba(27, 35, 64, 0.06); }
 .press { transition: transform 0.12s ease-out; -webkit-tap-highlight-color: transparent; }
 .press:active { transform: scale(0.97); }
+/* Batch FL1: hàng chip cuộn ngang trên điện thoại, ẩn thanh cuộn (vẫn cuộn được bằng tay, bàn phím, con lăn) */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 
 /*
  * Quầng màu loang. Chỉ dùng cho màn hình cảm xúc: trang chào, đăng nhập, onboarding,

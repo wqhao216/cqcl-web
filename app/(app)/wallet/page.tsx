@@ -93,13 +93,13 @@ async function Body() {
             </Button>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <MiniStat icon="forms" tint="bg-peach-soft" value={w.in_funds} label="Đang giữ cho form của bạn" note="Trả lại ví nếu form đóng còn dư" />
           <MiniStat icon="lock" tint="bg-peri-soft text-peri" value={w.locked} label="Xu đang khóa" note="Chưa dùng được cho form" />
         </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[3fr,2fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr,2fr]">
         <section className="shadow-soft rounded-3xl bg-card p-6">
           <h2 className="t-hl">Lịch sử giao dịch</h2>
           {groups.length ? (

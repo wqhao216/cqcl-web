@@ -10,11 +10,14 @@
 // - Batch CQ1: trang tình trạng form có dải "Có qua có lại" (lỗi fn_reciprocity_for_me thì ẩn).
 // - Batch GH1: Đã đóng có nút chính "Gia hạn form" thay cho "+ Đăng form mới"; Đang mở, Tạm dừng có nút phụ
 //   "Thêm lượt" cạnh "Đóng form". Cả hai tới /poster/surveys/{id}/extend, ẩn khi đã qua hạn chót muộn nhất của pilot.
+// - Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút
+//   Gia hạn form. Yêu cầu bị trả về: lý do và nút "Sửa yêu cầu" (components/poster/extension-notice.tsx).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
+import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/components/poster/extension-notice";
 import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
@@ -116,13 +119,18 @@ function SurveyStatus({ s, canExtend }: { s: MySurvey; canExtend: boolean }) {
   const needed = s.turns_needed ?? 0;
   const pct = needed ? Math.min(100, Math.round((s.accepted / needed) * 100)) : 0;
   const hasProgress = live || s.status === "closed";
+  // Batch GH2: yêu cầu gia hạn đang chờ duyệt (form vẫn Đã đóng)
+  const extPending = s.status === "closed" && !!s.extension_pending;
+  const returnedReq = extensionOutcome(s)?.status === "returned";
 
   return (
     <div className="space-y-4">
       <section className="card-soft space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="line-clamp-2 text-[17px] font-bold leading-snug">{s.title || "Form chưa có tiêu đề"}</p>
-          <span className="t-cap flex-none rounded-full bg-muted px-2.5 py-1">{SURVEY_STATUS[s.status] ?? s.status}</span>
+          <span className={`t-cap flex-none rounded-full px-2.5 py-1 ${extPending ? "bg-peri-soft" : "bg-muted"}`}>
+            {extPending ? EXTENSION_PENDING_LABEL : (SURVEY_STATUS[s.status] ?? s.status)}
+          </span>
         </div>
         {hasProgress ? (
           <div className="space-y-2">
@@ -223,7 +231,8 @@ function SurveyStatus({ s, canExtend }: { s: MySurvey; canExtend: boolean }) {
             Form đã đóng vì {s.close_reason ? (CLOSE_REASON[s.close_reason] ?? s.close_reason) : "không rõ lý do"}.
             {s.pending > 0 ? ` Còn ${s.pending} lượt chờ bạn xem.` : " Xu còn thừa đã trả về ví của bạn."}
           </p>
-          {canExtend && (
+          <ExtensionNotice s={s} canExtend={canExtend} />
+          {canExtend && !extPending && !returnedReq && (
             <>
               <p className="t-sub c2">Cần thêm câu trả lời? Gia hạn form này: người đã điền không thấy lại form, link chia sẻ giữ nguyên.</p>
               <Link

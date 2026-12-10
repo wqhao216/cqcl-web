@@ -7,6 +7,7 @@
 import { Suspense } from "react";
 import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
 import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/account/admin-queues";
+import type { QueueExtension } from "@/components/account/admin-extension-card";
 import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminOrders } from "@/components/account/admin-orders";
 import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
@@ -145,7 +146,7 @@ async function Body() {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
   // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
-  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys, recip] = await Promise.all([
+  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys, recip, qExtensions] = await Promise.all([
     rpc<AdminBoostOrder[]>(supabase, "fn_admin_list_orders", { p_limit: 200 }).catch(() => [] as AdminBoostOrder[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
@@ -159,6 +160,8 @@ async function Body() {
     rpc<AdminSurveyRow[]>(supabase, "fn_admin_list_surveys").catch(() => [] as AdminSurveyRow[]),
     // Batch CQ1: lỗi (ví dụ chưa chạy migration CQ1) thì ẩn thẻ "Có qua có lại"
     rpc<ReciprocityStats>(supabase, "fn_admin_reciprocity_stats").catch(() => null),
+    // Batch GH2: yêu cầu gia hạn kèm sửa nội dung. Chưa chạy migration GH2 thì coi như rỗng
+    rpc<QueueExtension[]>(supabase, "fn_admin_queue_extensions").catch(() => [] as QueueExtension[]),
   ]);
   const decidedDisputes = disputes.filter((d) => d.status !== "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
@@ -172,6 +175,7 @@ async function Body() {
         unmatched={qUnmatched}
         ops={qOps}
         disputes={qDisputes}
+        extensions={qExtensions}
         duplicates={Object.fromEntries((allSurveys ?? []).map((x) => [x.id, x.duplicates ?? []]))}
       />
 

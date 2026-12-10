@@ -2,6 +2,8 @@
 // Batch CQ1: dải "Có qua có lại" trên danh sách (lỗi fn_reciprocity_for_me thì ẩn).
 // Batch GH1: form đã đóng có nút chính "Gia hạn form", form đang mở hoặc tạm dừng có nút phụ "Thêm lượt", cùng dẫn tới
 // /poster/surveys/{id}/extend. Qua hạn chót muộn nhất của pilot thì ẩn hai nút này.
+// Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút Gia hạn
+// form. Yêu cầu bị trả về: lý do và nút "Sửa yêu cầu" (components/poster/extension-notice.tsx).
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -13,6 +15,7 @@ import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
+import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/components/poster/extension-notice";
 import { Button } from "@/components/ui/button";
 import {
   CLOSE_REASON,
@@ -58,6 +61,7 @@ function hint(s: MySurvey, canExtend: boolean): string {
       if (s.accepted === 0) return "Chưa có ai điền. Bấm Sao chép link rồi gửi vào nhóm lớp, Zalo, Facebook.";
       return s.form_connected ? "Robot đang tự đối soát. Tiếp tục chia sẻ link để đủ lượt." : "Chưa có lượt mới. Kết nối robot để không phải đối soát tay.";
     case "closed":
+      if (s.extension_pending) return "Yêu cầu gia hạn đang chờ nhóm Fillback duyệt. Bạn chưa cần làm gì.";
       if (s.pending > 0) return `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.`;
       return canExtend
         ? "Form đã đóng. Cần thêm câu trả lời? Bấm Gia hạn form, người đã điền sẽ không phải điền lại."
@@ -120,16 +124,18 @@ async function List() {
         const editable = ["draft", "returned"].includes(s.status);
         const needed = s.turns_needed ?? 0;
         const pct = needed ? Math.min(100, Math.round((s.accepted / needed) * 100)) : 0;
-        const st = STATUS_STYLE[s.status] ?? STATUS_STYLE.draft;
+        // Batch GH2: yêu cầu gia hạn chờ duyệt hiện như form chờ duyệt
+        const extPending = s.status === "closed" && !!s.extension_pending;
+        const st = extPending ? STATUS_STYLE.pending_review : (STATUS_STYLE[s.status] ?? STATUS_STYLE.draft);
         const running = s.status === "open" || s.status === "paused";
-        const extendClosed = canExtend && s.status === "closed";
+        const extendClosed = canExtend && s.status === "closed" && !extPending && extensionOutcome(s)?.status !== "returned";
         return (
           <article key={s.id} className="card-soft flex flex-col gap-4 p-5">
             <div className="flex items-start justify-between gap-3">
               <p className="line-clamp-2 text-[16px] font-bold leading-snug">{s.title || "Form chưa có tiêu đề"}</p>
               <span className={`t-cap inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 ${st.chip}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
-                {SURVEY_STATUS[s.status] ?? s.status}
+                {extPending ? EXTENSION_PENDING_LABEL : (SURVEY_STATUS[s.status] ?? s.status)}
               </span>
             </div>
 
@@ -139,6 +145,7 @@ async function List() {
             {s.status === "rejected" && s.review_note && <p className="t-sub rounded-2xl bg-destructive/10 px-4 py-2.5 text-destructive">Lý do: {s.review_note}</p>}
             {s.status === "paused" && s.paused_reason && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {PAUSE_REASON[s.paused_reason]}</p>}
             {s.status === "closed" && s.close_reason && <p className="t-foot c2">Đã đóng vì {CLOSE_REASON[s.close_reason]}</p>}
+            <ExtensionNotice s={s} canExtend={canExtend} />
 
             {live ? (
               <div className="space-y-2">

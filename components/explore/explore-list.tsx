@@ -136,7 +136,9 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
     const onlyQ = writeFilter({ ...readFilter(new URLSearchParams(synced)), q: "" }) === writeFilter({ ...filter, q: "" });
     const t = setTimeout(() => {
       setSynced(nextKey);
-      window.history.replaceState(null, "", nextKey ? `/surveys?${nextKey}` : "/surveys");
+      // Đường dẫn hiện tại (trên trang Khám phá là /surveys), chỉ thay phần ?…
+      const path = window.location.pathname;
+      window.history.replaceState(null, "", nextKey ? `${path}?${nextKey}` : path);
     }, onlyQ ? URL_DELAY_TYPING : 0);
     return () => clearTimeout(t);
   }, [showBar, nextKey, synced, filter]);
@@ -163,6 +165,14 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
     }, TRACK_DELAY);
     return () => clearTimeout(t);
   }, [active, shown.length, rows.length]);
+
+  // Hàng chip cuộn ngang trên điện thoại: chip đang bật nằm khuất (mở link có sẵn chủ đề "Khác", bấm chip ở mép màn)
+  // thì cuộn NGANG trong hàng cho chip hiện ra. Không cuộn trang.
+  const chipRow = useRef<HTMLDivElement>(null);
+  const topicRow = useRef<HTMLDivElement>(null);
+  const chipsKey = filter.chips.join(",");
+  useEffect(() => revealPressed(chipRow.current), [chipsKey, showBar]);
+  useEffect(() => revealPressed(topicRow.current), [filter.topic, showBar]);
 
   function update(next: Partial<FilterState>) {
     touched.current = true;
@@ -214,7 +224,7 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               >
                 <circle cx="11" cy="11" r="7" />
@@ -228,7 +238,11 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
                 onChange={(e) => update({ q: e.target.value })}
                 placeholder="Tìm theo tên form"
                 aria-label="Tìm form theo tên"
-                className="h-11 w-full rounded-full border border-border bg-card pl-10 pr-10 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:appearance-none"
+                className={cn(
+                  "h-11 w-full rounded-full border border-border bg-card pl-9 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+                  // Chừa chỗ cho nút × chỉ khi có chữ, để chữ gợi ý không bị cắt ở màn 360px
+                  filter.q ? "pr-10" : "pr-3",
+                )}
               />
               {filter.q && (
                 <button
@@ -248,7 +262,7 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
                 value={filter.sort}
                 onChange={(e) => update({ sort: e.target.value as SortKey })}
                 aria-label="Sắp xếp"
-                className="h-11 max-w-[9.5rem] appearance-none truncate rounded-full border border-border bg-card pl-4 pr-8 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[400px]:max-w-none"
+                className="h-11 max-w-[9.5rem] appearance-none truncate rounded-full border border-border bg-card pl-3.5 pr-7 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring min-[400px]:max-w-none min-[400px]:pl-4 min-[400px]:pr-8"
               >
                 {SORTS.map((s) => (
                   <option key={s.key} value={s.key}>
@@ -265,7 +279,7 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 min-[400px]:right-3"
                 aria-hidden
               >
                 <path d="M6 9l6 6 6-6" />
@@ -274,7 +288,7 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
           </div>
 
           {chipList.length > 0 && (
-            <div role="group" aria-label="Lọc nhanh" className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
+            <div ref={chipRow} role="group" aria-label="Lọc nhanh" className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
               {chipList.map((c) => {
                 const on = filter.chips.includes(c.key);
                 return (
@@ -297,7 +311,7 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
             </div>
           )}
 
-          <div role="group" aria-label="Chủ đề" className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
+          <div ref={topicRow} role="group" aria-label="Chủ đề" className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible">
             <TopicChip on={filter.topic === null} onClick={() => pickTopic(null)} label="Tất cả chủ đề" />
             {topicList.map((t) => (
               <TopicChip
@@ -331,6 +345,18 @@ export function ExploreList({ items, helpedMeIds, serverNow }: Props) {
       )}
     </div>
   );
+}
+
+/** Cuộn ngang hàng chip cho chip đang bật cuối cùng nằm trọn trong tầm nhìn. Hàng không tràn (máy tính) thì không làm gì. */
+function revealPressed(row: HTMLElement | null) {
+  if (!row || row.scrollWidth <= row.clientWidth) return;
+  const pressed = row.querySelectorAll<HTMLElement>('[aria-pressed="true"]');
+  const on = pressed[pressed.length - 1];
+  if (!on) return;
+  const r = row.getBoundingClientRect();
+  const b = on.getBoundingClientRect();
+  if (b.left < r.left) row.scrollLeft -= r.left - b.left + 16;
+  else if (b.right > r.right) row.scrollLeft += b.right - r.right + 16;
 }
 
 function TopicChip({ on, onClick, label, count }: { on: boolean; onClick: () => void; label: string; count?: number }) {

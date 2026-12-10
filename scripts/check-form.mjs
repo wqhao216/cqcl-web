@@ -8,7 +8,7 @@
 // Kết quả lưu trong thư mục kiem-tra-form/: ket-qua.md, form-N.html (trang form), form-N-gui-thu.html (trang Google trả về).
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { fetchFormPage, looksAccepted, missingRequired, parseHtml, toViewUrl, trapCandidates } from "./relay-lib.mjs";
+import { SIGNIN_FIX, fetchFormPage, looksAccepted, missingRequired, parseHtml, toViewUrl, trapCandidates } from "./relay-lib.mjs";
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const REASON = {
@@ -111,7 +111,10 @@ for (let n = 0; n < links.length; n++) {
   for (const it of s.items) kinds[it.kind] = (kinds[it.kind] ?? 0) + 1;
   const jumps = s.items.reduce((k, it) => k + (it.options ?? []).filter((o) => o.goTo !== null && o.goTo !== undefined).length, 0);
   const imgs = s.items.filter((it) => it.image !== null && it.image !== undefined).length;
-  row.read = s.blockers.length ? `⚠️ đọc được, nhưng có câu không gửi hộ được (${s.blockers.join(", ")}) → dùng mã lượt` : "✅ điền trong app được";
+  // Batch SG1: Google bắt đăng nhập lúc bấm Gửi (Giới hạn ở 1 câu trả lời, thu email đã xác minh…)
+  row.read = s.blockers.includes("signin")
+    ? "⚠️ Google bắt đăng nhập lúc bấm Gửi (Giới hạn ở 1 câu trả lời hoặc thu email đã xác minh) → không điền trên Fillback được, chỉ điền trên form gốc. Cách sửa: " + SIGNIN_FIX
+    : s.blockers.length ? `⚠️ đọc được, nhưng có câu không gửi hộ được (${s.blockers.join(", ")}) → dùng mã lượt` : "✅ điền trong app được";
   row.detail = `${s.questionCount} câu hỏi · ${s.sections.length} phần · ~${s.estimatedMinutes} phút · ${jumps} lựa chọn chuyển phần · ${imgs} mục có ảnh · ${trapCandidates(s.items).length} câu làm câu bẫy được · loại: ${Object.entries(kinds).map(([k, v]) => `${k} ${v}`).join(", ")}`;
   console.log(row.read);
   console.log(row.detail);

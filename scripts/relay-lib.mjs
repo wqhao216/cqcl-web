@@ -1,5 +1,6 @@
-// TỰ SINH từ lib/form-schema.ts + lib/gform-public.ts + lib/gform-sections.ts (đúng bộ đọc và gửi hộ của app). Đừng sửa tay.
+// TỰ SINH bằng scripts/gen-relay-lib.mjs từ lib/form-schema.ts + lib/fill-mode.ts + lib/gform-public.ts + lib/gform-sections.ts (đúng bộ đọc và gửi hộ của app). Đừng sửa tay.
 // Dùng cho scripts/check-form.mjs, scripts/check-form-images.mjs chạy thử trên máy có mạng tới Google.
+// ---- lib/form-schema.ts ----
 // Cấu trúc form dùng chung cho: điền trên Fillback, chọn câu bẫy, chấm câu bẫy (server và robot).
 // Không chứa đáp án câu bẫy: đáp án chỉ nằm trong database và server.
 /** Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác. */
@@ -110,10 +111,159 @@ export function withSectionImages(schema, images, replace = false) {
     });
     return { ...schema, items };
 }
+// ---- lib/fill-mode.ts ----
+// Batch FM1: chọn cách người điền làm form (fill mode). Hàm thuần, không gọi mạng: dùng được ở server
+// (app/api/form/inspect/route.ts) và trình duyệt (components/poster/survey-form.tsx, link-mode-checklist.tsx).
+//   relay: điền ngay trên Fillback (câu trả lời gửi hộ về Google Form)
+//   link:  điền trên form gốc, dùng Mã Fillback
+// Luật gợi ý Hạo chốt 10/12 (CLAUDE.md, mục "Cách điền"): form có hình hoặc video thì đề xuất form gốc.
+/** Lý do Fillback không đọc được Google Form (chuyển từ lib/gform-public.ts, file đó xuất lại hằng này). */
+export const READ_REASON = {
+    login: "Form đang bắt người điền đăng nhập Google (thường do giới hạn trong trường/tổ chức, bật “Giới hạn 1 câu trả lời” hoặc thu email đã xác minh).",
+    closed: "Form đang tắt nhận câu trả lời.",
+    unreadable: "Fillback chưa đọc được form này.",
+    not_found: "Link không phải Google Form hoặc form không tồn tại.",
+    network: "Không kết nối được tới Google, bạn thử lại sau ít phút.",
+    upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
+    shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
+    // Batch SG1: form mở được không cần đăng nhập, nhưng Google bắt đăng nhập lúc bấm Gửi
+    signin: "Google Form đang bắt người điền đăng nhập tài khoản Google lúc bấm Gửi (thường do bật “Giới hạn ở 1 câu trả lời” hoặc “Thu thập địa chỉ email: Đã xác minh”), nên Fillback không gửi hộ câu trả lời được.",
+};
+/**
+ * Batch SG1: cách tắt các cài đặt khiến Google bắt đăng nhập lúc gửi. Dùng chung cho gợi ý khi bấm Kiểm tra link,
+ * thẻ duyệt của người quản trị và thông báo gửi người đăng (bản SQL trong migration sg1 giữ cùng nội dung).
+ */
+export const SIGNIN_FIX = "Vào Google Form → Cài đặt → Câu trả lời: tắt “Giới hạn ở 1 câu trả lời”; ở “Thu thập địa chỉ email” chọn “Không thu thập”; nếu form chỉ cho người trong trường hoặc tổ chức trả lời thì tắt giới hạn đó.";
+/** Batch SG1: câu báo người điền khi form điền trên Fillback bị Google bắt đăng nhập lúc gửi. */
+export const SIGNIN_FILLER_MESSAGE = "Form gốc đang yêu cầu đăng nhập Google khi gửi nên Fillback chưa gửi hộ được câu trả lời. Đây không phải lỗi của bạn: Fillback đã báo người đăng tắt cài đặt đó. Bạn không bị trừ xu, chỗ giữ sẽ tự hết hạn. Bạn điền form khác trước nhé.";
+const REVIEW_RETURN = "Nhóm duyệt sẽ trả về form cần đăng nhập hoặc đang đóng. Bạn sửa cài đặt rồi bấm Kiểm tra lại.";
+/** Gợi ý cách gỡ, theo lý do Fillback chưa đọc được form (chuyển từ survey-form.tsx). */
+export function blockedHint(reason) {
+    if (reason === "shortlink")
+        return "Bạn dán link đầy đủ rồi bấm Kiểm tra lại để người điền làm ngay trong app được.";
+    if (reason === "closed")
+        return "Bạn mở lại nhận câu trả lời trong Google Forms rồi bấm Kiểm tra lại.";
+    if (reason === "signin")
+        return `${SIGNIN_FIX} Sau đó bấm Kiểm tra lại để người điền làm ngay trên Fillback được.`;
+    if (reason === "login" || reason === "upload")
+        return "Bạn tắt cài đặt đó (hoặc bỏ câu tải tệp) rồi bấm Kiểm tra lại để người điền làm ngay trong app được.";
+    return "Bạn có thể bấm Kiểm tra lại sau ít phút.";
+}
+/** Đếm hình và video của form (mục đã đọc được). */
+export function summarizeMedia(items) {
+    let images = 0;
+    let optionImages = 0;
+    let videos = 0;
+    let laterSectionImages = false;
+    for (const it of items) {
+        const hasImage = (it.image !== null && it.image !== undefined) || it.kind === "image";
+        const hasOptionImage = (it.options ?? []).some((o) => o.image !== null && o.image !== undefined);
+        const hasVideo = !!it.video || it.kind === "video";
+        if (hasImage)
+            images++;
+        if (hasOptionImage)
+            optionImages++;
+        if (hasVideo)
+            videos++;
+        if (it.section > 0 && (hasImage || hasOptionImage || hasVideo))
+            laterSectionImages = true;
+    }
+    return { images, optionImages, videos, laterSectionImages };
+}
+/** Gợi ý cách điền theo kết quả bấm Kiểm tra. Luật xét đúng thứ tự (superprompt FM1, mục 1b). */
+export function adviseFillMode(input) {
+    // 1. Form ngoài Google
+    if (input.platform === "other") {
+        return { relayAvailable: false, recommended: "link", strength: "required", reasons: ["Form ngoài Google chỉ điền được trên form gốc."] };
+    }
+    // 2. Google Form không đọc được hoặc không gửi hộ được
+    if (!input.readable) {
+        const reason = input.blockReason ?? "unreadable";
+        const reasons = [READ_REASON[reason] ?? READ_REASON.unreadable];
+        if (reason === "login" || reason === "upload" || reason === "closed")
+            reasons.push(REVIEW_RETURN);
+        // Batch SG1: link vẫn mở được, chỉ lúc gửi mới cần đăng nhập, nên form gốc vẫn dùng được (người điền tự đăng nhập)
+        if (reason === "signin")
+            reasons.push("Bạn vẫn đăng được bằng cách Điền trên form gốc: người điền đăng nhập Google rồi gửi.");
+        return { relayAvailable: false, recommended: "link", strength: "required", reasons, fixHint: blockedHint(reason) };
+    }
+    const m = input.media ?? { images: 0, optionImages: 0, videos: 0, laterSectionImages: false };
+    // 3, 4. Có hình hoặc video
+    if (m.images > 0 || m.optionImages > 0 || m.videos > 0) {
+        const parts = [];
+        if (m.images)
+            parts.push(`${m.images} hình`);
+        if (m.optionImages)
+            parts.push(`${m.optionImages} câu chọn bằng hình`);
+        if (m.videos)
+            parts.push(`${m.videos} video`);
+        const media = m.videos && !m.images && !m.optionImages ? "video" : m.videos ? "hình và video" : "hình";
+        return {
+            relayAvailable: true,
+            recommended: "link",
+            strength: m.optionImages > 0 || m.videos > 0 ? "strong" : "normal",
+            reasons: [
+                `Form có ${parts.join(", ")}.`,
+                `Trên Fillback, ${media} có thể tải chậm hoặc không hiện${m.laterSectionImages ? ", nhất là ở phần sau" : ""}. Người điền thấy đủ ${media} khi làm trên form gốc.`,
+            ],
+        };
+    }
+    // 5. Chỉ có chữ
+    return {
+        relayAvailable: true,
+        recommended: "relay",
+        strength: "normal",
+        reasons: ["Form chỉ có chữ, điền ngay trên Fillback nhanh nhất và bạn khỏi đối soát."],
+    };
+}
+/** Lời khuyên khi kiểm tra link lỗi và người đăng chọn "Đăng bằng mã lượt, không cần kiểm tra". */
+export const UNCHECKED_ADVICE = {
+    relayAvailable: false,
+    recommended: "link",
+    strength: "required",
+    reasons: ["Fillback chưa kiểm tra được link này."],
+};
+/** Link điền sẵn mã cho form gốc. fn_start_turn thay CQCLCODE bằng mã lượt (ràng buộc surveys_prefill_has_placeholder). */
+export function buildPrefillUrl(formId, entry) {
+    return `https://docs.google.com/forms/d/e/${formId}/viewform?usp=pp_url&entry.${entry}=CQCLCODE`;
+}
+/** Link do buildPrefillUrl tạo (để phân biệt với link điền sẵn cũ người đăng tự dán, kiểu "legacy"). */
+export const AUTO_PREFILL_RE = /^https:\/\/docs\.google\.com\/forms\/d\/e\/[A-Za-z0-9_-]{20,}\/viewform\?usp=pp_url&entry\.\d+=CQCLCODE$/;
+export function codeQuestionStatus(formRead, q) {
+    if (!formRead)
+        return "manual";
+    if (!q)
+        return "missing";
+    if (!q.exactName)
+        return "fix_name";
+    if (q.kind !== "short" || !q.required)
+        return "fix_kind";
+    return "ok";
+}
+/** Giá trị code_question của sự kiện fill_mode_choice. */
+export function codeStatusForTrack(s) {
+    return s === "fix_kind" || s === "fix_name" ? "fix" : s;
+}
+/** Chữ thường, bỏ dấu tiếng Việt (đ → d). */
+function fold(s) {
+    return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+}
+/** Tiêu đề gần giống câu Mã Fillback (bỏ dấu, chữ thường, chứa "ma fillback" hoặc "fillback code"). */
+export function isLooseCodeTitle(title) {
+    const t = fold(title).replace(/\s+/g, " ");
+    return t.includes("ma fillback") || t.includes("fillback code");
+}
+export const FILL_MODE_LABEL = {
+    relay: "Điền ngay trên Fillback",
+    link: "Điền trên form gốc",
+};
+// ---- lib/gform-public.ts ----
 // Đọc Google Form công khai và gửi hộ câu trả lời (chỉ chạy trên server).
 // Google không công bố hai cơ chế này: Fillback đọc dữ liệu form nhúng trong trang viewform
 // (FB_PUBLIC_LOAD_DATA_) và gửi câu trả lời tới /formResponse giống trình duyệt.
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
+// Batch SG1: form mở được không cần đăng nhập nhưng Google bắt đăng nhập lúc bấm Gửi (Giới hạn ở 1 câu trả lời,
+// thu email đã xác minh…) → blocker "signin": không điền trên Fillback được, chỉ điền trên form gốc.
 export const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const KIND = {
     0: "short", 1: "paragraph", 2: "radio", 3: "dropdown", 4: "checkbox", 5: "scale", 6: "text",
@@ -223,6 +373,15 @@ export function imageUrlsByItem(html) {
 }
 const hasImageBlob = (x) => arr(x).some((v) => typeof v === "string" && v.includes("IMAGE"));
 const LOGIN_WALL = /accounts\.google\.com(?:\/|&#47;)ServiceLogin|class="sign-in-button|class="document-root loading"/;
+/**
+ * Batch SG1: trang form có cờ Google bắt đăng nhập lúc bấm Gửi. Hai cờ nằm trong HTML trang viewform:
+ *   data-sign-in-to-continue="true"            → cần đăng nhập mới gửi được (gặp khi bật "Giới hạn ở 1 câu trả lời")
+ *   data-email-from-recipient-required="true"  → "Thu thập địa chỉ email: Đã xác minh"
+ * Form bình thường không có hai thuộc tính này. Fillback gửi hộ không đăng nhập nên Google từ chối câu trả lời.
+ */
+export function requiresSignIn(html) {
+    return /data-sign-in-to-continue="true"|data-email-from-recipient-required="true"/.test(html);
+}
 export function parseHtml(html, finalUrl) {
     const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
     if (!m) {
@@ -263,6 +422,11 @@ export function parseHtml(html, finalUrl) {
     const sections = [{ id: null, title: "", description: null, goTo: null }];
     const items = [];
     const blockers = new Set();
+    // Batch SG1: vẫn đọc hết cấu trúc form (để dùng cho form gốc: câu Mã Fillback, số câu, thời lượng), chỉ chặn gửi hộ
+    if (requiresSignIn(html))
+        blockers.add("signin");
+    // Batch FM1: câu Mã Fillback (ưu tiên câu đúng tên; câu gần giống chỉ ghi khi chưa thấy câu đúng tên)
+    let codeQuestion = null;
     for (const raw of rawItems) {
         const it = arr(raw);
         const id = String(it[0] ?? "");
@@ -274,10 +438,17 @@ export function parseHtml(html, finalUrl) {
             sections.push({ id, title, description, goTo: goToIndex(it[5]) });
             continue;
         }
-        // Câu "Mã Fillback" do robot thêm trước đây: không cần khi điền trên Fillback
-        if (/^(mã fillback|mã cqcl)$/i.test(title.trim()))
-            continue;
         const section = sections.length - 1;
+        // Câu "Mã Fillback": không hiện khi điền trên Fillback (server tự gửi mã lượt vào câu này, Batch FM1).
+        // Ghi lại trước khi bỏ qua để biết form gốc đã có câu mã chưa, đúng dạng chưa.
+        if (/^(mã fillback|mã cqcl)$/i.test(title.trim())) {
+            if (!codeQuestion?.exactName)
+                codeQuestion = codeQuestionOf(entries, type, section, true);
+            continue;
+        }
+        if (!codeQuestion && type !== 6 && type !== 11 && type !== 12 && isLooseCodeTitle(title)) {
+            codeQuestion = codeQuestionOf(entries, type, section, false);
+        }
         let kind = KIND[type] ?? "unknown";
         const e0 = arr(entries[0]);
         const base = {
@@ -345,8 +516,31 @@ export function parseHtml(html, finalUrl) {
             blockers: [...blockers],
             questionCount,
             estimatedMinutes,
+            codeQuestion,
         },
     };
+}
+/** Batch FM1: thông tin câu Mã Fillback từ dữ liệu thô của mục. */
+function codeQuestionOf(entries, type, section, exactName) {
+    const e0 = arr(entries[0]);
+    return {
+        entry: e0[0] != null ? String(e0[0]) : null,
+        kind: KIND[type] ?? "unknown",
+        required: entries.some((e) => arr(e)[2] === 1),
+        section,
+        exactName,
+    };
+}
+/**
+ * Batch FM1: thêm mã lượt vào câu "Mã Fillback" khi điền trên Fillback. Câu này bị bỏ khỏi items nên người điền
+ * không thấy; nếu là câu bắt buộc mà không gửi kèm, Google có thể từ chối câu trả lời. Chỉ áp dụng câu đúng tên
+ * (exactName) có entry. Trả bản sao, không sửa answers gốc. Gọi SAU cleanRelayInput (client không tự gửi được câu này).
+ */
+export function withCodeAnswer(schema, answers, code) {
+    const q = schema.codeQuestion;
+    if (!q?.exactName || !q.entry || !code)
+        return answers;
+    return { ...answers, [q.entry]: [code] };
 }
 /** Lỗi câu bắt buộc trong các phần đã đi qua (Google cũng kiểm tra lại). */
 export function missingRequired(schema, answers, pages) {
@@ -414,7 +608,11 @@ export function appendAnswers(body, schema, answers, other) {
         }
     }
 }
-/** Gửi hộ câu trả lời về Google Form. Trả về true khi Google nhận. */
+/**
+ * Gửi hộ câu trả lời về Google Form. ok = true khi Google nhận.
+ * Batch SG1: Google từ chối thì `signin` cho biết có phải vì Google bắt đăng nhập lúc gửi không
+ * (bị chuyển sang trang đăng nhập, hoặc trang Google trả lại có cờ đăng nhập).
+ */
 export async function submitToGoogle(schema, answers, other, pages, fbzx) {
     const body = new URLSearchParams();
     appendAnswers(body, schema, answers, other);
@@ -431,7 +629,13 @@ export async function submitToGoogle(schema, answers, other, pages, fbzx) {
         body: body.toString(),
     });
     const text = await res.text();
-    return { ok: res.status === 200 && looksAccepted(text), status: res.status };
+    // Bị chuyển sang trang đăng nhập Google: trang đó không có FB_PUBLIC_LOAD_DATA_ nên looksAccepted sẽ tưởng là đã nhận.
+    // Phải coi là CHƯA nhận, không thì lượt bị ghi đã gửi trong khi Google không có câu trả lời.
+    const toLogin = /accounts\.google\.com|ServiceLogin/i.test(res.url || "");
+    const ok = !toLogin && res.status === 200 && looksAccepted(text);
+    if (ok)
+        return { ok, status: res.status };
+    return { ok, status: res.status, signin: toLogin || requiresSignIn(text) };
 }
 /** Trang Google trả về sau khi gửi: trang xác nhận có link "Gửi câu trả lời khác" (usp=form_confirm).
  *  Câu trả lời không hợp lệ thì Google trả lại chính form để sửa (có FB_PUBLIC_LOAD_DATA_, không có trang xác nhận). */
@@ -440,15 +644,7 @@ export function looksAccepted(html) {
         return true;
     return !/FB_PUBLIC_LOAD_DATA_/.test(html);
 }
-export const READ_REASON = {
-    login: "Form đang bắt người điền đăng nhập Google (thường do giới hạn trong trường/tổ chức, bật “Giới hạn 1 câu trả lời” hoặc thu email đã xác minh).",
-    closed: "Form đang tắt nhận câu trả lời.",
-    unreadable: "Fillback chưa đọc được form này.",
-    not_found: "Link không phải Google Form hoặc form không tồn tại.",
-    network: "Không kết nối được tới Google, bạn thử lại sau ít phút.",
-    upload: "Form có câu tải tệp lên, cần đăng nhập Google.",
-    shortlink: "Fillback chưa mở được link rút gọn forms.gle này. Vui lòng dán link đầy đủ của form (bắt đầu bằng docs.google.com/forms).",
-};
+// ---- lib/gform-sections.ts ----
 // Batch RL2: lấy link ảnh của một phần sau phần đầu, đúng lúc người điền bấm "Tiếp" (chỉ chạy trên server).
 // Google chỉ vẽ HTML của phần đang mở và dữ liệu JSON không có link ảnh. Muốn thấy ảnh phần 2, 3… phải đi qua từng
 // phần giống trình duyệt: POST /formResponse kèm continue=1 và câu trả lời THẬT của người điền cho phần đó.
@@ -581,6 +777,10 @@ function answersOfSection(schema, answers, s) {
         for (const r of it.rows ?? [])
             keep.add(r.entry);
     }
+    // Batch FM1: câu "Mã Fillback" không nằm trong items; route đã thêm mã (withCodeAnswer) thì gửi kèm ở đúng phần của nó
+    const code = schema.codeQuestion;
+    if (code?.exactName && code.entry && code.section === s)
+        keep.add(code.entry);
     const out = {};
     for (const [k, v] of Object.entries(answers))
         if (keep.has(k))

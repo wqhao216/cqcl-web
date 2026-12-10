@@ -3,6 +3,7 @@
 // Batch FM1: nút "Xem gợi ý cách điền" trong thẻ duyệt form của người quản trị.
 // Gọi lại /api/form/inspect với link form (người quản trị đã đăng nhập), hiện số hình, video, câu Mã Fillback,
 // Fillback đề xuất gì và người đăng chọn gì. Chỉ đọc, không đổi database.
+// Batch SG1: người đăng chọn điền trên Fillback mà form không gửi hộ được thì hiện cảnh báo đỏ và cách sửa.
 import { useState } from "react";
 import { FILL_MODE_LABEL, codeQuestionStatus, type FillAdvice, type FillMode, type MediaSummary } from "@/lib/fill-mode";
 import type { CodeQuestion } from "@/lib/form-schema";
@@ -59,6 +60,8 @@ export function FillAdviceCheck({ formUrl, chosen }: { formUrl: string; chosen: 
 
   const m = r.media;
   const differ = r.advice.recommended !== chosen;
+  // Batch SG1: người đăng chọn điền trên Fillback nhưng Fillback không gửi hộ được (bắt đăng nhập lúc gửi, tải tệp…)
+  const relayBroken = chosen === "relay" && !r.advice.relayAvailable;
   return (
     <div className="t-sub space-y-1.5 rounded-2xl bg-muted/60 px-4 py-3">
       <p>
@@ -70,6 +73,12 @@ export function FillAdviceCheck({ formUrl, chosen }: { formUrl: string; chosen: 
         {differ && <span className="font-semibold text-warning"> · Người đăng chọn khác đề xuất</span>}
       </p>
       <p className="t-foot c2">{r.advice.reasons.join(" ")}</p>
+      {relayBroken && (
+        <p role="alert" className="t-foot rounded-xl bg-destructive/10 px-3 py-2 font-semibold text-destructive">
+          Người điền sẽ không gửi được câu trả lời trên Fillback. Trả về form để người đăng sửa cài đặt hoặc chọn Điền trên form gốc.
+        </p>
+      )}
+      {r.advice.fixHint && <p className="t-foot">Cách sửa: {r.advice.fixHint}</p>}
       {m && (
         <p className="t-foot">
           {m.images} hình · {m.optionImages} câu chọn bằng hình · {m.videos} video

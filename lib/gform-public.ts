@@ -2,6 +2,8 @@
 // Google không công bố hai cơ chế này: Fillback đọc dữ liệu form nhúng trong trang viewform
 // (FB_PUBLIC_LOAD_DATA_) và gửi câu trả lời tới /formResponse giống trình duyệt.
 // Form bắt đăng nhập, có câu tải tệp, hoặc đã đóng → không gửi hộ được, chuyển sang robot.
+// Batch SG1: form mở được không cần đăng nhập nhưng Google bắt đăng nhập lúc bấm Gửi (Giới hạn ở 1 câu trả lời,
+// thu email đã xác minh…) → blocker "signin": không điền trên Fillback được, chỉ điền trên form gốc.
 import { estimateItems, fillItemImages, type Answers, type CodeQuestion, type FormItem, type FormSchema, type FormSection, type QKind } from "@/lib/form-schema";
 import { READ_REASON, isLooseCodeTitle } from "@/lib/fill-mode";
 
@@ -128,6 +130,16 @@ const hasImageBlob = (x: unknown): boolean => arr(x).some((v) => typeof v === "s
 
 const LOGIN_WALL = /accounts\.google\.com(?:\/|&#47;)ServiceLogin|class="sign-in-button|class="document-root loading"/;
 
+/**
+ * Batch SG1: trang form có cờ Google bắt đăng nhập lúc bấm Gửi. Hai cờ nằm trong HTML trang viewform:
+ *   data-sign-in-to-continue="true"            → cần đăng nhập mới gửi được (gặp khi bật "Giới hạn ở 1 câu trả lời")
+ *   data-email-from-recipient-required="true"  → "Thu thập địa chỉ email: Đã xác minh"
+ * Form bình thường không có hai thuộc tính này. Fillback gửi hộ không đăng nhập nên Google từ chối câu trả lời.
+ */
+export function requiresSignIn(html: string): boolean {
+  return /data-sign-in-to-continue="true"|data-email-from-recipient-required="true"/.test(html);
+}
+
 export function parseHtml(html: string, finalUrl: string): ReadResult {
   const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
   if (!m) {
@@ -163,6 +175,8 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
   const sections: FormSection[] = [{ id: null, title: "", description: null, goTo: null }];
   const items: FormItem[] = [];
   const blockers = new Set<string>();
+  // Batch SG1: vẫn đọc hết cấu trúc form (để dùng cho form gốc: câu Mã Fillback, số câu, thời lượng), chỉ chặn gửi hộ
+  if (requiresSignIn(html)) blockers.add("signin");
   // Batch FM1: câu Mã Fillback (ưu tiên câu đúng tên; câu gần giống chỉ ghi khi chưa thấy câu đúng tên)
   let codeQuestion: CodeQuestion | null = null;
 
@@ -339,14 +353,18 @@ export function appendAnswers(body: URLSearchParams, schema: FormSchema, answers
   }
 }
 
-/** Gửi hộ câu trả lời về Google Form. Trả về true khi Google nhận. */
+/**
+ * Gửi hộ câu trả lời về Google Form. ok = true khi Google nhận.
+ * Batch SG1: Google từ chối thì `signin` cho biết có phải vì Google bắt đăng nhập lúc gửi không
+ * (bị chuyển sang trang đăng nhập, hoặc trang Google trả lại có cờ đăng nhập).
+ */
 export async function submitToGoogle(
   schema: FormSchema,
   answers: Answers,
   other: Record<string, string>,
   pages: number[],
   fbzx: string | null,
-): Promise<{ ok: boolean; status: number }> {
+): Promise<{ ok: boolean; status: number; signin?: boolean }> {
   const body = new URLSearchParams();
   appendAnswers(body, schema, answers, other);
   body.append("fvv", "1");
@@ -362,7 +380,12 @@ export async function submitToGoogle(
     body: body.toString(),
   });
   const text = await res.text();
-  return { ok: res.status === 200 && looksAccepted(text), status: res.status };
+  // Bị chuyển sang trang đăng nhập Google: trang đó không có FB_PUBLIC_LOAD_DATA_ nên looksAccepted sẽ tưởng là đã nhận.
+  // Phải coi là CHƯA nhận, không thì lượt bị ghi đã gửi trong khi Google không có câu trả lời.
+  const toLogin = /accounts\.google\.com|ServiceLogin/i.test(res.url || "");
+  const ok = !toLogin && res.status === 200 && looksAccepted(text);
+  if (ok) return { ok, status: res.status };
+  return { ok, status: res.status, signin: toLogin || requiresSignIn(text) };
 }
 
 /** Trang Google trả về sau khi gửi: trang xác nhận có link "Gửi câu trả lời khác" (usp=form_confirm).

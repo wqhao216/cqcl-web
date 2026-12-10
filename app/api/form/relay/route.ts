@@ -1,7 +1,12 @@
 // Điền ngay trên Fillback.
 //   GET  ?surveyId=…  → cấu trúc form cho người đã bắt đầu lượt (không có đáp án câu bẫy)
 //   POST { surveyId, answers, other, pages } → chấm câu bẫy, gửi hộ về Google Form, tự duyệt lượt
+// Batch SG1: Google bắt đăng nhập lúc gửi (Giới hạn ở 1 câu trả lời, thu email đã xác minh…) thì Fillback không gửi hộ
+// được. GET báo người điền ngay khi mở form (trước khi mất công điền); POST bị Google từ chối vì lý do này thì báo rõ
+// thay cho câu chung chung. Cả hai trường hợp đều nhờ database báo người đăng (fn_relay_signin_blocked, tối đa 1 lần
+// mỗi ngày mỗi form). Không đổi trạng thái lượt hay form, không đụng xu.
 import { NextResponse } from "next/server";
+import { SIGNIN_FILLER_MESSAGE } from "@/lib/fill-mode";
 import { countWrong, type Answers } from "@/lib/form-schema";
 import { missingRequired, readPublicForm, READ_REASON, submitToGoogle, withCodeAnswer } from "@/lib/gform-public";
 import { imageWalkEnabled } from "@/lib/gform-sections";
@@ -9,12 +14,35 @@ import { cleanRelayInput, relayContext as context, relayViewUrl as viewUrl } fro
 
 export const maxDuration = 30;
 
+type Ok = Exclude<Awaited<ReturnType<typeof context>>, { error: unknown }>;
+
+/**
+ * Batch SG1: nhờ database báo người đăng tắt cài đặt bắt đăng nhập. Lỗi ở đây (ví dụ chưa chạy migration sg1)
+ * không được làm hỏng câu trả lời cho người điền, nên chỉ bỏ qua.
+ */
+async function reportSignIn(c: Ok, surveyId: string) {
+  try {
+    await c.supabase.rpc("fn_relay_signin_blocked" as never, {
+      p_secret: c.secret, p_survey_id: surveyId, p_user: c.userId,
+    } as never);
+  } catch {
+    // bỏ qua
+  }
+}
+
+const signInBlocked = () => NextResponse.json({ error: SIGNIN_FILLER_MESSAGE, reason: "signin" }, { status: 409 });
+
 export async function GET(request: Request) {
   const surveyId = new URL(request.url).searchParams.get("surveyId");
   const c = await context(surveyId);
   if ("error" in c) return c.error;
   const r = await readPublicForm(viewUrl(c.ctx.relay_form_id));
   if (!r.ok) return NextResponse.json({ error: READ_REASON[r.reason] ?? "Không đọc được form." }, { status: 502 });
+  // Batch SG1: lượt đã gửi rồi thì vẫn trả form như cũ (route POST tự trả kết quả cũ, không gửi lại)
+  if (r.schema.blockers.includes("signin") && ["filling", "hold_expired"].includes(c.ctx.status)) {
+    await reportSignIn(c, surveyId!);
+    return signInBlocked();
+  }
   return NextResponse.json({
     schema: r.schema,
     // Batch RL2: ảnh phần sau lấy lúc bấm "Tiếp" qua /api/form/relay/section-images (chỉ khi RELAY_IMAGE_WALK=1)
@@ -60,7 +88,7 @@ export async function POST(request: Request) {
   }
 
   // Không ghi log câu trả lời ở bất kỳ đâu: chỉ chuyển tiếp tới Google. Lỗi mạng cũng không in nội dung.
-  let sent: { ok: boolean; status: number };
+  let sent: { ok: boolean; status: number; signin?: boolean };
   try {
     // Batch FM1: form có câu "Mã Fillback" (đã ẩn với người điền) thì gửi kèm mã lượt vào câu đó, để câu bắt buộc không
     // làm Google từ chối và người đăng vẫn thấy mã trong Sheet. Thêm SAU bước chấm câu bẫy và kiểm tra câu bắt buộc.
@@ -69,6 +97,11 @@ export async function POST(request: Request) {
     sent = { ok: false, status: 0 };
   }
   if (!sent.ok) {
+    // Batch SG1: Google từ chối vì bắt đăng nhập lúc gửi (người đăng bật cài đặt sau khi form được duyệt)
+    if (sent.signin || schema.blockers.includes("signin")) {
+      await reportSignIn(c, body.surveyId!);
+      return signInBlocked();
+    }
     return NextResponse.json(
       { error: "Google Form chưa nhận câu trả lời. Vui lòng kiểm tra các câu bắt buộc rồi gửi lại.", status: sent.status },
       { status: 502 },

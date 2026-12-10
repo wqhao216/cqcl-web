@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/brand/icons";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
 import {
@@ -575,32 +576,51 @@ export function ExtendSurveyForm({
       {/* Batch GH2: sửa nội dung form đã đóng, cần duyệt lại */}
       {edit && closed && (
         <section id="buoc-sua" className={cn(box, "scroll-mt-24")}>
+          {/* Cả phần đầu bấm được; nút tròn bên phải có mũi tên xoay khi mở */}
           <button
             type="button"
             aria-expanded={editOpen}
             aria-controls="sua-noi-dung"
             onClick={() => setEditOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 text-left"
+            className="group flex w-full min-w-0 items-start justify-between gap-4 text-left"
           >
-            <span className="t-hl">Sửa nội dung form (cần duyệt lại)</span>
-            <span className="flex flex-none items-center gap-2">
-              {needsReview && <span className="t-cap rounded-full bg-warning-soft px-3 py-1 font-semibold">Cần duyệt lại</span>}
-              <span aria-hidden className={cn("text-lg transition-transform", editOpen && "rotate-180")}>
-                ⌄
-              </span>
+            <span className="min-w-0 space-y-1">
+              <span className="t-hl block">Sửa nội dung form (cần duyệt lại)</span>
+              {needsReview ? (
+                <span className="t-cap inline-block rounded-full bg-warning-soft px-3 py-1 font-semibold">Cần duyệt lại</span>
+              ) : (
+                !editOpen && (
+                  <span className="t-foot c2 block">
+                    Tiêu đề, thời lượng, người điền, câu sàng lọc, kiểm soát chất lượng. Không sửa thì form mở lại ngay.
+                  </span>
+                )
+              )}
+            </span>
+            <span
+              className={cn(
+                "press inline-flex h-10 flex-none items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors",
+                editOpen ? "border-border bg-card group-hover:bg-muted" : "border-primary bg-primary text-primary-foreground",
+              )}
+            >
+              {editOpen ? "Thu gọn" : "Mở ra"}
+              <Icon
+                name="chevron"
+                size={18}
+                className={cn("transition-transform duration-200 motion-reduce:transition-none", editOpen ? "-rotate-90" : "rotate-90")}
+              />
             </span>
           </button>
-          {!editOpen && (
-            <p className="t-foot c2">Tiêu đề, thời lượng, người điền, câu sàng lọc, kiểm soát chất lượng. Không sửa thì form mở lại ngay.</p>
-          )}
           {editOpen && (
-            <div id="sua-noi-dung" className="space-y-5">
-              <dl className="t-sub grid gap-2 rounded-2xl bg-muted/60 p-4">
-                <div className="flex flex-wrap justify-between gap-x-3">
+            <div id="sua-noi-dung" className="min-w-0 space-y-5">
+              {/* Nhãn trên, giá trị dưới; link dài cắt bằng dấu … trong khung (không đẩy khung rộng ra) */}
+              <dl className="t-sub min-w-0 space-y-3 rounded-2xl bg-muted/60 p-4">
+                <div className="min-w-0">
                   <dt className="c2">Link form</dt>
-                  <dd className="min-w-0 truncate font-semibold">{s.form_url || "Chưa có"}</dd>
+                  <dd className="truncate font-semibold" title={s.form_url ?? undefined}>
+                    {s.form_url || "Chưa có"}
+                  </dd>
                 </div>
-                <div className="flex flex-wrap justify-between gap-x-3">
+                <div className="min-w-0">
                   <dt className="c2">Cách điền</dt>
                   <dd className="font-semibold">{FILL_MODE_LABEL[edit.fill_mode]}</dd>
                 </div>

@@ -179,6 +179,16 @@ async function Body() {
             tour="tk-ho-so"
           />
           <Row href="/wallet" icon="wallet" tint="bg-peach-soft" title="Ví xu" note="Lịch sử xu cộng, xu giữ cho form" />
+          {/* Batch MB3: điện thoại không có thanh bên nên có dòng riêng ở đây. Máy tính đã có lối tắt ở thanh bên nên ẩn. */}
+          <div className="lg:hidden">
+            <Row
+              href="/co-qua-co-lai"
+              icon="gift"
+              tint="bg-butter-soft"
+              title="Có qua có lại"
+              note="Form của người từng điền cho bạn, điền lại giúp họ"
+            />
+          </div>
           <Row href="/settings" icon="gear" tint="bg-muted" title="Cài đặt" note="Thông báo, quyền riêng tư, hỗ trợ, xem lại hướng dẫn" tour="tk-cai-dat" />
           {p?.is_admin && (
             <Row

@@ -85,7 +85,7 @@ async function Body() {
                 <h2 className="t-t2">Đang cần lượt, bạn điền được</h2>
                 <span className="t-foot c2">{r.available.length} form</span>
               </div>
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {r.available.map((s, i) => (
                   <AvailableRow key={s.survey_id} s={s} i={i} />
                 ))}
@@ -204,7 +204,7 @@ function Skeleton() {
         <div className="h-9 w-56 animate-pulse rounded-xl bg-muted" />
         <div className="h-5 w-80 max-w-full animate-pulse rounded-lg bg-muted" />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {[0, 1].map((k) => (
           <div key={k} className="h-[132px] animate-pulse rounded-3xl bg-muted" />
         ))}

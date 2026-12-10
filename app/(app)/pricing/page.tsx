@@ -177,7 +177,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 
   return (
     <>
-      <div className="mx-auto grid max-w-[880px] items-stretch gap-4 md:grid-cols-2">
+      <div className="mx-auto grid grid-cols-1 max-w-[880px] items-stretch gap-4 md:grid-cols-2">
         <PlanCard name="Cộng đồng" price="Miễn phí" note="Điền form kiếm xu, dùng xu để đăng form">
           <ul className="flex-1 space-y-3">
             <Feature>Tặng 10 xu khi tạo tài khoản</Feature>
@@ -235,7 +235,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
 
       <section className="space-y-3" data-tour="goi-hoi-dap">
         <h2 className="t-t2">Câu hỏi thường gặp</h2>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {FAQ.map(([q, a]) => (
             <details key={q} className="card-soft group p-5">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-bold">

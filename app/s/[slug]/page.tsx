@@ -167,7 +167,7 @@ async function Body({ params }: { params: Promise<{ slug: string }> }) {
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px,1fr] sm:gap-4">
+    <div className="grid grid-cols-1 gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[180px,1fr] sm:gap-4">
       <dt className="c2">{label}</dt>
       <dd className="font-medium">{children}</dd>
     </div>

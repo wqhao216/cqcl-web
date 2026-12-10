@@ -97,7 +97,7 @@ async function List() {
   return (
     <div className="space-y-3">
     <ReciprocityStrip count={recip?.available.length ?? 0} />
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {surveys.map((s) => {
         const live = ["open", "paused", "closed"].includes(s.status);
         const editable = ["draft", "returned"].includes(s.status);

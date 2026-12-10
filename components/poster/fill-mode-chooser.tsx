@@ -91,7 +91,7 @@ export function FillModeChooser({
         )}
       </div>
 
-      <div role="radiogroup" aria-label="Cách người điền làm form" className="grid gap-3 lg:grid-cols-2" data-tour="cach-dien-the">
+      <div role="radiogroup" aria-label="Cách người điền làm form" className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-tour="cach-dien-the">
         {order.map((m) => {
           const card = CARDS[m];
           const on = mode === m;

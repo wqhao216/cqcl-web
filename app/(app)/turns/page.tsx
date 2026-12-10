@@ -127,7 +127,7 @@ async function List() {
             <h2 className="t-hl">
               {g.title} <span className="c2 font-semibold">· {list.length}</span>
             </h2>
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {list.map((t) => (
                 <TurnCard key={t.id} t={t} />
               ))}
@@ -214,7 +214,7 @@ function Skeleton() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Đang tải">
       <div className="h-28 animate-pulse rounded-3xl bg-muted" />
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {[0, 1].map((k) => (
           <div key={k} className="h-48 animate-pulse rounded-3xl bg-muted" />
         ))}

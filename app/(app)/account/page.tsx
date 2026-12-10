@@ -108,7 +108,7 @@ async function Body() {
     .join(" · ");
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr,1.2fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr,1.2fr]">
       <div className="space-y-4">
         <section className="card-soft flex items-center gap-4 p-5">
           <span className="flex h-16 w-16 flex-none items-center justify-center rounded-full bg-[linear-gradient(135deg,#FFE08A,#FFC4A3)] text-2xl font-extrabold uppercase">

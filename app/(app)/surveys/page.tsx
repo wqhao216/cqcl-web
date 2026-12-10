@@ -102,7 +102,7 @@ async function Body() {
           {items.length > 0 && <span className="t-foot c2">{items.length} form</span>}
         </div>
         {items.length ? (
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {items.map((s, i) => (
               <SurveyRow key={s.id} s={s} i={i} helpedMe={helpedMe.has(s.id)} />
             ))}
@@ -148,7 +148,7 @@ function AdminOutside({ items }: { items: AdminSurveyRow[] }) {
         </div>
         <p className="t-foot c2">Chỉ người quản trị thấy khối này</p>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {items.map((s) => (
           <div key={s.id} className="flex items-center gap-3.5 rounded-3xl border border-border bg-card p-3.5 pr-4">
             <span className="min-w-0 flex-1 space-y-1">
@@ -308,7 +308,7 @@ function Skeleton() {
         <div className="h-5 w-80 max-w-full animate-pulse rounded-lg bg-muted" />
       </div>
       <div className="h-32 animate-pulse rounded-3xl bg-muted" />
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {[0, 1, 2, 3].map((k) => (
           <div key={k} className="h-[92px] animate-pulse rounded-3xl bg-muted" />
         ))}

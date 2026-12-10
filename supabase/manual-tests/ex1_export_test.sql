@@ -288,8 +288,8 @@ begin
                    and o ->> 'noi_dung' like '%***@***%' and o ->> 'noi_dung' like '%***SĐT***%'
                    and o ->> 'ly_do_tu_choi_goc' = 'code_not_found'),
     'T5: nội dung khiếu nại phải che email và SĐT';
-  assert public.fn__export_clean('a.b-c@d.vn, +84 912 345 678, 090-123-4567') = '***@***, ***SĐT***, ***SĐT***',
-    format('T5: fn__export_clean sai: %s', public.fn__export_clean('a.b-c@d.vn, +84 912 345 678, 090-123-4567'));
+  assert public.fn__export_clean('a.b-c@sub.example.test, +84 912 345 678, 090-123-4567') = '***@***, ***SĐT***, ***SĐT***',
+    format('T5: fn__export_clean sai: %s', public.fn__export_clean('a.b-c@sub.example.test, +84 912 345 678, 090-123-4567'));
 
   -- ==========================================================================
   -- T6. tong_hop

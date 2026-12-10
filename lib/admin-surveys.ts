@@ -31,6 +31,8 @@ export type AdminSurveyRow = {
   discarded_at?: string | null;
   /** Batch FD1: các form khác cùng mã form (của bất kỳ ai, trừ form đã bỏ). */
   duplicates?: AdminDuplicate[];
+  /** Batch FL1: chủ đề quản trị gán (surveys.topic). null hoặc thiếu: Khám phá tự đoán theo từ khóa. */
+  topic?: string | null;
 };
 
 /** Batch FD1: một form trùng link, chỉ quản trị thấy. */

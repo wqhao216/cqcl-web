@@ -4,8 +4,10 @@
 // Dữ liệu do trang server đọc sẵn (fn_admin_list_surveys, tối đa 300 form, không gồm form nháp).
 // Batch FD1: nhãn "Trùng link với N form khác" (bấm xem danh sách) và nhãn "Người đăng đã bỏ" (form đã bỏ, xếp cuối,
 // gồm cả form Nháp đã bỏ).
+// Batch FL1: mỗi dòng có ô chọn chủ đề (AdminTopicSelect), là thao tác duy nhất ở khối này; không đổi nút hay bộ lọc trạng thái.
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { AdminTopicSelect } from "@/components/account/admin-topic-select";
 import { DuplicateBadge } from "@/components/account/duplicate-badge";
 import { SURVEY_STATUS, criteriaText, formatDate } from "@/lib/cqcl";
 import type { AdminSurveyRow } from "@/lib/admin-surveys";
@@ -105,6 +107,8 @@ export function AdminAllSurveys({ surveys }: { surveys: AdminSurveyRow[] }) {
                 {s.is_seed && <span className="t-cap rounded-full bg-peri-soft px-2.5 py-0.5">Seed</span>}
                 {s.is_self && <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">Form của bạn</span>}
                 {s.discarded_at && <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">Người đăng đã bỏ</span>}
+                {/* Batch FL1: chủ đề hiện ở Khám phá. Sửa khi app đoán sai */}
+                <AdminTopicSelect surveyId={s.id} title={s.title} topic={s.topic ?? null} />
               </p>
               {!!s.duplicates?.length && <DuplicateBadge id={s.id} items={s.duplicates} />}
               <p className="t-foot c2">

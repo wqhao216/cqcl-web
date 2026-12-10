@@ -3,12 +3,14 @@
 // Batch AD1: ngay dưới "Việc cần làm" là "Tất cả form" (fn_admin_list_surveys, chỉ xem).
 // Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
+// Batch EX1: nút Xuất dữ liệu (CSV, ZIP) ở đầu trang.
 import { Suspense } from "react";
 import { AdminLabelsPanel } from "@/components/account/admin-labels-panel";
 import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/account/admin-queues";
 import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminOrders } from "@/components/account/admin-orders";
 import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
+import { AdminExportMenu } from "@/components/account/admin-export-menu";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { formatDate, rpc, vnd, type ReciprocityStats } from "@/lib/cqcl";
 import type { AdminBoostOrder } from "@/lib/boost";
@@ -57,11 +59,14 @@ type Feedback = { id: number; kind: string; rating: number | null; score: number
 export default function AdminPage() {
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="t-lt">Quản trị</h1>
-        <p className="t-sub c2">
-          Số liệu thực tế của đợt thử nghiệm, không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed. Có thể dùng trực tiếp cho báo cáo.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h1 className="t-lt">Quản trị</h1>
+          <p className="t-sub c2">
+            Số liệu thực tế của đợt thử nghiệm, không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed. Có thể dùng trực tiếp cho báo cáo.
+          </p>
+        </div>
+        <AdminExportMenu />
       </div>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-muted" aria-busy="true" />}>
         <Body />

@@ -1,6 +1,7 @@
 // Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
 // lượt có cờ và lượt chưa khớp mã quá 72 giờ. Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
 // Batch AD1: ngay dưới "Việc cần làm" là "Tất cả form" (fn_admin_list_surveys, chỉ xem).
+// Batch EX1: dưới "Tất cả form" là "Xuất dữ liệu (CSV)" (/api/admin/export, fn_admin_export).
 // Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).
 import { Suspense } from "react";
@@ -9,6 +10,7 @@ import { AdminQueues, type QueueDispute, type QueueTurn } from "@/components/acc
 import type { QueueSurvey } from "@/components/account/admin-review-card";
 import { AdminOrders } from "@/components/account/admin-orders";
 import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
+import { AdminExport } from "@/components/account/admin-export";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { formatDate, rpc, vnd, type ReciprocityStats } from "@/lib/cqcl";
 import type { AdminBoostOrder } from "@/lib/boost";
@@ -171,6 +173,8 @@ async function Body() {
       />
 
       <AdminAllSurveys surveys={allSurveys ?? []} />
+
+      <AdminExport />
 
       <AdminOrders orders={orders} />
 

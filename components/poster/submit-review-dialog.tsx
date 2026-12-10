@@ -3,6 +3,8 @@
 // Batch ED1: hộp thoại "Kiểm tra lại trước khi gửi". Tóm tắt các thông tin dễ sai trước khi gửi duyệt:
 // link và cách điền, thời lượng và xu mỗi lượt, số lượt, số xu cần, hạn chót, người điền, câu sàng lọc, câu kiểm tra chú ý.
 // Cùng kiểu hộp thoại với components/participant/appeal-button.tsx (lớp phủ, card-soft, role="dialog"), đóng bằng Esc.
+// Batch GH1: trang Gia hạn dùng lại hộp thoại này với tiêu đề, câu dưới tiêu đề, chữ trên nút riêng (props tùy chọn)
+// và phần children (câu báo lỗi, nút thử lại) đặt dưới bảng tóm tắt.
 import { useEffect, useRef, useState } from "react";
 
 export type ReviewRow = {
@@ -18,12 +20,22 @@ export function SubmitReviewDialog({
   busy,
   onEdit,
   onConfirm,
+  title = "Kiểm tra lại trước khi gửi",
+  note = "Sau khi được duyệt, form không sửa được thời lượng hay tiêu chí người điền. Số lượt và hạn chót thì thêm, lùi được bằng nút Thêm lượt.",
+  confirmLabel = "Gửi duyệt",
+  busyLabel = "Đang gửi...",
+  children,
 }: {
   rows: ReviewRow[];
   busy: boolean;
   /** Đóng hộp thoại; target: id phần cần cuộn tới */
   onEdit: (target?: string) => void;
   onConfirm: () => void;
+  title?: string;
+  note?: string;
+  confirmLabel?: string;
+  busyLabel?: string;
+  children?: React.ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // Đếm "còn bao lâu" theo giờ hiện tại, cập nhật mỗi 30 giây khi hộp thoại mở lâu
@@ -61,9 +73,9 @@ export function SubmitReviewDialog({
       >
         <div className="space-y-1">
           <p id="submit-review-title" className="t-t2">
-            Kiểm tra lại trước khi gửi
+            {title}
           </p>
-          <p className="t-sub c2">Sau khi được duyệt, form không sửa được thời lượng, số lượt hay tiêu chí người điền.</p>
+          <p className="t-sub c2">{note}</p>
         </div>
 
         <dl className="divide-y divide-border rounded-2xl bg-muted/50 px-4">
@@ -87,6 +99,8 @@ export function SubmitReviewDialog({
           ))}
         </dl>
 
+        {children}
+
         <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
@@ -102,7 +116,7 @@ export function SubmitReviewDialog({
             onClick={onConfirm}
             className="press h-11 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
           >
-            {busy ? "Đang gửi..." : "Gửi duyệt"}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

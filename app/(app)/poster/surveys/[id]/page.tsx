@@ -2,12 +2,14 @@
 // - Nháp, Trả về: sửa và gửi duyệt (SurveyForm).
 // - Batch PO1: các trạng thái khác hiện trang tình trạng form thay cho câu "chưa sửa được ở đây".
 //   Đang mở, Tạm dừng: thẻ chia sẻ (link, lời mời), nút Đối soát khi có lượt chờ. Thông báo "Form đã được duyệt"
-//   dẫn tới đây. Chờ duyệt: báo thời gian duyệt. Từ chối, Đã đóng: lý do và gợi ý tạo form mới.
+//   dẫn tới đây. Chờ duyệt: báo thời gian duyệt. Từ chối: lý do và gợi ý tạo form mới. Đã đóng: lý do (GH1: và nút Gia hạn).
 // - Batch ED1: Chờ duyệt có nút "Rút lại để sửa" (fn_withdraw_survey): form về Nháp, trang này thành bộ sửa.
 //   Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 // - Batch FD1: Nháp, Trả về có nút phụ "Bỏ form này" (fn_discard_survey). Đang mở, Tạm dừng có nút "Đóng form"
 //   (trước chỉ có ở danh sách), vì nút "Đóng form cũ" khi gửi duyệt bị chặn vì trùng link dẫn tới trang này.
 // - Batch CQ1: trang tình trạng form có dải "Có qua có lại" (lỗi fn_reciprocity_for_me thì ẩn).
+// - Batch GH1: Đã đóng có nút chính "Gia hạn form" thay cho "+ Đăng form mới"; Đang mở, Tạm dừng có nút phụ
+//   "Thêm lượt" cạnh "Đóng form". Cả hai tới /poster/surveys/{id}/extend, ẩn khi đã qua hạn chót muộn nhất của pilot.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -18,7 +20,17 @@ import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { loadCatalogs } from "@/lib/catalogs";
-import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, activeSurveyOf, formatDate, rpc, type MySurvey, type Reciprocity } from "@/lib/cqcl";
+import {
+  CLOSE_REASON,
+  PAUSE_REASON,
+  SURVEY_STATUS,
+  activeSurveyOf,
+  beforeMaxDeadline,
+  formatDate,
+  rpc,
+  type MySurvey,
+  type Reciprocity,
+} from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -64,7 +76,8 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
     return (
       <>
         <PageHead title={HEAD_BY_STATUS[survey.status] ?? "Form của tôi"} />
-        <SurveyStatus s={survey} />
+        {/* Đọc giờ sau khi đã đọc dữ liệu (trang động) */}
+        <SurveyStatus s={survey} canExtend={beforeMaxDeadline()} />
         <ReciprocityStrip count={recip?.available.length ?? 0} />
       </>
     );
@@ -98,7 +111,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function SurveyStatus({ s }: { s: MySurvey }) {
+function SurveyStatus({ s, canExtend }: { s: MySurvey; canExtend: boolean }) {
   const live = s.status === "open" || s.status === "paused";
   const needed = s.turns_needed ?? 0;
   const pct = needed ? Math.min(100, Math.round((s.accepted / needed) * 100)) : 0;
@@ -155,6 +168,14 @@ function SurveyStatus({ s }: { s: MySurvey }) {
                 Xem trang chia sẻ
               </Link>
             )}
+            {live && canExtend && (
+              <Link
+                href={`/poster/surveys/${s.id}/extend`}
+                className="press inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold"
+              >
+                Thêm lượt
+              </Link>
+            )}
             {live && <CloseSurveyButton surveyId={s.id} />}
           </div>
         )}
@@ -180,8 +201,8 @@ function SurveyStatus({ s }: { s: MySurvey }) {
           </p>
           <div className="space-y-2 rounded-2xl bg-muted/60 p-4">
             <p className="t-sub">
-              Thấy sai thời lượng, số lượt, hạn chót hay người điền? Rút form về Nháp để sửa rồi gửi duyệt lại. Form đã được duyệt thì không sửa được
-              thời lượng, số lượt hay tiêu chí.
+              Thấy sai thời lượng, số lượt, hạn chót hay người điền? Rút form về Nháp để sửa rồi gửi duyệt lại. Form đã được duyệt thì thêm lượt
+              và lùi hạn chót bằng nút Thêm lượt.
             </p>
             <WithdrawSurveyButton surveyId={s.id} />
           </div>
@@ -202,8 +223,17 @@ function SurveyStatus({ s }: { s: MySurvey }) {
             Form đã đóng vì {s.close_reason ? (CLOSE_REASON[s.close_reason] ?? s.close_reason) : "không rõ lý do"}.
             {s.pending > 0 ? ` Còn ${s.pending} lượt chờ bạn xem.` : " Xu còn thừa đã trả về ví của bạn."}
           </p>
-          <p className="t-sub c2">Cần thêm câu trả lời? Tạo form mới để mở đợt điền tiếp.</p>
-          <NewFormButton />
+          {canExtend && (
+            <>
+              <p className="t-sub c2">Cần thêm câu trả lời? Gia hạn form này: người đã điền không thấy lại form, link chia sẻ giữ nguyên.</p>
+              <Link
+                href={`/poster/surveys/${s.id}/extend`}
+                className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                Gia hạn form
+              </Link>
+            </>
+          )}
         </div>
       )}
     </div>

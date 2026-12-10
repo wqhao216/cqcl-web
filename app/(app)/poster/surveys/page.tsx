@@ -1,5 +1,7 @@
 // Form của tôi: danh sách form đã đăng, trạng thái, tiến độ và việc cần làm tiếp.
 // Batch CQ1: dải "Có qua có lại" trên danh sách (lỗi fn_reciprocity_for_me thì ẩn).
+// Batch GH1: form đã đóng có nút chính "Gia hạn form", form đang mở hoặc tạm dừng có nút phụ "Thêm lượt", cùng dẫn tới
+// /poster/surveys/{id}/extend. Qua hạn chót muộn nhất của pilot thì ẩn hai nút này.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -12,7 +14,16 @@ import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { Button } from "@/components/ui/button";
-import { CLOSE_REASON, PAUSE_REASON, SURVEY_STATUS, formatDate, rpc, type MySurvey, type Reciprocity } from "@/lib/cqcl";
+import {
+  CLOSE_REASON,
+  PAUSE_REASON,
+  SURVEY_STATUS,
+  beforeMaxDeadline,
+  formatDate,
+  rpc,
+  type MySurvey,
+  type Reciprocity,
+} from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,7 +39,7 @@ const STATUS_STYLE: Record<string, { chip: string; dot: string }> = {
   closed: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
 };
 
-function hint(s: MySurvey): string {
+function hint(s: MySurvey, canExtend: boolean): string {
   switch (s.status) {
     case "draft":
       return s.form_connected ? "Robot đã kết nối form. Bấm Sửa để điền nốt thông tin rồi gửi duyệt." : "Form còn ở Nháp. Bấm Sửa để kết nối Google Form và gửi duyệt.";
@@ -47,7 +58,10 @@ function hint(s: MySurvey): string {
       if (s.accepted === 0) return "Chưa có ai điền. Bấm Sao chép link rồi gửi vào nhóm lớp, Zalo, Facebook.";
       return s.form_connected ? "Robot đang tự đối soát. Tiếp tục chia sẻ link để đủ lượt." : "Chưa có lượt mới. Kết nối robot để không phải đối soát tay.";
     case "closed":
-      return s.pending > 0 ? `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.` : "Form đã đóng. Xu còn thừa đã trả về ví của bạn.";
+      if (s.pending > 0) return `Form đã đóng nhưng còn ${s.pending} lượt chờ xem. Bấm Quản lý lượt để xử lý nốt.`;
+      return canExtend
+        ? "Form đã đóng. Cần thêm câu trả lời? Bấm Gia hạn form, người đã điền sẽ không phải điền lại."
+        : "Form đã đóng. Xu còn thừa đã trả về ví của bạn.";
     default:
       return "";
   }
@@ -81,6 +95,9 @@ async function List() {
     rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null),
   ]);
 
+  // Đọc giờ sau khi đã đọc dữ liệu (trang động). Batch GH1: qua hạn chót muộn nhất của pilot thì không gia hạn được nữa.
+  const canExtend = beforeMaxDeadline();
+
   if (!surveys.length) {
     return (
       <div className="card-soft flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -104,6 +121,8 @@ async function List() {
         const needed = s.turns_needed ?? 0;
         const pct = needed ? Math.min(100, Math.round((s.accepted / needed) * 100)) : 0;
         const st = STATUS_STYLE[s.status] ?? STATUS_STYLE.draft;
+        const running = s.status === "open" || s.status === "paused";
+        const extendClosed = canExtend && s.status === "closed";
         return (
           <article key={s.id} className="card-soft flex flex-col gap-4 p-5">
             <div className="flex items-start justify-between gap-3">
@@ -151,7 +170,7 @@ async function List() {
               {live && <span className="t-cap rounded-full bg-muted px-2.5 py-1">Quỹ còn {s.fund} xu</span>}
             </div>
 
-            <p className="t-foot c2">{hint(s)}</p>
+            <p className="t-foot c2">{hint(s, canExtend)}</p>
 
             <div className="mt-auto flex flex-wrap items-center gap-2">
               {editable && (
@@ -169,11 +188,17 @@ async function List() {
                   Chia sẻ form
                 </Link>
               )}
+              {/* Batch GH1: form đã đóng gia hạn được (nút chính) */}
+              {extendClosed && (
+                <Link href={`/poster/surveys/${s.id}/extend`} className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                  Gia hạn form
+                </Link>
+              )}
               {live && (
                 <Link
                   href={`/poster/surveys/${s.id}/reconcile`}
                   className={
-                    (s.status === "open" || s.status === "paused") && s.share_slug
+                    (running && s.share_slug) || extendClosed
                       ? "press inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold"
                       : "press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
                   }
@@ -187,7 +212,16 @@ async function List() {
                   Xem trang chia sẻ
                 </Link>
               )}
-              {(s.status === "open" || s.status === "paused") && (
+              {/* Batch GH1: thêm lượt, lùi hạn chót cho form đang chạy (nút phụ) */}
+              {running && canExtend && (
+                <Link
+                  href={`/poster/surveys/${s.id}/extend`}
+                  className="press inline-flex h-10 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold"
+                >
+                  Thêm lượt
+                </Link>
+              )}
+              {running && (
                 <span className="ml-auto">
                   <CloseSurveyButton surveyId={s.id} />
                 </span>

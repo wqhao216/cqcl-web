@@ -33,6 +33,9 @@ const FB_MESSAGES: Record<string, string> = {
   FB026: "Bạn đã có form cùng link ở trạng thái Nháp hoặc Trả về. Hãy sửa form đó rồi gửi duyệt lại, hoặc bỏ form đó trước.",
   FB027: "Link form này đang được một tài khoản khác đăng trên Fillback. Mỗi form chỉ do một người đăng tại một thời điểm. Nếu bạn cùng nhóm với người đó, hãy để một người đăng.",
   FB028: "Bạn đã điền form này ở một đợt trước nên không điền lại được.",
+  // Batch GH1: gia hạn form
+  FB029: "Bạn đã đăng form này trước đây và form đó đã đóng. Gia hạn form cũ để người đã điền không phải điền lại.",
+  FB030: "Form còn lượt chờ quá 48 giờ chưa đối soát. Bạn đối soát trước rồi gia hạn.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

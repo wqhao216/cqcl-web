@@ -122,6 +122,11 @@ Có qua có lại (Batch CQ1, Hạo chốt 09/12)
 - (4) Không có thưởng xu riêng: batch này không ghi `point_transactions`, `point_batches`, không gọi `ledger_post`. Lượt điền lại nhận xu như mọi lượt.
 - Trang Đối soát và danh sách lượt chờ KHÔNG có dấu hiệu nào cho biết lượt nào là lượt điền lại (để người đăng đối soát công bằng).
 
+Kéo người điền (Batch D1, Hạo chốt 11/12)
+- Tin "người từng giúp bạn sắp đủ lượt": cùng loại `reciprocity_open`, dùng chung giới hạn 3 tin mỗi 24 giờ của loại này. Báo khi form đang mở của người từng điền cho P chỉ còn thiếu 1 tới `recip_near_full_missing` (3) lượt; mỗi cặp P và form 1 lần (khóa `recipnear:`); P phải điền được form; không tạo trong `invite_quiet_hours_vn` (22-7).
+- Tin mời loại `filler_invite`, chỉ trong app, KHÔNG thuộc `push_kinds`. Nhóm B: đã gửi duyệt ít nhất 1 form, chưa nộp lượt nào, không có form tạm dừng. Nhóm C: hoàn tất hồ sơ, chưa nộp lượt nào, chưa gửi duyệt form nào. N = số form đang mở điền được ngay, M = số phút trung bình; N = 0 thì không gửi. Tối đa 2 lần trong pilot, lần 2 sau 48 giờ và chỉ khi lần 1 không có lượt nào bắt đầu trong 48 giờ đó; tối đa 1 tin mời mỗi người mỗi ngày; gửi lúc `filler_invite_hour_vn` (19).
+- Loại tài khoản nhóm, test, bị hạn chế, form seed, form test. Hai công tắc `recip_near_full`, `filler_invites` mặc định 'off'; chạy thử bằng `docs/sql/d1-chay-thu.sql` trước khi bật. Job pg_cron `fillback-invites` mỗi 15 phút.
+
 Cách điền (Batch FM1, Hạo chốt 10/12)
 - Hai cách: điền ngay trên Fillback (relay) hoặc điền trên form gốc dùng Mã Fillback (link). Bấm Kiểm tra link thì Fillback gợi ý (`lib/fill-mode.ts`, `adviseFillMode`), xét theo thứ tự:
   (1) form ngoài Google → form gốc, bắt buộc;

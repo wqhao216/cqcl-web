@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2, TT3 trở đi)
+-- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2, TT3, D1 trở đi)
 -- =====================================================================================================
 -- CHẠY Ở ĐÂU: Supabase Dashboard → dự án production → SQL Editor → New query → dán TOÀN BỘ file → Run.
 -- AN TOÀN: file chỉ ĐỌC ("begin; set transaction read only; ... rollback;"). Không in email hay giá trị bí mật.
@@ -44,7 +44,23 @@ with
                        where s.poster_id = d.user_id and t.decided_by_user = d.user_id
                          and t.decided_at > d.slot_at and t.decided_at <= d.slot_at + interval '24 hours') as acted
     from public.digest_log d left join public.notifications n on n.id = d.notification_id
-    where d.variant = 'v2' and d.user_id in (select id from ru))
+    where d.variant = 'v2' and d.user_id in (select id from ru)),
+  -- D1: tin "sắp đủ lượt" (khóa recipnear:<người nhận>:<form>) và người nhận có nộp lượt cho form đó trong 48 giờ
+  nr as (
+    select n.user_id, n.created_at, n.read_at,
+           exists (select 1 from public.turns t
+                    where t.filler_id = n.user_id and t.survey_id::text = split_part(n.dedupe_key, ':', 3)
+                      and t.submitted_at > n.created_at and t.submitted_at <= n.created_at + interval '48 hours') as filled
+    from public.notifications n
+    where n.kind = 'reciprocity_open' and n.dedupe_key like 'recipnear:%' and n.user_id in (select id from ru)),
+  -- D1: tin mời nhóm B, C và người nhận có nộp lượt (bất kỳ form nào) trong 48 giờ sau tin
+  fi as (
+    select l.user_id, l.grp, l.attempt, l.created_at, n.read_at,
+           exists (select 1 from public.turns t
+                    where t.filler_id = l.user_id
+                      and t.submitted_at > l.created_at and t.submitted_at <= l.created_at + interval '48 hours') as filled
+    from public.filler_invite_log l left join public.notifications n on n.id = l.notification_id
+    where l.user_id in (select id from ru))
 select * from (values
   ('TT01', 'Người đã thấy lời chào Gói Tăng tốc (offer_view)',
      (select count(distinct user_id) from ev where name = 'offer_view'), 'Mẫu số H8 trước khi trừ người bị chặn vì cung'),
@@ -107,7 +123,27 @@ select * from (values
          and exists (select 1 from ev e where e.name = 'offer_card_view' and e.props ->> 'moment' = 'e2'
                        and e.user_id = x.poster_id and e.survey_id = x.survey_id
                        and e.created_at <= x.created_at and e.created_at > x.created_at - interval '24 hours')),
-     'Gia hạn ngay hoặc gửi yêu cầu gia hạn kèm sửa')
+     'Gia hạn ngay hoặc gửi yêu cầu gia hạn kèm sửa'),
+  -- D1: tin "người từng giúp bạn sắp đủ lượt" (chỉ có số khi đã bật recip_near_full)
+  ('TT24', 'D1: tin "sắp đủ lượt" đã tạo cho người dùng thật',
+     (select count(*) from nr), 'Cùng loại reciprocity_open, khóa recipnear:'),
+  ('TT25', '… trong đó người nhận đã mở tin',
+     (select count(*) from nr where read_at is not null), null),
+  ('TT26', '… trong đó người nhận đã nộp lượt cho đúng form đó trong 48 giờ sau tin',
+     (select count(*) from nr where filled), 'So với 23% của tin "người từng giúp bạn" cũ'),
+  -- D1: tin mời người chưa từng điền (chỉ có số khi đã bật filler_invites)
+  ('TT27', 'D1: tin mời nhóm B đã gửi (đã đăng form, chưa điền)',
+     (select count(*) from fi where grp = 'B'), 'Lần 1 và lần 2'),
+  ('TT28', 'D1: tin mời nhóm C đã gửi (chưa đăng, chưa điền)',
+     (select count(*) from fi where grp = 'C'), 'Lần 1 và lần 2'),
+  ('TT29', '… trong đó người nhận đã mở tin',
+     (select count(*) from fi where read_at is not null), null),
+  ('TT30', '… trong đó người nhận đã nộp lượt đầu tiên trong 48 giờ sau tin',
+     (select count(*) from fi where filled), 'Chia theo nhóm: xem TT31, TT32'),
+  ('TT31', '… nhóm B nộp lượt trong 48 giờ',
+     (select count(*) from fi where grp = 'B' and filled), null),
+  ('TT32', '… nhóm C nộp lượt trong 48 giờ',
+     (select count(*) from fi where grp = 'C' and filled), null)
 ) as r(ma, chi_so, gia_tri, ghi_chu);
 
 rollback;

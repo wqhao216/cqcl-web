@@ -1,8 +1,8 @@
 // Trang Khám phá form. Màn hình làm việc: nền trơn, đúng MỘT thẻ nổi bật (form của bạn).
 // Batch AD1: người quản trị thấy thêm khối "Form ngoài tiêu chí của bạn" dưới danh sách chính (chỉ xem, không có nút
 // Bắt đầu điền: fn_start_turn vẫn chặn FB018). Người không phải quản trị: không gọi thêm hàm nào.
-// Batch CQ1: dải "Có qua có lại" trên khối "Hợp với bạn" và nhãn "Đã điền cho bạn" trên thẻ form của người từng
-// điền cho bạn. Không đổi thứ tự danh sách; lỗi fn_reciprocity_for_me thì ẩn cả hai.
+// Batch CQ1: nhãn "Đã điền cho bạn" trên thẻ form của người từng điền cho bạn. Không đổi thứ tự danh sách; lỗi
+// fn_reciprocity_for_me thì ẩn nhãn. Batch NT1: dải "Có qua có lại" chuyển thành ReciprocityBanner ở khung app.
 // Batch FL1, FL1b: ô tìm và nút Lọc (sắp xếp, 4 lọc cơ bản) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,7 +10,6 @@ import { Formi } from "@/components/brand/formi";
 import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
 import { ExploreList } from "@/components/explore/explore-list";
-import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { InstallHintCard } from "@/components/pwa/install-hint";
 import { PAUSE_REASON, criteriaText, formatDate, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
@@ -103,7 +102,6 @@ async function Body() {
 
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}
-        <ReciprocityStrip count={recip?.available.length ?? 0} />
         {items.length ? (
           <ExploreList items={items} helpedMeIds={Array.from(helpedMe)} serverNow={now} />
         ) : (

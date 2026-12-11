@@ -1,4 +1,6 @@
 // Batch CQ1 "Có qua có lại": dải nhắc dùng chung (server component).
+// Batch NT1: không còn trang nào dùng, thay bởi ReciprocityBanner (NT1) ở components/reciprocity-banner.tsx.
+// Giữ file để dùng lại nếu cần.
 // N = số form đang mở của người từng điền cho bạn mà bạn điền được (available.length của fn_reciprocity_for_me).
 // N < 1 thì không hiện gì. Trang gọi RPC tự bắt lỗi: lỗi thì truyền 0, dải ẩn.
 import Link from "next/link";

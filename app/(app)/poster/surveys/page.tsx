@@ -1,5 +1,5 @@
 // Form của tôi: danh sách form đã đăng, trạng thái, tiến độ và việc cần làm tiếp.
-// Batch CQ1: dải "Có qua có lại" trên danh sách (lỗi fn_reciprocity_for_me thì ẩn).
+// Batch CQ1: dải "Có qua có lại" trên danh sách. Batch NT1: thay bằng ReciprocityBanner ở khung app (app/(app)/layout.tsx).
 // Batch GH1: form đã đóng có nút chính "Gia hạn form", form đang mở hoặc tạm dừng có nút phụ "Thêm lượt", cùng dẫn tới
 // /poster/surveys/{id}/extend. Qua hạn chót muộn nhất của pilot thì ẩn hai nút này.
 // Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút Gia hạn
@@ -9,7 +9,6 @@ import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { OrderStrip } from "@/components/boost/order-list";
-import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
@@ -25,7 +24,6 @@ import {
   formatDate,
   rpc,
   type MySurvey,
-  type Reciprocity,
 } from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
@@ -93,10 +91,9 @@ export default function MySurveysPage() {
 async function List() {
   const supabase = await createClient();
   // Batch B1b: đơn Gói Tăng tốc theo từng form (đọc lỗi thì coi như chưa có đơn, trang vẫn chạy)
-  const [surveys, orders, recip] = await Promise.all([
+  const [surveys, orders] = await Promise.all([
     rpc<MySurvey[]>(supabase, "fn_my_surveys"),
     rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
-    rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null),
   ]);
 
   // Đọc giờ sau khi đã đọc dữ liệu (trang động). Batch GH1: qua hạn chót muộn nhất của pilot thì không gia hạn được nữa.
@@ -117,7 +114,6 @@ async function List() {
 
   return (
     <div className="space-y-3">
-    <ReciprocityStrip count={recip?.available.length ?? 0} />
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       {surveys.map((s) => {
         const live = ["open", "paused", "closed"].includes(s.status);

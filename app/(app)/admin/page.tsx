@@ -91,6 +91,113 @@ function Tile({ icon, tint, value, label, note }: { icon: IconName; tint: string
   );
 }
 
+/** Batch NT1: ghim app, thông báo đẩy, tin gộp (fn_admin_push_stats). Bỏ tài khoản test và thành viên nhóm. */
+type PushStats = {
+  onboarded: number;
+  pinned_total: number;
+  pinned_by_platform: { platform: string; users: number }[];
+  push_users: number;
+  push_devices: number;
+  by_kind: { kind: string; sent: number; failed: number; capped: number; clicked: number; click_rate: number | null }[];
+  digests: { day: string; hour: number; users: number; with_new: number; recip_only: number }[];
+};
+
+const PLATFORM_LABEL: Record<string, string> = {
+  android_chrome: "Android",
+  ios_safari: "iPhone",
+  ios_other: "iPhone (trình duyệt khác)",
+  in_app: "Trong Zalo, Messenger…",
+  desktop: "Máy tính",
+  other: "Khác",
+};
+const PUSH_KIND_LABEL: Record<string, string> = { digest: "Tin gộp 8:00 và 20:00", survey_full: "Form đủ lượt" };
+
+function pct(a: number, b: number): string {
+  return b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : "–";
+}
+
+function PushStatsCard({ p }: { p: PushStats }) {
+  const nums: { value: string | number; label: string }[] = [
+    { value: p.pinned_total, label: `Người đã ghim app (${pct(p.pinned_total, p.onboarded)} người dùng thật)` },
+    { value: p.push_users, label: `Người bật thông báo (${pct(p.push_users, p.onboarded)})` },
+    { value: p.push_devices, label: "Thiết bị đang nhận thông báo" },
+  ];
+  return (
+    <section className="card-soft space-y-4 p-6">
+      <div className="space-y-0.5">
+        <h2 className="t-hl">App và thông báo đẩy</h2>
+        <p className="t-cap c2">
+          {p.pinned_by_platform.length
+            ? p.pinned_by_platform.map((x) => `${PLATFORM_LABEL[x.platform] ?? x.platform}: ${x.users}`).join(" · ")
+            : "Chưa ai mở Fillback từ màn hình chính."}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+        {nums.map((n) => (
+          <div key={n.label}>
+            <p className="text-[24px] font-extrabold leading-none tracking-[-0.02em]">{n.value}</p>
+            <p className="t-cap c2 mt-1">{n.label}</p>
+          </div>
+        ))}
+      </div>
+      {p.by_kind.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="t-cap c2 text-left">
+                <th className="py-1.5 pr-4 font-semibold">Loại tin đẩy</th>
+                <th className="py-1.5 pr-4 font-semibold">Đã gửi</th>
+                <th className="py-1.5 pr-4 font-semibold">Lỗi</th>
+                <th className="py-1.5 pr-4 font-semibold">Quá giới hạn ngày</th>
+                <th className="py-1.5 font-semibold">Bấm mở</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.by_kind.map((k) => (
+                <tr key={k.kind} className="border-t border-border">
+                  <td className="py-1.5 pr-4">{PUSH_KIND_LABEL[k.kind] ?? k.kind}</td>
+                  <td className="py-1.5 pr-4">{k.sent}</td>
+                  <td className="py-1.5 pr-4">{k.failed}</td>
+                  <td className="py-1.5 pr-4">{k.capped}</td>
+                  <td className="py-1.5">
+                    {k.clicked} {k.click_rate != null && <span className="c2">({k.click_rate}%)</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {p.digests.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="t-cap c2 text-left">
+                <th className="py-1.5 pr-4 font-semibold">Tin gộp</th>
+                <th className="py-1.5 pr-4 font-semibold">Người nhận</th>
+                <th className="py-1.5 pr-4 font-semibold">Có lượt mới</th>
+                <th className="py-1.5 font-semibold">Chỉ nhắc điền lại</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.digests.slice(0, 14).map((d) => (
+                <tr key={`${d.day}-${d.hour}`} className="border-t border-border">
+                  <td className="py-1.5 pr-4">
+                    {d.hour}:00 {d.day.split("-").reverse().slice(0, 2).join("/")}
+                  </td>
+                  <td className="py-1.5 pr-4">{d.users}</td>
+                  <td className="py-1.5 pr-4">{d.with_new}</td>
+                  <td className="py-1.5">{d.recip_only}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Batch CQ1: số liệu "Có qua có lại" (fn_admin_reciprocity_stats), cùng quy tắc loại tài khoản và form như Số liệu. */
 function ReciprocityCard({ r }: { r: ReciprocityStats }) {
   const nums: { value: string | number; label: string }[] = [
@@ -146,7 +253,7 @@ async function Body() {
     return <p className="card-soft t-sub p-6">{(e as Error).message}</p>;
   }
   // Hàng chờ: database chưa chạy migration A5 thì chưa có các hàm này, coi như rỗng
-  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys, recip, qExtensions] = await Promise.all([
+  const [orders, feedback, disputes, qSurveys, qFlagged, qUnmatched, qOps, qDisputes, allSurveys, recip, qExtensions, pushStats] = await Promise.all([
     rpc<AdminBoostOrder[]>(supabase, "fn_admin_list_orders", { p_limit: 200 }).catch(() => [] as AdminBoostOrder[]),
     rpc<Feedback[]>(supabase, "fn_admin_list_feedback").catch(() => [] as Feedback[]),
     // Database chưa chạy migration A4 thì chưa có hàm này: coi như chưa có khiếu nại
@@ -162,6 +269,8 @@ async function Body() {
     rpc<ReciprocityStats>(supabase, "fn_admin_reciprocity_stats").catch(() => null),
     // Batch GH2: yêu cầu gia hạn kèm sửa nội dung. Chưa chạy migration GH2 thì coi như rỗng
     rpc<QueueExtension[]>(supabase, "fn_admin_queue_extensions").catch(() => [] as QueueExtension[]),
+    // Batch NT1: chưa chạy migration NT1 thì ẩn thẻ "App và thông báo đẩy"
+    rpc<PushStats>(supabase, "fn_admin_push_stats").catch(() => null),
   ]);
   const decidedDisputes = disputes.filter((d) => d.status !== "open");
   const acceptRate = m.turns.submitted ? Math.round((m.turns.accepted / m.turns.submitted) * 100) : 0;
@@ -225,6 +334,8 @@ async function Body() {
       )}
 
       {recip && <ReciprocityCard r={recip} />}
+
+      {pushStats && <PushStatsCard p={pushStats} />}
 
       <AdminLabelsPanel />
 

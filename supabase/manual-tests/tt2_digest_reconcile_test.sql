@@ -1,6 +1,8 @@
--- Kiểm thử Batch TT2: bản tóm tắt 08:00 và 20:00 có phần đối soát (v2), công tắc tắt thì y như bản cũ (v1).
--- Chạy SAU migration 20261213100000_tt2_digest_reconcile.sql, ở tab khác của SQL Editor. Đạt: "Success. No rows returned".
--- Không đạt: SQL Editor báo lỗi kèm mã R0 đến R9.
+-- Kiểm thử Batch TT2 và TT2b: bản tóm tắt 08:00 và 20:00 có phần đối soát (v2), công tắc tắt thì y như bản cũ (v1).
+-- TT2b (11/12): câu mốc thời gian đổi thành "Dán mã ... Chưa dán thì từ <mốc 120 giờ> ..." (form gốc) hoặc
+-- "Xem và chấp nhận hoặc từ chối lượt. Chưa quyết thì từ <mốc 120 giờ> ..." (form điền trên Fillback).
+-- Chạy SAU migration 20261213110000_tt2b_digest_wording.sql, ở tab khác của SQL Editor. Đạt: "Success. No rows returned".
+-- Không đạt: SQL Editor báo lỗi kèm mã R0 đến R11.
 -- Tự bọc begin/rollback: tài khoản, form, lượt, thông báo, cấu hình test không được lưu lại. Email test miền example.test.
 -- KHÔNG gửi tin đẩy thật: push_dispatch_url đặt '' trong giao dịch nên fn__push_kick không gọi mạng.
 -- Chạy trước mốc max_deadline (15/12) ít nhất 2 ngày thì form test mở được.
@@ -75,6 +77,8 @@ declare
   v_p4    uuid := pg_temp.tt2_user('p4');   -- 3 form có lượt chờ (2 form đã đóng)
   v_p5    uuid := pg_temp.tt2_user('p5');   -- lượt chờ 80 giờ (đã qua mốc tự chấp nhận)
   v_p6    uuid := pg_temp.tt2_user('p6');   -- form test: không tính
+  v_p7    uuid := pg_temp.tt2_user('p7');   -- TT2b: form điền trên Fillback, lượt bị gắn cờ chờ 30 giờ
+  v_g     uuid;
   v_local timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
   v_slot  timestamptz;
   v_from  text;
@@ -86,7 +90,6 @@ declare
   v_r     jsonb;
   v_n     public.notifications%rowtype;
   v_cnt   integer;
-  v_auto  text;
   v_ops   text;
 begin
   -- R0. Chuẩn bị: không gọi mạng, giờ gửi 8 và 20, công tắc tắt, ngưỡng 6 giờ, kể tối đa 2 form
@@ -137,6 +140,11 @@ begin
   perform pg_temp.tt2_submit(v_f1, v_s, v_slot - interval '30 hours');
   update public.surveys set is_test = true where id = v_s;
 
+  -- TT2b: form điền trên Fillback (relay). relay_form_id giả (từ 20 ký tự), chỉ để qua ràng buộc của cột.
+  v_g := pg_temp.tt2_open(v_p7, 'TT2 form G', v_adm);
+  perform pg_temp.tt2_submit(v_f1, v_g, v_slot - interval '30 hours');
+  update public.surveys set fill_mode = 'relay', relay_form_id = 'tt2b_relay_test_form_id_0001' where id = v_g;
+
   -- R1. Bản v1 (công tắc tắt) qua fn__digest_compose: y như NT1
   v_m := public.fn__digest_compose(v_p1, v_slot, v_slot - interval '12 hours', v_from, false);
   assert not (v_m ->> 'send')::boolean, format('R1: v1 không gửi cho người chỉ có lượt chờ cũ: %s', v_m);
@@ -155,19 +163,19 @@ begin
   assert not exists (select 1 from public.notifications where kind = 'digest' and user_id in (v_p1, v_p3, v_p4, v_p5, v_p6)),
     'R2: công tắc tắt thì người chỉ có lượt chờ cũ không nhận tin';
 
-  -- R3. v2, một form, không có lượt mới: tiêu đề, tên form, số lượt, lâu nhất, mốc tự chấp nhận, link trang đối soát
+  -- R3. v2, một form, không có lượt mới: tiêu đề, tên form, số lượt, lâu nhất, việc cần làm, mốc 120 giờ, link trang đối soát
   v_m := public.fn__digest_compose(v_p1, v_slot, v_slot - interval '12 hours', v_from, true);
-  v_auto := to_char((v_slot - interval '30 hours' + interval '72 hours') at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM');
+  v_ops := to_char((v_slot - interval '30 hours' + interval '120 hours') at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM');
   assert (v_m ->> 'send')::boolean, format('R3: v2 phải gửi cho người có lượt chờ quá 6 giờ: %s', v_m);
   assert v_m ->> 'title' = '2 lượt đang chờ bạn đối soát', format('R3: tiêu đề sai: %s', v_m ->> 'title');
-  assert v_m ->> 'body' = format('Form "TT2 form A": 2 lượt chờ đối soát, lâu nhất 30 giờ. Từ %s, lượt đủ điều kiện được tự chấp nhận.', v_auto),
+  assert v_m ->> 'body' = format('Form "TT2 form A": 2 lượt chờ đối soát, lâu nhất 30 giờ. Dán mã từ bảng phản hồi để lượt được chấp nhận. Chưa dán thì từ %s lượt chuyển sang nhóm vận hành.', v_ops),
     format('R3: nội dung sai: %s', v_m ->> 'body');
   assert v_m ->> 'link' = '/poster/surveys/' || v_a || '/reconcile', format('R3: link sai: %s', v_m ->> 'link');
 
   -- R4. v2 có lượt mới: giữ câu lượt mới của v1, thay câu "N lượt đang chờ" bằng phần đối soát từng form
   v_m := public.fn__digest_compose(v_p2, v_slot, v_slot - interval '12 hours', v_from, true);
   assert v_m ->> 'title' = 'Form của bạn có 1 lượt điền mới'
-     and v_m ->> 'body' like v_from || ': 1 lượt mới ở 1 form. Form "TT2 form B": 1 lượt chờ đối soát, lâu nhất 3 giờ. Từ %'
+     and v_m ->> 'body' like v_from || ': 1 lượt mới ở 1 form. Form "TT2 form B": 1 lượt chờ đối soát, lâu nhất 3 giờ. Dán mã từ bảng phản hồi %'
      and v_m ->> 'body' not like '%1 lượt đang chờ bạn đối soát.%', format('R4: v2 của P2 sai: %s', v_m);
 
   -- R5. Form tạm dừng vì chưa đối soát: tiêu đề và câu "đối soát để form chạy lại"; tên dài bị cắt còn 40 ký tự
@@ -183,10 +191,10 @@ begin
      and v_m ->> 'body' not like '%D3%'
      and v_m ->> 'link' = '/poster/surveys', format('R6: v2 nhiều form sai: %s', v_m);
 
-  -- R7. Đã qua mốc tự chấp nhận (80 giờ): nói mốc chuyển nhóm vận hành (lượt lâu nhất + 120 giờ)
+  -- R7. Lượt chờ 80 giờ (đã qua 72 giờ): vẫn nói việc cần làm và mốc chuyển nhóm vận hành (lượt lâu nhất + 120 giờ)
   v_m := public.fn__digest_compose(v_p5, v_slot, v_slot - interval '12 hours', v_from, true);
   v_ops := to_char((v_slot - interval '80 hours' + interval '120 hours') at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM');
-  assert v_m ->> 'body' like format('%%Lượt chưa có quyết định chuyển nhóm vận hành xét từ %s.', v_ops)
+  assert v_m ->> 'body' like format('%%Dán mã từ bảng phản hồi để lượt được chấp nhận. Chưa dán thì từ %s lượt chuyển sang nhóm vận hành.', v_ops)
      and v_m ->> 'body' not like '%tự chấp nhận%', format('R7: sai: %s', v_m ->> 'body');
 
   -- R8. Form test không tính; ngưỡng giờ đọc từ cấu hình (đặt 40 giờ thì lượt 30 giờ của P1 chưa tới ngưỡng)
@@ -223,6 +231,17 @@ begin
     'R10: TT2 không thêm loại tin đẩy';
   assert not exists (select 1 from public.notifications n where n.kind = 'digest' and n.user_id = v_p1
                        and (n.title ~* 'điểm' or n.body ~* 'điểm' or n.body ~* 'CQCL')), 'R10: không dùng chữ "điểm" hay "CQCL"';
+
+  -- R11 (TT2b). Form điền trên Fillback: không bảo dán mã, nói "chấp nhận hoặc từ chối"; không tin nào còn câu "tự chấp nhận"
+  update public.app_settings set value = '6' where name = 'digest_reconcile_min_hours';
+  v_m := public.fn__digest_compose(v_p7, v_slot, v_slot - interval '12 hours', v_from, true);
+  v_ops := to_char((v_slot - interval '30 hours' + interval '120 hours') at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI DD/MM');
+  assert v_m ->> 'body' = format('Form "TT2 form G": 1 lượt chờ đối soát, lâu nhất 30 giờ. Xem và chấp nhận hoặc từ chối lượt. Chưa quyết thì từ %s lượt chuyển sang nhóm vận hành.', v_ops)
+     and v_m ->> 'link' = '/poster/surveys/' || v_g || '/reconcile', format('R11: form điền trên Fillback sai: %s', v_m);
+  assert not exists (
+    select 1 from unnest(array[v_p1, v_p2, v_p3, v_p4, v_p5, v_p7]) u
+     where public.fn__digest_compose(u, v_slot, v_slot - interval '12 hours', v_from, true) ->> 'body' ~ 'tự chấp nhận'),
+    'R11: không tin nào còn câu "tự chấp nhận"';
 end;
 $$;
 

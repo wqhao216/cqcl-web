@@ -26,6 +26,7 @@ import { FillModeChooser } from "@/components/poster/fill-mode-chooser";
 import { LinkModeChecklist } from "@/components/poster/link-mode-checklist";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
 import { RelayForm } from "@/components/participant/relay-form";
+import { PushInvite } from "@/components/pwa/push-toggle";
 import { SelfCheck } from "@/components/poster/self-check";
 import { SubmitReviewDialog, type ReviewRow } from "@/components/poster/submit-review-dialog";
 import { withdrawSurvey } from "@/components/poster/withdraw-survey-button";
@@ -691,6 +692,10 @@ export function SurveyForm({
         {undoLeft === 0 && (
           <p className="t-foot c2 max-w-[440px]">Cần sửa? Bạn vẫn rút lại được ở Form của tôi khi form chưa được duyệt.</p>
         )}
+        {/* Batch NT1: 1 trong 2 lúc mời bật thông báo đẩy */}
+        <div className="w-full max-w-[440px] pt-2">
+          <PushInvite context="survey" />
+        </div>
       </div>
     );
   }

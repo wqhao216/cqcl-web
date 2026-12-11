@@ -18,6 +18,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Fillback · Có đi, có form", template: "%s · Fillback" },
   description: "Fillback: điền một form, nhận lại một form. Trao đổi lượt khảo sát giữa sinh viên, mỗi lượt được xác nhận tự động.",
+  // Batch NT1: ghim ra màn hình chính (app/manifest.ts, biểu tượng trong public/icons)
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Fillback", statusBarStyle: "default" },
+  // Khai báo icons thì Next bỏ icon tự sinh từ app/icon.svg, nên ghi lại icon.svg ở đây.
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }], apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

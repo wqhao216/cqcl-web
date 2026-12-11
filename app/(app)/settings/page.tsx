@@ -5,6 +5,8 @@ import { FeedbackDialog } from "@/components/account/feedback-dialog";
 import { InviteToggle } from "@/components/account/invite-toggle";
 import { SignOutRow } from "@/components/account/sign-out-row";
 import { Icon } from "@/components/brand/icons";
+import { InstallAppLink } from "@/components/pwa/install-hint";
+import { PushToggle } from "@/components/pwa/push-toggle";
 import { PAID_ENABLED } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,6 +64,9 @@ async function Body() {
   return (
     <div className="space-y-6">
       <Group title="Thông báo">
+        {/* Batch NT1: cài app và bật thông báo đẩy trên thiết bị này */}
+        <InstallAppLink />
+        <PushToggle variant="row" />
         <div className={rowCls}>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold">Nhận lời mời khảo sát qua email</span>

@@ -39,6 +39,8 @@ const FB_MESSAGES: Record<string, string> = {
   // Batch GH2: gia hạn kèm sửa nội dung (Hạo chốt 11/12)
   FB031:
     "Form còn lượt đang điền hoặc chờ đối soát. Xử lý xong các lượt đó rồi mới sửa người điền, câu sàng lọc, câu kiểm tra chú ý hay lý do từ chối.",
+  // Batch NT1: thông báo đẩy
+  FB032: "Bạn đã gửi thử 3 lần trong 1 giờ. Đợi một lát rồi thử lại nhé.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

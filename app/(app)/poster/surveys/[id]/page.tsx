@@ -7,7 +7,7 @@
 //   Form đã được duyệt thì không sửa được thời lượng, số lượt hay tiêu chí.
 // - Batch FD1: Nháp, Trả về có nút phụ "Bỏ form này" (fn_discard_survey). Đang mở, Tạm dừng có nút "Đóng form"
 //   (trước chỉ có ở danh sách), vì nút "Đóng form cũ" khi gửi duyệt bị chặn vì trùng link dẫn tới trang này.
-// - Batch CQ1: trang tình trạng form có dải "Có qua có lại" (lỗi fn_reciprocity_for_me thì ẩn).
+// - Batch CQ1: trang tình trạng form có dải "Có qua có lại". Batch NT1: thay bằng ReciprocityBanner ở khung app.
 // - Batch GH1: Đã đóng có nút chính "Gia hạn form" thay cho "+ Đăng form mới"; Đang mở, Tạm dừng có nút phụ
 //   "Thêm lượt" cạnh "Đóng form". Cả hai tới /poster/surveys/{id}/extend, ẩn khi đã qua hạn chót muộn nhất của pilot.
 // - Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút
@@ -18,7 +18,6 @@ import { Suspense } from "react";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/components/poster/extension-notice";
-import { ReciprocityStrip } from "@/components/reciprocity-strip";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
@@ -32,7 +31,6 @@ import {
   formatDate,
   rpc,
   type MySurvey,
-  type Reciprocity,
 } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,13 +73,11 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
   if (!survey) notFound();
 
   if (!["draft", "returned"].includes(survey.status)) {
-    const recip = await rpc<Reciprocity>(supabase, "fn_reciprocity_for_me").catch(() => null);
     return (
       <>
         <PageHead title={HEAD_BY_STATUS[survey.status] ?? "Form của tôi"} />
         {/* Đọc giờ sau khi đã đọc dữ liệu (trang động) */}
         <SurveyStatus s={survey} canExtend={beforeMaxDeadline()} />
-        <ReciprocityStrip count={recip?.available.length ?? 0} />
       </>
     );
   }

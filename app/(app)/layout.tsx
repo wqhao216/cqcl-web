@@ -5,6 +5,8 @@ import { AdminNavLink } from "@/components/admin-nav-link";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
 import { NotificationBell } from "@/components/notification-bell";
+import { PwaBoot } from "@/components/pwa/pwa-boot";
+import { ReciprocityBanner } from "@/components/reciprocity-banner";
 import { TourLauncher } from "@/components/tour/tour-launcher";
 import { UserMenu } from "@/components/user-menu";
 
@@ -44,11 +46,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="px-4 pb-32 pt-4 lg:ml-[256px] lg:px-10 lg:pb-12 lg:pt-10">
-        <div className="mx-auto w-full max-w-[1000px]">{children}</div>
+        <div className="mx-auto w-full max-w-[1000px]">
+          {/* Batch NT1: banner điền lại (thay dải Có qua có lại ở 3 trang) */}
+          <Suspense fallback={null}><ReciprocityBanner /></Suspense>
+          {children}
+        </div>
       </main>
       <Suspense fallback={null}><AppNav variant="bottom" /></Suspense>
       {/* Hướng dẫn sử dụng (Batch UX1). /s/[slug] nằm ngoài nhóm (app) nên gắn launcher riêng (Batch UX4). */}
       <Suspense fallback={null}><TourLauncher /></Suspense>
+      {/* Batch NT1: đăng ký service worker, bắt nút cài app, đếm người mở dạng app */}
+      <PwaBoot />
     </div>
   );
 }

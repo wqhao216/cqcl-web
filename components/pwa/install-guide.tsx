@@ -1,16 +1,16 @@
 "use client";
 
-// Batch NT1: hướng dẫn ghim Fillback ra màn hình chính, nội dung đổi theo thiết bị (lib/pwa.ts detectPlatform).
+// Batch NT1: hướng dẫn ghim Fillback ra màn hình chính và bật thông báo.
+// Batch NT1b: hai nút chọn máy (Android, iPhone), mỗi máy có hướng dẫn từng bước kèm hình minh họa
+// (components/pwa/install-walkthrough.tsx). Trang tự chọn sẵn đúng loại máy đang dùng (lib/pwa.ts), đổi được.
 // - Đang mở dạng app rồi: báo đã ghim, chuyển sang bước bật thông báo (pushStep).
-// - Android Chrome / Samsung Internet: nút "Cài Fillback vào màn hình chính" (sự kiện beforeinstallprompt), không có
-//   thì hướng dẫn tay qua menu ⋮.
-// - iPhone Safari: 3 bước Chia sẻ → Thêm vào MH chính → mở từ biểu tượng mới. iOS dưới 16.4 ghim được nhưng không có
-//   thông báo.
-// - iPhone trình duyệt khác: mở bằng Safari, nút Sao chép link.
-// - Trình duyệt trong Zalo, Messenger, Facebook, Instagram, TikTok: khối "Mở bằng Chrome/Safari" (InAppBrowserBox).
-// - Máy tính: nút cài nếu trình duyệt hỗ trợ, nói rõ thông báo trên điện thoại hữu ích hơn.
+// - Android có sự kiện beforeinstallprompt: thêm thẻ "Cài nhanh bằng 1 chạm" trên hướng dẫn.
+// - iPhone trình duyệt khác Safari: nhắc mở bằng Safari, nút Sao chép link. iOS dưới 16.4: ghim được, không có thông báo.
+// - Trình duyệt trong Zalo, Messenger, Facebook, Instagram, TikTok: khối "Mở bằng Chrome/Safari" (InAppBrowserBox) ở trên.
+// - Máy tính: chọn máy để xem hướng dẫn; có nút cài trên máy tính nếu trình duyệt hỗ trợ.
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/brand/icons";
+import { DevicePicker, InstallWalkthrough, type DeviceKind } from "@/components/pwa/install-walkthrough";
 import {
   INSTALL_CHANGED,
   canPromptInstall,
@@ -32,41 +32,6 @@ const btnPrimary =
   "press inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-[15px] font-semibold text-primary-foreground disabled:opacity-50";
 const btnOutline =
   "press inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold";
-
-/** Biểu tượng nút Chia sẻ của Safari (ô vuông, mũi tên lên) */
-function ShareGlyph() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3v12M8 7l4-4 4 4" />
-      <path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1" />
-    </svg>
-  );
-}
-
-/** Biểu tượng "Thêm vào MH chính" (ô vuông có dấu cộng) */
-function AddGlyph() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-      <rect x="4" y="4" width="16" height="16" rx="4" />
-      <path d="M12 8.5v7M8.5 12h7" />
-    </svg>
-  );
-}
-
-function Step({ n, title, children, glyph }: { n: number; title: React.ReactNode; children?: React.ReactNode; glyph?: React.ReactNode }) {
-  return (
-    <li className="flex gap-4">
-      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-butter text-[15px] font-extrabold">{n}</span>
-      <span className="min-w-0 flex-1 space-y-1 pt-1">
-        <span className="flex flex-wrap items-center gap-2 text-[15px] font-bold">
-          {title}
-          {glyph && <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-muted text-foreground">{glyph}</span>}
-        </span>
-        {children && <span className="t-sub c2 block">{children}</span>}
-      </span>
-    </li>
-  );
-}
 
 function CopyLinkButton({ label = "Sao chép link" }: { label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -130,9 +95,17 @@ export function InAppBrowserBox({ compact = false }: { compact?: boolean }) {
 
 type View = { platform: Platform; standalone: boolean; canInstall: boolean; ios: number | null };
 
+/** Loại máy đang dùng (để chọn sẵn nút), null khi là máy tính hoặc không rõ */
+function deviceOf(v: View): DeviceKind | null {
+  if (isIOS()) return "iphone";
+  if (isAndroid()) return "android";
+  return v.platform === "ios_safari" || v.platform === "ios_other" ? "iphone" : v.platform === "android_chrome" ? "android" : null;
+}
+
 export function InstallGuide({ pushStep }: { pushStep?: React.ReactNode }) {
   const [view, setView] = useState<View | null>(null);
   const [installed, setInstalled] = useState(false);
+  const [device, setDevice] = useState<DeviceKind | null>(null);
 
   useEffect(() => {
     const read = () =>
@@ -141,6 +114,12 @@ export function InstallGuide({ pushStep }: { pushStep?: React.ReactNode }) {
     window.addEventListener(INSTALL_CHANGED, read);
     return () => window.removeEventListener(INSTALL_CHANGED, read);
   }, []);
+
+  // Chọn sẵn đúng loại máy một lần, sau đó để người dùng tự đổi
+  const detected = view ? deviceOf(view) : null;
+  useEffect(() => {
+    if (detected) setDevice((d) => d ?? detected);
+  }, [detected]);
 
   if (!view) return <div className="h-64 animate-pulse rounded-3xl bg-muted" aria-busy="true" />;
 
@@ -166,8 +145,6 @@ export function InstallGuide({ pushStep }: { pushStep?: React.ReactNode }) {
     );
   }
 
-  if (view.platform === "in_app") return <InAppBrowserBox />;
-
   if (installed) {
     return (
       <section className="card-soft space-y-2 p-5">
@@ -177,93 +154,63 @@ export function InstallGuide({ pushStep }: { pushStep?: React.ReactNode }) {
     );
   }
 
-  if (view.platform === "ios_safari") {
-    const oldIos = view.ios !== null && !iosSupportsPush();
-    return (
-      <section className="card-soft space-y-5 p-5 sm:p-6">
-        <p className="t-hl">Ghim Fillback trên iPhone</p>
-        <ol className="space-y-5">
-          <Step n={1} title={<>Bấm nút Chia sẻ</>} glyph={<ShareGlyph />}>
-            Nút nằm ở thanh dưới cùng của Safari (iPad: góc trên bên phải).
-          </Step>
-          <Step n={2} title={<>Chọn &ldquo;Thêm vào MH chính&rdquo;</>} glyph={<AddGlyph />}>
-            Kéo danh sách xuống nếu chưa thấy. Bấm <b>Thêm</b> ở góc trên.
-          </Step>
-          <Step
-            n={3}
-            title={<>Mở Fillback từ biểu tượng mới</>}
-            glyph={
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src="/icons/icon-192.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
-            }
-          >
-            Lần đầu mở từ biểu tượng, bạn đăng nhập Google một lần nữa. Sau đó bật thông báo ở trang này.
-          </Step>
-        </ol>
-        {oldIos && (
-          <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">
-            iPhone của bạn đang chạy iOS {view.ios?.toFixed(1)}. Vẫn ghim được, nhưng phải cập nhật lên iOS 16.4 trở lên mới nhận được
-            thông báo.
-          </p>
-        )}
-      </section>
-    );
-  }
+  const onThisPhone = device !== null && device === detected;
+  // Android nhận thông báo cả khi chưa ghim, nên bước cuối cho bật luôn trên chính máy đó
+  const pushHere = onThisPhone && device === "android" && view.platform !== "in_app" ? pushStep : undefined;
+  const oldIos = device === "iphone" && onThisPhone && view.ios !== null && !iosSupportsPush();
 
-  if (view.platform === "ios_other") {
-    return (
-      <section className="card-soft space-y-4 p-5 sm:p-6">
-        <p className="t-hl">Mở trang này bằng Safari</p>
-        <p className="t-sub c2">
-          Trên iPhone, chỉ Safari ghim được Fillback ra màn hình chính để nhận thông báo. Sao chép link, mở Safari, dán vào thanh địa chỉ rồi
-          làm theo hướng dẫn.
-        </p>
-        <CopyLinkButton />
-      </section>
-    );
-  }
-
-  if (view.platform === "android_chrome") {
-    return (
-      <section className="card-soft space-y-5 p-5 sm:p-6">
-        <p className="t-hl">Ghim Fillback trên Android</p>
-        {view.canInstall ? (
-          <>
-            <p className="t-sub c2">Bấm nút dưới đây rồi chọn Cài đặt. Fillback hiện trên màn hình chính như một ứng dụng.</p>
-            <button type="button" onClick={install} className={btnPrimary}>
-              Cài Fillback vào màn hình chính
-            </button>
-          </>
-        ) : (
-          <ol className="space-y-5">
-            <Step n={1} title={<>Bấm nút ⋮ ở góc trên bên phải</>} />
-            <Step n={2} title={<>Chọn &ldquo;Thêm vào màn hình chính&rdquo; hoặc &ldquo;Cài đặt ứng dụng&rdquo;</>}>
-              Samsung Internet: bấm ☰ ở thanh dưới, chọn <b>Thêm trang vào</b> rồi <b>Màn hình chờ</b>.
-            </Step>
-            <Step n={3} title={<>Mở Fillback từ biểu tượng mới</>}>
-              Sau đó bật thông báo ở trang này.
-            </Step>
-          </ol>
-        )}
-        {/* Android nhận thông báo cả khi chưa ghim, nên cho bật luôn */}
-        {pushStep}
-      </section>
-    );
-  }
-
-  // Máy tính và trình duyệt khác
   return (
-    <section className="card-soft space-y-4 p-5 sm:p-6">
-      <p className="t-hl">{view.platform === "desktop" ? "Cài Fillback trên máy tính" : "Ghim Fillback"}</p>
-      <p className="t-sub c2">
-        Thông báo trên điện thoại hữu ích hơn: mở fillback.io.vn bằng Chrome (Android) hoặc Safari (iPhone) rồi vào lại trang này.
-      </p>
-      {view.canInstall && (
-        <button type="button" onClick={install} className={btnOutline}>
-          Cài Fillback trên máy này
-        </button>
+    <div className="space-y-4">
+      {view.platform === "in_app" && <InAppBrowserBox />}
+
+      <DevicePicker value={device} detected={detected} onChange={setDevice} />
+
+      {device === null && (
+        <p className="t-sub c2 rounded-2xl bg-muted px-4 py-3">
+          Chọn loại điện thoại để xem hướng dẫn từng bước. Thông báo trên điện thoại hữu ích hơn trên máy tính: mở fillback.io.vn bằng Chrome
+          (Android) hoặc Safari (iPhone) rồi làm theo.
+        </p>
       )}
-      {pushStep}
-    </section>
+
+      {/* Android có Chrome hỗ trợ cài 1 chạm: cho cài ngay, hướng dẫn tay vẫn ở dưới */}
+      {device === "android" && onThisPhone && view.canInstall && (
+        <section className="card-soft flex flex-wrap items-center justify-between gap-3 p-5">
+          <span className="min-w-0 flex-1 space-y-0.5">
+            <span className="t-hl block">Cài nhanh bằng 1 chạm</span>
+            <span className="t-sub c2 block">Bấm nút rồi chọn Cài đặt. Không được thì làm theo các bước dưới đây.</span>
+          </span>
+          <button type="button" onClick={install} className={btnPrimary}>
+            Cài Fillback
+          </button>
+        </section>
+      )}
+
+      {device === "iphone" && onThisPhone && view.platform === "ios_other" && (
+        <section className="space-y-3 rounded-3xl border-2 border-butter bg-butter-soft p-5">
+          <p className="t-hl">Bạn đang dùng trình duyệt khác Safari</p>
+          <p className="t-sub">Sao chép link, mở Safari, dán vào thanh địa chỉ rồi làm theo các bước dưới đây.</p>
+          <CopyLinkButton />
+        </section>
+      )}
+
+      {oldIos && (
+        <p className="t-sub rounded-2xl bg-warning-soft px-4 py-3">
+          iPhone của bạn đang chạy iOS {view.ios?.toFixed(1)}. Vẫn ghim được, nhưng phải cập nhật lên iOS 16.4 trở lên mới nhận được thông
+          báo.
+        </p>
+      )}
+
+      {device && <InstallWalkthrough device={device} lastStepExtra={pushHere} />}
+
+      {/* Máy tính có nút cài của trình duyệt */}
+      {view.platform === "desktop" && view.canInstall && (
+        <section className="card-soft flex flex-wrap items-center justify-between gap-3 p-5">
+          <span className="t-sub c2 min-w-0 flex-1">Muốn có Fillback trên máy tính này nữa?</span>
+          <button type="button" onClick={install} className={btnOutline}>
+            Cài Fillback trên máy này
+          </button>
+        </section>
+      )}
+    </div>
   );
 }

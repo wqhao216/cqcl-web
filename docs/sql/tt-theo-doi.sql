@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2 trở đi)
+-- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2, TT3 trở đi)
 -- =====================================================================================================
 -- CHẠY Ở ĐÂU: Supabase Dashboard → dự án production → SQL Editor → New query → dán TOÀN BỘ file → Run.
 -- AN TOÀN: file chỉ ĐỌC ("begin; set transaction read only; ... rollback;"). Không in email hay giá trị bí mật.
@@ -78,7 +78,36 @@ select * from (values
   ('TT14', '… tin gửi quá 24 giờ trước',
      (select count(*) from dg where slot_at < now() - interval '24 hours'), 'Mẫu số của TT15'),
   ('TT15', '… trong đó người đăng đã đối soát trong 24 giờ sau tin',
-     (select count(*) from dg where slot_at < now() - interval '24 hours' and acted), 'Dán mã, chấp nhận hoặc từ chối lượt')
+     (select count(*) from dg where slot_at < now() - interval '24 hours' and acted), 'Dán mã, chấp nhận hoặc từ chối lượt'),
+  -- TT3: thẻ chào đúng lúc (chỉ có số khi đã bật boost_offer_cards = 'on')
+  ('TT16', 'TT3: người thấy thẻ mốc D (sắp hết suất)',
+     (select count(distinct user_id) from ev where name = 'offer_card_view' and props ->> 'moment' = 'd'), 'offer_card_view, mọi trạng thái phần mua gói'),
+  ('TT17', 'TT3: người thấy thẻ mốc E1 (tạm dừng vì hết suất thật)',
+     (select count(distinct user_id) from ev where name = 'offer_card_view' and props ->> 'moment' = 'e1'), null),
+  ('TT18', 'TT3: người thấy thẻ mốc E2 (vừa đủ lượt, chỉ gia hạn bằng xu)',
+     (select count(distinct user_id) from ev where name = 'offer_card_view' and props ->> 'moment' = 'e2'), null),
+  ('TT19', 'TT3: người thấy nút mua gói ở thẻ D hoặc E1',
+     (select count(distinct user_id) from ev where name = 'offer_view' and props ->> 'moment' in ('d', 'e1')), 'Đã tính trong TT01 (mẫu số H8)'),
+  ('TT20', 'TT3: người bấm "Báo tôi khi đủ người điền"',
+     (select count(distinct user_id) from ev where name = 'offer_supply_wait'), 'Chỉ ghi sự kiện, Fillback không tự báo lại'),
+  ('TT21', 'TT3: đơn tạo trong 24 giờ sau khi người mua thấy thẻ D hoặc E1 của chính form đó',
+     (select count(*) from od o
+       where exists (select 1 from ev e where e.name = 'offer_card_view' and e.props ->> 'moment' in ('d', 'e1')
+                       and e.user_id = o.buyer_id and e.survey_id = o.survey_id
+                       and e.created_at <= o.created_at and e.created_at > o.created_at - interval '24 hours')), 'Kể cả đơn không đạt cung'),
+  ('TT22', '… trong đó đơn qua được kiểm tra cung',
+     (select count(*) from od o
+       where o.status <> 'supply_failed'
+         and exists (select 1 from ev e where e.name = 'offer_card_view' and e.props ->> 'moment' in ('d', 'e1')
+                       and e.user_id = o.buyer_id and e.survey_id = o.survey_id
+                       and e.created_at <= o.created_at and e.created_at > o.created_at - interval '24 hours')), null),
+  ('TT23', 'TT3: form gia hạn trong 24 giờ sau khi người đăng thấy thẻ E2',
+     (select count(distinct x.survey_id) from public.survey_extensions x
+       where x.status in ('applied', 'pending', 'approved')
+         and exists (select 1 from ev e where e.name = 'offer_card_view' and e.props ->> 'moment' = 'e2'
+                       and e.user_id = x.poster_id and e.survey_id = x.survey_id
+                       and e.created_at <= x.created_at and e.created_at > x.created_at - interval '24 hours')),
+     'Gia hạn ngay hoặc gửi yêu cầu gia hạn kèm sửa')
 ) as r(ma, chi_so, gia_tri, ghi_chu);
 
 rollback;

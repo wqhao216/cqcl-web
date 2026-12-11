@@ -9,8 +9,9 @@ import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { rpc } from "@/lib/cqcl";
 
-/** a, b, c: 3 thời điểm chào bán (CLAUDE.md). pricing: trang /pricing có hộp mua, có thể chưa chọn form. */
-export type OfferSeenMoment = "a" | "b" | "c" | "pricing";
+/** a, b, c: 3 thời điểm chào bán (CLAUDE.md). pricing: trang /pricing có hộp mua, có thể chưa chọn form.
+ *  d, e1: thẻ TT3 (sắp hết suất, hết suất thật), chỉ ghi khi thẻ hiện nút mua gói. */
+export type OfferSeenMoment = "a" | "b" | "c" | "d" | "e1" | "pricing";
 
 export function OfferSeen({ surveyId, moment }: { surveyId: string | null; moment: OfferSeenMoment }) {
   useEffect(() => {

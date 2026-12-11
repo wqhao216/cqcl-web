@@ -12,11 +12,13 @@
 //   "Thêm lượt" cạnh "Đóng form". Cả hai tới /poster/surveys/{id}/extend, ẩn khi đã qua hạn chót muộn nhất của pilot.
 // - Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút
 //   Gia hạn form. Yêu cầu bị trả về: lý do và nút "Sửa yêu cầu" (components/poster/extension-notice.tsx).
+// - Batch TT3: form ở mốc chào D, E1, E2 (fn_my_boost_offers, sau công tắc boost_offer_cards) có OfferCard ở đầu trang.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
+import { OfferCard } from "@/components/poster/offer-card";
 import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/components/poster/extension-notice";
 import { ShareSurveyCard } from "@/components/poster/share-survey-card";
 import { SurveyForm } from "@/components/poster/survey-form";
@@ -33,6 +35,7 @@ import {
   slotHold,
   type MySurvey,
 } from "@/lib/cqcl";
+import type { BoostOffer } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -69,14 +72,20 @@ const HEAD_BY_STATUS: Record<string, string> = {
 async function Body({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const supabase = await createClient();
-  const list = await rpc<MySurvey[]>(supabase, "fn_my_surveys");
+  // Batch TT3: thẻ chào đúng lúc của form này (đọc lỗi thì coi như không có thẻ)
+  const [list, offers] = await Promise.all([
+    rpc<MySurvey[]>(supabase, "fn_my_surveys"),
+    rpc<BoostOffer[]>(supabase, "fn_my_boost_offers").catch(() => [] as BoostOffer[]),
+  ]);
   const survey = list.find((s) => s.id === id);
   if (!survey) notFound();
 
   if (!["draft", "returned"].includes(survey.status)) {
+    const offer = offers.find((o) => o.survey_id === survey.id);
     return (
       <>
         <PageHead title={HEAD_BY_STATUS[survey.status] ?? "Form của tôi"} />
+        {offer && <OfferCard offer={offer} />}
         {/* Đọc giờ sau khi đã đọc dữ liệu (trang động) */}
         <SurveyStatus s={survey} canExtend={beforeMaxDeadline()} />
       </>

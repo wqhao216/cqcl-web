@@ -11,7 +11,7 @@ import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
 import { ExploreList } from "@/components/explore/explore-list";
 import { InstallHintCard } from "@/components/pwa/install-hint";
-import { PAUSE_REASON, criteriaText, formatDate, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
+import { criteriaText, formatDate, pauseText, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
 
@@ -198,7 +198,7 @@ function MyFormCard({ s }: { s: MySurvey }) {
         <div className="flex flex-wrap gap-1.5 pt-1">
           {s.status === "paused" && (
             <span className="t-cap rounded-full bg-white/80 px-2.5 py-1 text-warning">
-              Tạm dừng{s.paused_reason ? `: ${PAUSE_REASON[s.paused_reason] ?? s.paused_reason}` : ""}
+              Tạm dừng{s.paused_reason ? `: ${pauseText(s)}` : ""}
             </span>
           )}
           {s.pending > 0 && (

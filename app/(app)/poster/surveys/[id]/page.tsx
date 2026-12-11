@@ -24,12 +24,13 @@ import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button
 import { loadCatalogs } from "@/lib/catalogs";
 import {
   CLOSE_REASON,
-  PAUSE_REASON,
   SURVEY_STATUS,
   activeSurveyOf,
   beforeMaxDeadline,
   formatDate,
+  pauseText,
   rpc,
+  slotHold,
   type MySurvey,
 } from "@/lib/cqcl";
 import { createClient } from "@/lib/supabase/server";
@@ -147,7 +148,11 @@ function SurveyStatus({ s, canExtend }: { s: MySurvey; canExtend: boolean }) {
           </p>
         )}
         {s.status === "paused" && s.paused_reason && (
-          <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {PAUSE_REASON[s.paused_reason] ?? s.paused_reason}</p>
+          <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">
+            Tạm dừng vì {pauseText(s)}.
+            {/* Batch TT1: nói việc cần làm; nút Đối soát nằm ngay bên dưới */}
+            {(slotHold(s)?.pending ?? 0) > 0 && " Đối soát để form chạy lại."}
+          </p>
         )}
         {(live || (s.status === "closed" && s.pending > 0)) && (
           <div className="flex flex-wrap items-center gap-2">

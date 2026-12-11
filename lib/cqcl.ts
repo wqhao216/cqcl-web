@@ -60,9 +60,34 @@ export const SURVEY_STATUS: Record<string, string> = {
 };
 
 export const PAUSE_REASON: Record<string, string> = {
-  insufficient_fund: "quỹ bài không đủ cho 1 lượt",
+  // Batch TT1: quỹ đã giữ đủ xu cho cả mục tiêu từ lúc duyệt; form dừng khi không còn suất trống cho 1 lượt nữa
+  // (thường vì các suất còn lại đang có lượt giữ). Câu cũ "quỹ bài không đủ cho 1 lượt" làm người đăng tưởng hết xu.
+  insufficient_fund: "không còn suất trống",
   unreconciled_48h: "có lượt chờ đối soát quá 48 giờ",
 };
+
+/**
+ * Batch TT1: form tạm dừng vì không còn suất trống (insufficient_fund) mà các suất còn lại đang có lượt giữ.
+ * pending: lượt chờ người đăng đối soát. other: lượt đang điền còn giờ, chờ nhóm vận hành, đang khiếu nại,
+ * hoặc vừa bị từ chối còn trong 48 giờ khiếu nại (inflight của fn_my_surveys trừ pending).
+ * Trả null khi form không ở trường hợp này (khi đó form thật sự thiếu xu cho 1 lượt nữa).
+ */
+export function slotHold(
+  s: Pick<MySurvey, "status" | "paused_reason" | "pending" | "inflight">,
+): { pending: number; other: number } | null {
+  if (s.status !== "paused" || s.paused_reason !== "insufficient_fund") return null;
+  const total = s.inflight ?? s.pending ?? 0;
+  if (total <= 0) return null;
+  const pending = Math.min(s.pending ?? 0, total);
+  return { pending, other: total - pending };
+}
+
+/** Lý do tạm dừng để ghi sau chữ "Tạm dừng vì". Form dừng vì suất đang có lượt giữ thì nói đúng lý do đó. */
+export function pauseText(s: Pick<MySurvey, "status" | "paused_reason" | "pending" | "inflight">): string {
+  const hold = slotHold(s);
+  if (hold) return hold.pending > 0 ? "các suất còn lại đang chờ bạn đối soát" : "các suất còn lại đang có người giữ";
+  return s.paused_reason ? (PAUSE_REASON[s.paused_reason] ?? s.paused_reason) : "";
+}
 
 export const CLOSE_REASON: Record<string, string> = {
   quota_met: "đủ lượt",

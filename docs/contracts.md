@@ -335,6 +335,16 @@ Bán lượt đã xác minh cho một form, không bán xu. Cờ `app_settings.p
 - RPC authenticated: `fn_my_notifications(p_limit int default 50) → jsonb[]` (mới nhất trước, tối đa 200); `fn_notifications_unread() → int`; `fn_mark_notifications_read(p_ids bigint[] default null) → int` (null là đánh dấu hết; id của người khác bị bỏ qua; FB003 nếu chưa đăng nhập).
 - Giao diện: chuông `components/notification-bell.tsx` ở cột trái (máy tính) và thanh trên (điện thoại), đọc lại số chưa đọc mỗi lần đổi trang; trang /notifications, bấm thông báo thì đánh dấu đã đọc và mở link; nút "Đánh dấu đã đọc hết".
 
+## 7f. Xuất dữ liệu quản trị · Batch EX1, EX2
+- `fn_admin_export(p_kind text, p_scope text default 'real') → jsonb {kind, scope, generated_at, columns, rows, truncated}` · RPC authenticated, dòng đầu gọi fn__require_admin (FB015); loại hoặc phạm vi sai FB004. 9 loại: tong_hop, nguoi_dung, form, luot_dien, so_xu, khieu_nai, don_goi, gop_y, nhat_ky. Phạm vi 'real' bỏ tài khoản thành viên nhóm, tài khoản test, form test, form seed; tong_hop luôn 'real', nhat_ky luôn 'all'. Mỗi lần xuất ghi 1 dòng audit_log `admin_export`. Route `/api/admin/export` đổi sang CSV hoặc ZIP 9 file; mô tả cột ở `EXPORT_DEFS` (lib/admin-export.ts), tên cột khớp từng chữ với `columns`.
+- Quy tắc thêm cột: chỉ THÊM vào cuối, không đổi tên hay thứ tự cột cũ.
+- EX2 (12/12), chỉ đọc. Gia hạn có hiệu lực = dòng `survey_extensions` có status `applied` hoặc `approved`; thời điểm có hiệu lực = `coalesce(reviewed_at, created_at)`. Đăng lại = cùng người đăng có từ 2 form cùng `surveys.form_key` (kể cả form đã bỏ), đếm trong phạm vi đang xuất.
+  - form, 8 cột cuối: `so_lan_gia_han`, `so_lan_gia_han_dong` (before_status = closed), `luot_them_gia_han`, `gia_han_dau_luc`, `so_yeu_cau_gia_han_sua` (kind review, mọi trạng thái), `luot_duyet_sau_gia_han` (lượt accepted có decided_at sau lần gia hạn đầu, trống nếu chưa gia hạn), `so_lan_rut_ve_nhap` (audit_log survey_withdraw), `so_form_cung_ma` (trống nếu form_key null).
+  - nguoi_dung, 3 cột cuối: `so_form_da_gia_han`, `so_lan_gia_han`, `so_lan_dang_lai_cung_ma` (tổng số form cùng mã trừ 1, với mỗi mã có từ 2 form). Người chưa gia hạn là 0, không trống.
+  - tong_hop: khối "Gia hạn và đăng lại" ngay sau "Số liệu nền", mã EXT1 tới EXT8 (không dùng GH1 tới GH8 vì trùng tên batch Gia hạn): EXT1 form đã gia hạn / form thật đã mở (c08); EXT2 tổng lần gia hạn; EXT3 lần gia hạn khi đã đóng / EXT2; EXT4 form có lượt được chấp nhận sau gia hạn / form đã gia hạn; EXT5 yêu cầu kèm sửa (ghi chú tách duyệt, trả về, từ chối, chờ, đã rút); EXT6 người đăng có gia hạn / người đăng có form thật đã mở; EXT7 người đăng lại cùng link / người đăng có form thật đã gửi duyệt (c07); EXT8 người đăng từ 2 form thật đã gửi duyệt / cùng mẫu số EXT7. Không ngưỡng: `chieu`, `nguong` trống, `dat` = tham_chieu (mẫu số 0 thì khong_co_so). Khối riêng "Theo ngày (gia hạn)" ở cuối: `gia_han_trong_ngay`, `rut_form_trong_ngay` (khối "Theo ngày" của EX1 giữ 5 dòng mỗi ngày).
+  - Hàm nội bộ mới (không cấp cho client): `fn__export_gia_han_dem()`, `fn__export_gia_han_kpi(jsonb)`, `fn__export_gia_han()`, `fn__export_tong_hop_ex2()`. `fn__export_tong_hop()` của EX1 không sửa.
+  - `docs/sql/tt-theo-doi.sql` TT33 tới TT40: cùng định nghĩa, chỉ đọc.
+
 ## 8. Component StartTurnPanel · Hạo viết · gắn vào trang /s/[share_slug] của Uyên
 File: components/participant/start-turn-panel.tsx
 ```
@@ -429,4 +439,5 @@ order by 1;
 - 07/12/2026 · Batch B2: trang khung /legal/refund (Chính sách thanh toán và hoàn tiền, 7 chỗ "[Nhóm điền]"), link ở Cài đặt khi bật thu tiền và trong luồng mua gói. Không có migration.
 - 06/12/2026 · Batch B2 (bổ sung): nhóm điền đủ 7 mục /legal/refund; trang hết nhãn "Bản nháp" và hết noindex.
 - 12/12/2026 · Batch QR1: mã QR 25 phút (boost_qr_minutes), trạng thái đơn cancelled, fn_cancel_boost_order, fn_admin_cancel_order; màn QR có nút X, "Để sau", "Hủy đơn này".
+- 12/12/2026 · Batch EX2: fn_admin_export thêm 8 cột form, 3 cột nguoi_dung, khối KPI "Gia hạn và đăng lại" (EXT1 tới EXT8, không ngưỡng) và "Theo ngày (gia hạn)" (mục 7f).
 - 09/12/2026 · Batch FD1: mã form (surveys.form_key), chặn form trùng link khi gửi duyệt và khi duyệt (FB025, FB026, FB027), bỏ form Nháp/Trả về (surveys.discarded_at, fn_discard_survey), chặn điền lại ở đợt sau (FB028), fn_my_duplicate_form, fn_admin_list_surveys thêm duplicates và discarded_at.

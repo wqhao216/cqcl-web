@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2, TT3, D1 trở đi)
+-- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2, TT3, D1, EX2 trở đi)
 -- =====================================================================================================
 -- CHẠY Ở ĐÂU: Supabase Dashboard → dự án production → SQL Editor → New query → dán TOÀN BỘ file → Run.
 -- AN TOÀN: file chỉ ĐỌC ("begin; set transaction read only; ... rollback;"). Không in email hay giá trị bí mật.
@@ -60,7 +60,18 @@ with
                     where t.filler_id = l.user_id
                       and t.submitted_at > l.created_at and t.submitted_at <= l.created_at + interval '48 hours') as filled
     from public.filler_invite_log l left join public.notifications n on n.id = l.notification_id
-    where l.user_id in (select id from ru))
+    where l.user_id in (select id from ru)),
+  -- EX2: gia hạn và đăng lại, cùng định nghĩa với khối "Gia hạn và đăng lại" (EXT1 tới EXT8) của file xuất số liệu.
+  -- Phạm vi thật như file xuất: form thật CỦA người đăng thật, lượt của người điền thật.
+  svr as (select s.* from sv s where s.poster_id in (select id from ru)),
+  ttr as (select t.* from public.turns t join svr s on s.id = t.survey_id where t.filler_id in (select id from ru)),
+  -- Gia hạn có hiệu lực: applied (gia hạn ngay) hoặc approved (kèm sửa, đã duyệt); có hiệu lực lúc duyệt nếu có
+  exr as (select e.*, coalesce(e.reviewed_at, e.created_at) as hieu_luc from public.survey_extensions e
+          where e.status in ('applied', 'approved') and e.survey_id in (select id from svr)),
+  fgh as (select survey_id, min(hieu_luc) as dau from exr group by survey_id),
+  rqr as (select e.status from public.survey_extensions e where e.kind = 'review' and e.survey_id in (select id from svr)),
+  kr  as (select poster_id, form_key, count(*) as n from svr where form_key is not null group by poster_id, form_key),
+  gui as (select poster_id, count(*) as n from svr where submitted_at is not null group by poster_id)
 select * from (values
   ('TT01', 'Người đã thấy lời chào Gói Tăng tốc (offer_view)',
      (select count(distinct user_id) from ev where name = 'offer_view'), 'Mẫu số H8 trước khi trừ người bị chặn vì cung'),
@@ -143,7 +154,34 @@ select * from (values
   ('TT31', '… nhóm B nộp lượt trong 48 giờ',
      (select count(*) from fi where grp = 'B' and filled), null),
   ('TT32', '… nhóm C nộp lượt trong 48 giờ',
-     (select count(*) from fi where grp = 'C' and filled), null)
+     (select count(*) from fi where grp = 'C' and filled), null),
+  -- EX2: gia hạn form và đăng lại form (gia hạn có từ 11/12/2026, Batch GH1; số 0 trước đó không có nghĩa là không ai gia hạn)
+  ('TT33', 'Form thật đã gia hạn (ít nhất 1 lần có hiệu lực)',
+     (select count(*) from fgh),
+     format('EXT1. Trên %s form thật đã mở', (select count(*) from svr where opened_at is not null))),
+  ('TT34', 'Tổng lần gia hạn có hiệu lực',
+     (select count(*) from exr), 'EXT2. Gia hạn ngay và yêu cầu kèm sửa đã duyệt'),
+  ('TT35', '… trong đó gia hạn khi form đã đóng',
+     (select count(*) from exr where before_status = 'closed'), 'EXT3'),
+  ('TT36', 'Form có thêm lượt được chấp nhận sau lần gia hạn đầu',
+     (select count(*) from fgh f
+       where exists (select 1 from ttr t where t.survey_id = f.survey_id and t.status = 'accepted' and t.decided_at > f.dau)),
+     'EXT4. Mẫu số = TT33'),
+  ('TT37', 'Yêu cầu gia hạn kèm sửa đã gửi',
+     (select count(*) from rqr),
+     format('EXT5. Được duyệt %s, trả về %s, từ chối %s, đang chờ %s, đã rút %s',
+            (select count(*) from rqr where status = 'approved'), (select count(*) from rqr where status = 'returned'),
+            (select count(*) from rqr where status = 'rejected'), (select count(*) from rqr where status = 'pending'),
+            (select count(*) from rqr where status = 'cancelled'))),
+  ('TT38', 'Người đăng lại form cùng link (từ 2 form cùng mã form, kể cả form đã bỏ)',
+     (select count(distinct poster_id) from kr where n >= 2 and poster_id in (select poster_id from gui)),
+     format('EXT7. Trên %s người đăng có form thật đã gửi duyệt', (select count(*) from gui))),
+  ('TT39', 'Người đăng từ 2 form thật trở lên (cùng link hoặc không)',
+     (select count(*) from gui where n >= 2), 'EXT8. Cùng mẫu số TT38'),
+  ('TT40', 'Lần rút form về Nháp',
+     (select count(*) from public.audit_log a
+       where a.action = 'survey_withdraw' and a.entity = 'survey' and a.entity_id in (select id from svr)),
+     'Rút về Nháp có từ 09/12/2026 (Batch ED1)')
 ) as r(ma, chi_so, gia_tri, ghi_chu);
 
 rollback;

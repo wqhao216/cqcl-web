@@ -36,6 +36,19 @@ const KIND_ICON: Record<string, { icon: IconName; tone: string }> = {
   // Batch CQ1 "Có qua có lại"
   reciprocity_open: { icon: "gift", tone: "bg-peach-soft" },
   reciprocity_back: { icon: "check", tone: "bg-peach-soft" },
+  // Batch GH1, GH2: gia hạn form
+  admin_survey_extended: { icon: "forms", tone: "bg-muted" },
+  admin_extension_pending: { icon: "forms", tone: "bg-peri-soft text-peri" },
+  // Batch NT1: tin gộp 08:00/20:00, form đủ lượt
+  digest: { icon: "bell", tone: "bg-butter-soft" },
+  survey_full: { icon: "check", tone: "bg-success-soft" },
+  // Batch AD2: tin riêng cho người quản trị
+  admin_order: { icon: "coin", tone: "bg-butter" },
+  admin_dispute: { icon: "shield", tone: "bg-destructive/10 text-destructive" },
+  admin_ops_review: { icon: "clock", tone: "bg-warning-soft" },
+  admin_feedback: { icon: "chat", tone: "bg-peri-soft text-peri" },
+  admin_system: { icon: "gear", tone: "bg-destructive/10 text-destructive" },
+  admin_digest: { icon: "chart", tone: "bg-muted" },
 };
 
 function notifyBell() {

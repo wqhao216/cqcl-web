@@ -5,9 +5,14 @@
 // "Tiếp tục" gọi fn_create_boost_order: database tính cung, kiểm trần 5 gói, cấp mã QR hoặc chờ quản trị kiểm tra cung.
 // Bấm lại khi còn đơn dở của cùng form thì database trả lại đơn đó (existing), không tạo đơn mới.
 // Thiếu tài khoản nhận tiền (4 biến NEXT_PUBLIC_BANK_*) thì khóa nút mua. Cờ NEXT_PUBLIC_PAID_ENABLED tắt thì không hiện bảng mua.
+// Batch QR1: lớp phủ có nút X luôn thấy ở đầu bảng, đóng bằng Esc hoặc bấm nền, khóa cuộn trang khi mở. Đóng KHÔNG hủy đơn.
+// Hủy đơn (CancelOrderButton) xong thì quay về bước chọn gói. Đơn trả lại (existing) có dòng giải thích, chọn số gói khác
+// thì gợi ý hủy để chọn lại.
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { Formi } from "@/components/brand/formi";
+import { CancelOrderButton, ORDER_CANCELLED_EVENT, ORDER_OPEN_EVENT } from "@/components/boost/cancel-order";
 import { OrderPay, PolicyNote } from "@/components/boost/order-pay";
 import { createClient } from "@/lib/supabase/client";
 import { LENGTH_TIERS, MAX_PACKS, PACK_PRICE, PAID_ENABLED, errorCode, formatDate, packTurns, rpc, vnd } from "@/lib/cqcl";
@@ -16,9 +21,11 @@ import {
   COURSE_PROJECT_NOTE,
   ORDER_STATUS,
   REFUND_POLICY_HREF,
+  BOOST_SUPPORT_EMAIL,
   bankReady,
   boostErrorText,
   buyerNote,
+  canCancel,
   isComingSoonError,
   type Bank,
   type BoostOrder,
@@ -66,6 +73,54 @@ export function BuySheet({
   const [error, setError] = useState<string | null>(demo?.state === "error" ? (demo.error ?? null) : null);
   const [cap, setCap] = useState(demo?.state === "cap");
   const [soon, setSoon] = useState(demo?.state === "soon");
+  // QR1: mã chuyển khoản của đơn vừa hủy, để người lỡ chuyển khoản biết gửi mã nào khi xin hoàn
+  const [cancelledCode, setCancelledCode] = useState<string | null>(null);
+  const router = useRouter();
+  const overlay = open && !inline;
+  const panel = useRef<HTMLDivElement>(null);
+  const step = order ? `${order.id}:${order.status}` : "pick";
+
+  // QR1: đổi bước (hủy đơn, tạo đơn mới, mở lại mã QR) thì cuộn bảng lên đầu để thấy dòng báo mới
+  useEffect(() => {
+    panel.current?.scrollTo({ top: 0 });
+  }, [step]);
+
+  // QR1: Esc đóng bảng, khóa cuộn trang phía sau khi bảng mở
+  useEffect(() => {
+    if (!overlay) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [overlay]);
+
+  // QR1: "Mở lại mã QR" ở danh sách đơn cùng trang mở lại bảng này; đơn bị hủy ở chỗ khác thì bỏ khỏi bảng
+  useEffect(() => {
+    if (inline) return;
+    const onOpen = (e: Event) => {
+      const o = (e as CustomEvent<BoostOrder>).detail;
+      if (!o) return;
+      setOrder(o);
+      setCancelledCode(null);
+      setOpen(true);
+    };
+    const onCancel = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      setOrder((cur) => (cur && cur.id === id ? null : cur));
+    };
+    window.addEventListener(ORDER_OPEN_EVENT, onOpen);
+    window.addEventListener(ORDER_CANCELLED_EVENT, onCancel);
+    return () => {
+      window.removeEventListener(ORDER_OPEN_EVENT, onOpen);
+      window.removeEventListener(ORDER_CANCELLED_EVENT, onCancel);
+    };
+  }, [inline]);
 
   if (!paidEnabled) return null;
 
@@ -106,6 +161,7 @@ export function BuySheet({
         setOrder(r);
         return;
       }
+      setCancelledCode(null);
       setOrder(await rpc<BoostOrder>(createClient(), "fn_create_boost_order", { p_survey_id: formId, p_packs: packs }));
     } catch (e) {
       if (isComingSoonError(e)) setSoon(true);
@@ -121,6 +177,26 @@ export function BuySheet({
     setOpen(false);
   }
 
+  /** Đơn đổi sau khi báo chuyển khoản hoặc hủy. Hủy xong quay về bước chọn gói (giữ số gói người dùng vừa chọn). */
+  function changeOrder(o: BoostOrder) {
+    if (o.status === "cancelled") {
+      setCancelledCode(order?.transfer_code ?? null);
+      setOrder(null);
+      setError(null);
+      if (!demo) router.refresh();
+      return;
+    }
+    setOrder(o);
+  }
+
+  /** QR hết hạn: về bước chọn gói để tạo đơn mới (đơn cũ tác vụ định kỳ tự chuyển Hết hạn). */
+  function startOver() {
+    setOrder(null);
+    setCancelledCode(null);
+    setError(null);
+    if (!demo) router.refresh();
+  }
+
   const body = soon ? (
     <div className="flex flex-col items-center gap-3 py-2 text-center">
       <Formi state="wait" size={96} />
@@ -129,7 +205,17 @@ export function BuySheet({
     </div>
   ) : order ? (
     order.status === "awaiting_payment" ? (
-      <OrderPay order={order} onChange={setOrder} bank={bank} demo={!!demo} now={now} />
+      <OrderPay
+        order={order}
+        onChange={changeOrder}
+        bank={bank}
+        demo={!!demo}
+        now={now}
+        existing={order.existing}
+        chosenPacks={order.existing ? packs : undefined}
+        onClose={inline ? undefined : close}
+        onNew={startOver}
+      />
     ) : (
       <div className="space-y-4">
         <div className="flex flex-col items-center gap-3 pt-2 text-center">
@@ -140,6 +226,11 @@ export function BuySheet({
           </p>
           <p className="t-sub c2">{buyerNote(order)}</p>
           {order.existing && <p className="t-cap c2">Form này đang có một đơn chưa xong, Fillback mở lại đơn đó.</p>}
+          {order.existing && order.status === "supply_check" && order.packs !== packs && (
+            <p className="t-cap c2">
+              Bạn chọn {packs} gói nhưng đơn đang mở là {order.packs} gói. Hủy đơn này để chọn lại số gói.
+            </p>
+          )}
           {order.status === "awaiting_confirm" && order.transfer_code && (
             <p className="t-cap c2">
               Mã chuyển khoản <b className="font-mono text-foreground">{order.transfer_code}</b>
@@ -165,6 +256,11 @@ export function BuySheet({
             </button>
           )}
         </div>
+        {canCancel(order) && (
+          <div className="flex justify-center">
+            <CancelOrderButton order={order} onCancelled={changeOrder} label="Hủy đơn này" demo={!!demo} className="items-center" />
+          </div>
+        )}
       </div>
     )
   ) : forms.length === 0 ? (
@@ -179,6 +275,12 @@ export function BuySheet({
   ) : (
     <>
       <p className="t-t2">Mua Gói Tăng tốc</p>
+      {cancelledCode !== null && (
+        <p role="status" className="t-foot rounded-2xl bg-muted px-4 py-3">
+          Đã hủy đơn{cancelledCode ? <> có mã chuyển khoản <b className="font-mono">{cancelledCode}</b></> : null}, bạn không mất tiền. Nếu lỡ
+          chuyển khoản, gửi mã đó tới {BOOST_SUPPORT_EMAIL} để được hoàn. Chọn lại số gói bên dưới.
+        </p>
+      )}
       <label className="block space-y-1.5">
         <span className="text-[15px] font-bold">Cho form nào?</span>
         <select
@@ -287,8 +389,25 @@ export function BuySheet({
           aria-label="Mua Gói Tăng tốc"
           onClick={close}
         >
-          <div className="card-soft max-h-[92vh] w-full max-w-[460px] space-y-4 overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
-            {body}
+          <div
+            ref={panel}
+            className="card-soft max-h-[92vh] w-full max-w-[460px] space-y-4 overflow-y-auto overscroll-contain px-6 pb-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* QR1: nút X luôn thấy khi cuộn trên điện thoại. Chỉ đóng bảng, không hủy đơn. */}
+            <div className="sticky top-0 z-10 -mx-6 flex justify-end bg-card/95 px-2 pt-2 backdrop-blur">
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={close}
+                className="press flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            <div className="!mt-0 space-y-4">{body}</div>
           </div>
         </div>
       )}

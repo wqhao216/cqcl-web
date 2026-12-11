@@ -57,7 +57,7 @@ const SECTIONS: Section[] = [
   },
   {
     title: "Thời hạn hoàn tiền",
-    body: "Fillback hoàn tiền trong 7 ngày kể từ ngày quyết toán, vào đúng tài khoản bạn đã dùng để chuyển khoản, và lưu chứng từ chuyển. Trường hợp dài nhất là lượt báo gửi lúc 23:59 ngày 15/12, đi hết mốc xử lý và khiếu nại, thì hoàn tiền chậm nhất ngày 01/01/2027. Nếu bạn chuyển khoản sai số tiền hoặc sai nội dung, đơn không được kích hoạt. Fillback sẽ liên hệ trong 2 giờ trong khung 08:00 đến 22:00. Nếu không xử lý được, Fillback hoàn khoản đã nhận trong 7 ngày. Nếu mã QR đã hết hạn sau 24 giờ mà bạn đã chuyển khoản, hãy gửi mã chuyển khoản về email bên dưới để được hoàn.",
+    body: "Fillback hoàn tiền trong 7 ngày kể từ ngày quyết toán, vào đúng tài khoản bạn đã dùng để chuyển khoản, và lưu chứng từ chuyển. Trường hợp dài nhất là lượt báo gửi lúc 23:59 ngày 15/12, đi hết mốc xử lý và khiếu nại, thì hoàn tiền chậm nhất ngày 01/01/2027. Nếu bạn chuyển khoản sai số tiền hoặc sai nội dung, đơn không được kích hoạt. Fillback sẽ liên hệ trong 2 giờ trong khung 08:00 đến 22:00. Nếu không xử lý được, Fillback hoàn khoản đã nhận trong 7 ngày. Nếu mã QR đã hết hạn sau 25 phút mà bạn đã chuyển khoản, hãy gửi mã chuyển khoản về email bên dưới để được hoàn.",
     guide:
       "Ghi thời hạn chuyển tiền hoàn, hoàn vào tài khoản nào và trường hợp chuyển khoản sai số tiền hoặc sai nội dung. Gợi ý: hoàn trong 7 ngày kể từ ngày quyết toán, vào tài khoản đã thanh toán, có lưu chứng từ; chuyển sai thì liên hệ trong 2 giờ (08:00–22:00). Nhóm cân nhắc có công bố mốc hoàn chậm nhất của đợt pilot hay không.",
     source: "Mục 3.5 (đoạn cuối và dòng chuyển khoản sai); Bảng 13, vai trò Thanh toán",

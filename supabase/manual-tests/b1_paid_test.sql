@@ -157,8 +157,9 @@ begin
   assert v_r ->> 'status' = 'awaiting_payment' and v_r ->> 'transfer_code' ~ '^FB[A-HJ-NP-Z2-9]{6}$'
      and (v_r ->> 'turns')::int = 30 and (v_r ->> 'amount_vnd')::int = 45000 and (v_r ->> 'unit_price_vnd')::int = 1500,
     format('P2: S 1 gói Ngắn = 30 lượt, 45.000đ, 1.500đ/lượt, có QR: %s', v_r);
-  assert (select qr_expires_at between now() + interval '23 hours 59 minutes' and now() + interval '24 hours 1 minute'
-          from public.boost_orders where id = v_oS), 'P2: QR hiệu lực 24 giờ';
+  -- QR1: hạn QR đọc từ app_config.boost_qr_minutes (25 phút), không còn 24 giờ
+  assert (select qr_expires_at = now() + make_interval(mins => public.fn__config('boost_qr_minutes'))
+          from public.boost_orders where id = v_oS), 'P2: QR hiệu lực đúng boost_qr_minutes phút';
   v_r := public.fn__create_boost_order(v_pS, v_s, 1);
   assert (v_r ->> 'id')::uuid = v_oS and (v_r ->> 'existing')::boolean, 'P2: bấm lại trả đơn đang chờ, không tạo đơn mới';
   v_r := public.fn__create_boost_order(v_pM, v_m, 1);

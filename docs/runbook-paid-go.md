@@ -12,7 +12,7 @@ Nơi làm mỗi bước:
 Mốc chính (theo Chính sách thanh toán và hoàn tiền đã công bố):
 
 - Xác nhận chuyển khoản trong **2 giờ**. Chỉ tính giờ trong khung **08:00 đến 22:00** mỗi ngày.
-- Mã QR có hiệu lực 24 giờ.
+- Mã QR có hiệu lực 25 phút (`app_config.boost_qr_minutes`, Batch QR1).
 - Đơn được giao lượt tối đa 7 ngày.
 - Hoàn tiền trong 7 ngày kể từ ngày quyết toán, vào đúng tài khoản người mua đã chuyển.
 
@@ -48,7 +48,7 @@ Quy tắc chung: **không xử lý đơn của chính mình**. /admin hiện "Đ
    - Không chắc: **Không đạt**. Người mua chưa chuyển tiền nên không mất gì.
 3. Gõ "Ghi chú căn cứ", từ 5 ký tự. Ví dụ: "X=80, câu sàng lọc hẹp (chỉ người đi làm thêm), ước 30 người đạt, cần 60".
 4. Bấm **Đạt** hoặc **Không đạt**, rồi OK ở hộp hỏi lại.
-   - Đạt: hệ thống cấp mã QR 24 giờ cho người mua. Đơn chuyển sang tab **Chờ xác nhận tiền**.
+   - Đạt: hệ thống cấp mã QR 25 phút cho người mua. Đơn chuyển sang tab **Chờ xác nhận tiền**.
    - Báo lỗi "Hệ thống đang giao đủ 5 gói": để nguyên đơn, thử lại sau khi có đơn khác xong. Quá 24 giờ vẫn kẹt thì báo Hạo.
    - Báo lỗi "form không còn mở hoặc đã qua hạn chót": bấm **Không đạt**, ghi chú "Form đã đóng".
 5. **[Google Sheet]** Không cần ghi: chưa có tiền.
@@ -108,7 +108,9 @@ Theo chính sách đã công bố, chuyển sai số tiền hoặc sai nội dun
 
 ## 5. Tiền tới sau khi QR hết hạn
 
-Chính sách đã công bố: QR hết hạn sau 24 giờ. Người mua đã chuyển sau lúc đó thì được hoàn, đơn không kích hoạt.
+Chính sách đã công bố: QR hết hạn sau 25 phút. Người mua đã chuyển sau lúc đó thì được hoàn, đơn không kích hoạt.
+
+Batch QR1: người mua tự hủy được đơn chưa báo chuyển khoản; quản trị cũng hủy được ở tab **Kiểm tra cung** và **Chờ xác nhận tiền** (nút "Hủy đơn", ghi lý do). Đơn đã hủy nằm ở tab **Đã xong**, dòng "Đã hủy …". Người mua hủy rồi vẫn lỡ chuyển khoản: xử lý như đơn đã hết hạn ở tab **Đã xong** bên dưới (báo Hạo).
 
 So **giờ chuyển** trên [App ngân hàng] với giờ "QR hết hạn" ghi ở đơn:
 

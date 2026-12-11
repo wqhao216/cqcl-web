@@ -4,6 +4,8 @@
 // 5 tab: Kiểm tra cung · Chờ xác nhận tiền · Đang giao · Cần hoàn tiền · Đã xong.
 // Mọi thao tác đều gọi hàm database; hàm tự chặn bấm trùng (duplicate, already_decided, already_refunded),
 // sai trạng thái (FB002), đơn của chính mình (FB016) và ghi audit_log. Giao diện chỉ khóa nút và hỏi lại trước khi gửi.
+// Batch QR1: đơn chưa báo chuyển khoản (supply_check, awaiting_payment) có nút "Hủy đơn" kèm lý do (fn_admin_cancel_order).
+// Hủy không phải duyệt nên làm được cả với đơn của chính mình. Đơn đã hủy nằm ở tab "Đã xong".
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -35,7 +37,7 @@ const TABS: { key: string; label: string; match: (o: AdminBoostOrder) => boolean
     key: "done",
     label: "Đã xong",
     match: (o) =>
-      ["completed", "supply_failed", "payment_expired"].includes(o.status) ||
+      ["completed", "supply_failed", "payment_expired", "cancelled"].includes(o.status) ||
       (o.status === "payment_mismatch" && (!!o.refunded_at || !(o.refund_vnd ?? 0))),
     empty: "Chưa có đơn nào xong.",
   },
@@ -143,6 +145,7 @@ function OrderRow({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
             `Đã nhận ${vnd(o.received_vnd ?? 0)} · cần hoàn ${vnd(o.refund_vnd ?? 0)}${o.mismatch_note ? ` · ${o.mismatch_note}` : ""}${o.refund_ref ? ` · chứng từ hoàn ${o.refund_ref}` : ""}`}
           {o.status === "supply_failed" && `Không đạt cung${o.supply_note ? `: ${o.supply_note}` : ""}`}
           {o.status === "payment_expired" && `QR hết hạn ${formatDate(o.qr_expires_at)}, chưa có chuyển khoản được ghi nhận`}
+          {o.status === "cancelled" && `Đã hủy ${formatDate(o.cancelled_at)}`}
         </p>
         {(o.status === "supply_check" || o.status === "supply_failed") && (
           <div className="t-foot space-y-1 rounded-2xl bg-muted/60 px-4 py-3">
@@ -169,10 +172,14 @@ function OrderRow({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
           </div>
         )}
       </div>
-      <div>
+      <div className="space-y-3">
         {o.is_self ? (
           ["supply_check", "awaiting_payment", "awaiting_confirm", "refund_due", "payment_mismatch"].includes(o.status) && (
-            <p className="t-cap c2">Đơn của chính bạn, nhờ quản trị khác xử lý.</p>
+            <p className="t-cap c2">
+              {o.status === "supply_check" || o.status === "awaiting_payment"
+                ? "Đơn của chính bạn: bạn chỉ hủy được, việc khác nhờ quản trị khác xử lý."
+                : "Đơn của chính bạn, nhờ quản trị khác xử lý."}
+            </p>
           )
         ) : o.status === "supply_check" ? (
           <SupplyActions o={o} demo={demo} />
@@ -181,6 +188,7 @@ function OrderRow({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
         ) : o.status === "refund_due" || (o.status === "payment_mismatch" && !o.refunded_at && (o.refund_vnd ?? 0) > 0) ? (
           <RefundActions o={o} demo={demo} />
         ) : null}
+        {(o.status === "supply_check" || o.status === "awaiting_payment") && <CancelActions o={o} demo={demo} />}
       </div>
     </li>
   );
@@ -230,7 +238,7 @@ function SupplyActions({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
       "fn_admin_review_supply",
       { p_order_id: o.id, p_pass: pass, p_note: note.trim() },
       pass
-        ? `Đạt cung cho đơn ${o.turns} lượt “${o.survey_title ?? "Form"}”? Hệ thống cấp mã QR 24 giờ nếu còn suất trong trần 5 gói.`
+        ? `Đạt cung cho đơn ${o.turns} lượt “${o.survey_title ?? "Form"}”? Hệ thống cấp mã QR 25 phút nếu còn suất trong trần 5 gói.`
         : `Không đạt cung? Đơn kết thúc, người mua không phải chuyển khoản.`,
       (r) => (r.result === "already_decided" ? "Đơn đã được xử lý trước đó." : pass ? "Đã cấp mã QR cho người mua." : "Đã ghi không đạt cung."),
     );
@@ -318,6 +326,54 @@ function PaymentActions({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
         </button>
         <button type="button" disabled={busy} onClick={() => setMode("mismatch")} className={BTN_OUTLINE}>
           Sai số tiền hoặc nội dung
+        </button>
+      </span>
+      <Feedback error={error} info={info} />
+    </div>
+  );
+}
+
+/** QR1: hủy đơn chưa báo chuyển khoản, ví dụ đơn treo giữ chỗ trong trần 5 gói. Không đụng tiền, không cần đơn của người khác. */
+function CancelActions({ o, demo }: { o: AdminBoostOrder; demo?: boolean }) {
+  const [openForm, setOpenForm] = useState(false);
+  const [reason, setReason] = useState("");
+  const { busy, error, info, call } = useAdminCall(demo);
+  const ok = reason.trim().length >= 5 && reason.trim().length <= 500;
+  if (!openForm) {
+    return (
+      <button type="button" onClick={() => setOpenForm(true)} className="text-[13px] font-semibold text-muted-foreground underline underline-offset-2">
+        Hủy đơn
+      </button>
+    );
+  }
+  return (
+    <div className="space-y-2 rounded-2xl bg-muted/60 p-3">
+      <p className="t-cap c2">Hủy đơn chưa báo chuyển khoản. Người mua không mất tiền; lỡ chuyển khoản thì ghi sai lệch để hoàn.</p>
+      <input
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        maxLength={500}
+        placeholder="Lý do hủy (bắt buộc, từ 5 ký tự)"
+        className={INPUT}
+      />
+      <span className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || !ok}
+          onClick={() =>
+            call(
+              "fn_admin_cancel_order",
+              { p_order_id: o.id, p_reason: reason.trim() },
+              `Hủy đơn ${o.packs} gói của ${o.buyer_email} cho form “${o.survey_title ?? "Form"}”? Mã QR của đơn hết hiệu lực.`,
+              (r) => (r.result === "already_cancelled" ? "Đơn đã được hủy trước đó." : "Đã hủy đơn."),
+            )
+          }
+          className={BTN_PRIMARY}
+        >
+          Hủy đơn
+        </button>
+        <button type="button" disabled={busy} onClick={() => setOpenForm(false)} className={BTN_OUTLINE}>
+          Thôi
         </button>
       </span>
       <Feedback error={error} info={info} />

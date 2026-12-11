@@ -1,16 +1,20 @@
 "use client";
 
 // Dữ liệu mẫu cho trang /dev/b1b (chỉ máy dev). Đồng hồ cố định để ảnh chụp ổn định.
-// ?view= chọn một nhóm để chụp: buy, qr, qr-expired, states, no-bank, orders, strip, card, admin-supply, admin-payment,
+// ?view= chọn một nhóm để chụp: buy, sheet, qr, qr-existing, qr-expired, states, no-bank, orders, strip, card, admin-supply, admin-payment,
 // admin-delivering, admin-refund, admin-done, admin-empty. Không có view thì hiện tất cả.
 import { AdminOrders } from "@/components/account/admin-orders";
+import { useState } from "react";
 import { BuySheet, type BuyForm } from "@/components/boost/buy-sheet";
+import { ORDER_OPEN_EVENT } from "@/components/boost/cancel-order";
 import { OrderList, OrderStrip } from "@/components/boost/order-list";
 import { OrderPay } from "@/components/boost/order-pay";
 import { BOOST_LABEL, type AdminBoostOrder, type Bank, type BoostOrder } from "@/lib/boost";
 
 const NOW = Date.parse("2026-12-10T09:30:00+07:00");
 const iso = (hours: number) => new Date(NOW + hours * 3600_000).toISOString();
+// Batch QR1: mã QR hiệu lực 25 phút kể từ lúc cấp
+const QR_H = 25 / 60;
 
 // Giá trị giữ chỗ: KB-06 chưa chốt tài khoản nhận tiền
 const DEMO_BANK: Bank = { id: "DEMO-KB06", name: "Ngân hàng (chờ KB-06)", account: "DEMO-KB06", holder: "CHUA CHOT KB06" };
@@ -50,9 +54,10 @@ function order(p: Partial<BoostOrder> & Pick<BoostOrder, "status">): BoostOrder 
 const O = {
   supply_check: order({ status: "supply_check", supply: { eligible: 72, required: 60, upper_bound: true }, created_at: iso(-0.5) }),
   supply_failed: order({ status: "supply_failed", packs: 3, turns: 90, amount_vnd: 135000, supply: { eligible: 84, required: 180 }, created_at: iso(-50) }),
-  awaiting_payment: order({ status: "awaiting_payment", transfer_code: "FB7K2QXM", qr_expires_at: iso(23.25), created_at: iso(-0.75) }),
-  payment_expired: order({ status: "payment_expired", transfer_code: null, qr_expires_at: iso(-2), created_at: iso(-26) }),
-  awaiting_confirm: order({ status: "awaiting_confirm", transfer_code: "FB7K2QXM", qr_expires_at: iso(22), created_at: iso(-2) }),
+  awaiting_payment: order({ status: "awaiting_payment", transfer_code: "FB7K2QXM", qr_expires_at: iso(-0.1 + QR_H), created_at: iso(-0.1) }),
+  payment_expired: order({ status: "payment_expired", transfer_code: null, qr_expires_at: iso(-26 + QR_H), created_at: iso(-26) }),
+  awaiting_confirm: order({ status: "awaiting_confirm", transfer_code: "FB7K2QXM", qr_expires_at: iso(-2 + QR_H), created_at: iso(-2) }),
+  cancelled: order({ status: "cancelled", transfer_code: null, qr_expires_at: iso(-5 + QR_H), created_at: iso(-5) }),
   payment_mismatch: order({ status: "payment_mismatch", refund_vnd: 40000, created_at: iso(-28) }),
   delivering: order({ status: "delivering", activated_at: iso(-48), delivery_ends_at: iso(86), accepted_turns: 12, slots_left: 14, created_at: iso(-49) }),
   awaiting_settlement: order({ status: "awaiting_settlement", activated_at: iso(-170), delivery_ends_at: iso(-2), accepted_turns: 23, created_at: iso(-171) }),
@@ -108,7 +113,28 @@ const ADMIN: AdminBoostOrder[] = [
   admin(O.completed, { transfer_code_admin: "FB2NMB9V" }),
   admin(O.supply_failed, { transfer_code_admin: "FB7YCG5F" }),
   admin(O.payment_expired, { transfer_code_admin: "FB2VZ6KD" }),
+  admin(O.cancelled, { transfer_code_admin: "FB5MRT8A", cancelled_at: iso(-4.9) }),
 ];
+
+/** QR1: lớp phủ thật (không inline), đồng hồ chạy thật 18 phút. Nút dưới giả lập "Mở lại mã QR" của danh sách đơn ở /pricing. */
+function LiveSheet() {
+  const [o] = useState(() => {
+    const now = Date.now();
+    return { ...O.awaiting_payment, id: "demo-live", qr_expires_at: new Date(now + 18 * 60_000).toISOString(), created_at: new Date(now - 7 * 60_000).toISOString() };
+  });
+  return (
+    <div className="card-soft space-y-3 p-6">
+      <BuySheet loggedIn forms={FORMS} bank={DEMO_BANK} paidEnabled initialOrder={o} demo={{}} />
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new CustomEvent(ORDER_OPEN_EVENT, { detail: o }))}
+        className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+      >
+        Mở lại mã QR
+      </button>
+    </div>
+  );
+}
 
 function Frame({ id, view, title, wide, children }: { id: string; view: string; title: string; wide?: boolean; children: React.ReactNode }) {
   if (view !== "all" && view !== id) return null;
@@ -135,15 +161,25 @@ export function B1bFixtures({ view }: { view: string }) {
         <BuySheet loggedIn forms={FORMS} defaultPacks={2} bank={DEMO_BANK} paidEnabled inline demo={{ create: () => O.awaiting_payment }} now={NOW} />
       </Frame>
 
-      <Frame id="qr" view={view} title="Bước E3: mã VietQR, đếm ngược 24 giờ">
+      <Frame id="sheet" view={view} title="Lớp phủ thật: nút X, Esc, bấm nền, Để sau, Hủy đơn này">
+        <LiveSheet />
+      </Frame>
+
+      <Frame id="qr" view={view} title="Bước E3: mã VietQR, đếm ngược 25 phút">
         <div className="card-soft p-6">
-          <OrderPay order={O.awaiting_payment} onChange={noop} bank={DEMO_BANK} demo now={NOW} />
+          <OrderPay order={O.awaiting_payment} onChange={noop} bank={DEMO_BANK} demo now={NOW} onClose={noop} onNew={noop} />
+        </div>
+      </Frame>
+
+      <Frame id="qr-existing" view={view} title="Bấm Tăng tốc khi form đã có đơn 1 gói, lần này chọn 3 gói">
+        <div className="card-soft p-6">
+          <OrderPay order={O.awaiting_payment} onChange={noop} bank={DEMO_BANK} demo now={NOW} existing chosenPacks={3} onClose={noop} onNew={noop} />
         </div>
       </Frame>
 
       <Frame id="qr-expired" view={view} title="Mã QR đã hết hạn">
         <div className="card-soft p-6">
-          <OrderPay order={{ ...O.awaiting_payment, qr_expires_at: iso(-0.1) }} onChange={noop} bank={DEMO_BANK} demo now={NOW} />
+          <OrderPay order={{ ...O.awaiting_payment, qr_expires_at: iso(-0.01) }} onChange={noop} bank={DEMO_BANK} demo now={NOW} onClose={noop} onNew={noop} />
         </div>
       </Frame>
 
@@ -165,7 +201,10 @@ export function B1bFixtures({ view }: { view: string }) {
       </Frame>
 
       <Frame id="orders" view={view} title="/pricing: Đơn Gói Tăng tốc của bạn">
-        <OrderList orders={[O.awaiting_payment, O.supply_check, O.delivering, O.awaiting_settlement, O.refund_due, O.payment_mismatch, O.completed, O.supply_failed, O.payment_expired]} />
+        <OrderList
+          now={NOW}
+          orders={[O.awaiting_payment, O.supply_check, O.delivering, O.awaiting_settlement, O.refund_due, O.payment_mismatch, O.completed, O.supply_failed, O.payment_expired, O.cancelled]}
+        />
       </Frame>
 
       <Frame id="strip" view={view} title="Trang Form của tôi: tiến độ giao lượt">
@@ -183,10 +222,10 @@ export function B1bFixtures({ view }: { view: string }) {
               <div className="h-full rounded-full bg-butter" style={{ width: "55%" }} />
             </div>
           </div>
-          <OrderStrip orders={[O.delivering]} />
+          <OrderStrip orders={[O.delivering]} now={NOW} />
         </article>
         <div className="mt-4">
-          <OrderStrip orders={[O.awaiting_payment]} />
+          <OrderStrip orders={[O.awaiting_payment]} now={NOW} />
         </div>
       </Frame>
 

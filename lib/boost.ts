@@ -22,7 +22,8 @@ export type OrderStatus =
   | "delivering"
   | "awaiting_settlement"
   | "refund_due"
-  | "completed";
+  | "completed"
+  | "cancelled";
 
 export type Supply = {
   eligible?: number;
@@ -67,6 +68,8 @@ export type AdminBoostOrder = BoostOrder & {
   mismatch_note: string | null;
   refund_ref: string | null;
   transfer_code_admin: string | null;
+  /** Batch QR1: lúc hủy đơn (người mua hoặc quản trị). */
+  cancelled_at?: string | null;
   screening_questions: { id: string; text: string; pass_answer: boolean }[];
   target_criteria: Record<string, unknown>;
   share_slug: string | null;
@@ -86,7 +89,23 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; chip: string }> 
   awaiting_settlement: { label: "Chờ quyết toán", chip: "bg-peach-soft" },
   refund_due: { label: "Chờ hoàn tiền", chip: "bg-warning-soft" },
   completed: { label: "Hoàn tất", chip: "bg-muted" },
+  cancelled: { label: "Đã hủy", chip: "bg-muted" },
 };
+
+/**
+ * Batch QR1: trạng thái người dùng nên thấy. Đơn "Chờ chuyển khoản" đã quá hạn QR coi là "Mã QR đã hết hạn" ngay,
+ * không chờ tác vụ định kỳ (5 phút) đổi trạng thái trong database.
+ */
+export function effectiveStatus(o: Pick<BoostOrder, "status" | "qr_expires_at">, now: number = Date.now()): OrderStatus {
+  if (o.status === "awaiting_payment" && o.qr_expires_at && new Date(o.qr_expires_at).getTime() <= now) return "payment_expired";
+  return o.status;
+}
+
+/** Batch QR1: chỉ đơn chưa báo chuyển khoản mới hủy được (database kiểm lại ở fn_cancel_boost_order). */
+export function canCancel(o: Pick<BoostOrder, "status" | "qr_expires_at">, now: number = Date.now()): boolean {
+  const st = effectiveStatus(o, now);
+  return st === "supply_check" || st === "awaiting_payment";
+}
 
 /** Đơn còn đang mở với người mua (chưa tới trạng thái kết thúc). */
 export const ORDER_OPEN: OrderStatus[] = [
@@ -98,9 +117,9 @@ export const ORDER_OPEN: OrderStatus[] = [
   "refund_due",
 ];
 
-/** Câu giải thích cho người mua theo trạng thái đơn. */
-export function buyerNote(o: BoostOrder): string {
-  switch (o.status) {
+/** Câu giải thích cho người mua theo trạng thái đơn (QR quá hạn coi là hết hạn, xem effectiveStatus). */
+export function buyerNote(o: BoostOrder, now?: number): string {
+  switch (effectiveStatus(o, now)) {
     case "supply_check":
       return "Form có câu sàng lọc nên nhóm Fillback kiểm tra số người phù hợp trước khi cấp mã QR. Bạn chưa phải chuyển khoản.";
     case "supply_failed":
@@ -125,6 +144,8 @@ export function buyerNote(o: BoostOrder): string {
       return o.refund_vnd
         ? `Giao được ${o.delivered_turns ?? o.accepted_turns}/${o.turns} lượt. Đã hoàn ${vnd(o.refund_vnd)} vào tài khoản bạn đã chuyển.`
         : `Giao đủ ${o.delivered_turns ?? o.accepted_turns}/${o.turns} lượt.`;
+    case "cancelled":
+      return `Bạn đã hủy đơn này, không mất tiền. Nếu lỡ chuyển khoản, gửi mã chuyển khoản tới ${BOOST_SUPPORT_EMAIL} để được hoàn.`;
   }
 }
 
@@ -196,8 +217,8 @@ export type BoostOffer = {
     | { ok: false; reason: "stale_pending"; stale: number; pause_hours: number };
 };
 
-/** Câu báo lỗi khi tạo đơn hoặc báo đã chuyển khoản, theo mã FBxxx của hàm database. */
-export function boostErrorText(e: unknown, action: "create" | "mark_paid"): string {
+/** Câu báo lỗi khi tạo đơn, báo đã chuyển khoản hoặc hủy đơn, theo mã FBxxx của hàm database. */
+export function boostErrorText(e: unknown, action: "create" | "mark_paid" | "cancel"): string {
   const code = errorCode(e);
   const msg = e instanceof Error ? e.message : "";
   if (code === "FB023") return "Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn. Bạn thử lại sau nhé.";

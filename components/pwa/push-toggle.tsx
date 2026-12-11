@@ -2,6 +2,7 @@
 
 // Batch NT1: bật hoặc tắt thông báo đẩy trên thiết bị này.
 // - PushToggle: dùng ở /cai-app (bước 2) và /settings. Chưa có khóa VAPID công khai thì ẩn hẳn.
+//   Batch AD2: audience="admin" ở trang Quản trị, lời giải thích nói về tin quản trị (cùng một đăng ký thiết bị).
 //   iPhone chưa mở dạng app: không có nút, chỉ hướng dẫn ghim. Trước khi trình duyệt hỏi quyền luôn có màn giải thích;
 //   trình duyệt chỉ hỏi sau khi người dùng bấm "Cho phép thông báo". Đã chặn: hướng dẫn mở lại theo máy, không hỏi lại.
 // - PushInvite: thẻ mời nhỏ, chỉ ở 2 lúc: gửi duyệt form thành công và nộp lượt thành công. "Để sau" ẩn 7 ngày.
@@ -48,8 +49,33 @@ function usePushState(): [PushState | null, () => void] {
   return [state, refresh];
 }
 
+type Audience = "user" | "admin";
+
 /** Câu giải thích hiện trước khi trình duyệt hỏi quyền */
-function Explain() {
+function Explain({ audience = "user" }: { audience?: Audience }) {
+  if (audience === "admin") {
+    return (
+      <ul className="t-sub space-y-1.5">
+        <li className="flex gap-2">
+          <Icon name="shield" size={18} className="mt-0.5 flex-none text-muted-foreground" />
+          <span>
+            Báo ngay khi có form chờ duyệt, yêu cầu gia hạn, đơn Gói Tăng tốc (đơn mới, báo đã chuyển khoản, cần hoàn tiền), khiếu nại,
+            lượt chờ vận hành, góp ý và lỗi hệ thống.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <Icon name="clock" size={18} className="mt-0.5 flex-none text-muted-foreground" />
+          <span>
+            Tóm tắt việc đang chờ và số liệu 24 giờ lúc <b>8:00</b> và <b>20:00</b>.
+          </span>
+        </li>
+        <li className="flex gap-2">
+          <Icon name="gear" size={18} className="mt-0.5 flex-none text-muted-foreground" />
+          <span>Chỉ tài khoản quản trị nhận các tin này. Tắt lúc nào cũng được.</span>
+        </li>
+      </ul>
+    );
+  }
   return (
     <ul className="t-sub space-y-1.5">
       <li className="flex gap-2">
@@ -85,7 +111,7 @@ function DeniedHelp({ platform }: { platform: Platform }) {
   );
 }
 
-export function PushToggle({ variant = "block" }: { variant?: "block" | "row" }) {
+export function PushToggle({ variant = "block", audience = "user" }: { variant?: "block" | "row"; audience?: Audience }) {
   const [state, refresh] = usePushState();
   const [explaining, setExplaining] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,9 +136,15 @@ export function PushToggle({ variant = "block" }: { variant?: "block" | "row" })
         <Icon name="bell" size={20} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">Thông báo trên thiết bị này</span>
+        <span className="block text-[15px] font-semibold">
+          {audience === "admin" ? "Thông báo quản trị trên thiết bị này" : "Thông báo trên thiết bị này"}
+        </span>
         <span className="t-foot c2 block">
-          {state === "on" ? "Đang bật trên thiết bị này" : "Nhận tin lúc 8:00 và 20:00 khi có việc cần làm"}
+          {state === "on"
+            ? "Đang bật trên thiết bị này"
+            : audience === "admin"
+              ? "Báo ngay khi có việc cần quản trị xử lý"
+              : "Nhận tin lúc 8:00 và 20:00 khi có việc cần làm"}
         </span>
       </span>
     </div>
@@ -189,7 +221,7 @@ export function PushToggle({ variant = "block" }: { variant?: "block" | "row" })
   } else if (explaining) {
     body = (
       <div className="space-y-3">
-        <Explain />
+        <Explain audience={audience} />
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={allow} disabled={busy} className={btnPrimary}>
             {busy ? "Đang bật…" : "Cho phép thông báo"}

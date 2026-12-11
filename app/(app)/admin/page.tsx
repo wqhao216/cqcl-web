@@ -13,6 +13,7 @@ import { AdminOrders } from "@/components/account/admin-orders";
 import { AdminAllSurveys } from "@/components/account/admin-all-surveys";
 import { AdminExportMenu } from "@/components/account/admin-export-menu";
 import { Icon, type IconName } from "@/components/brand/icons";
+import { PushToggle } from "@/components/pwa/push-toggle";
 import { formatDate, rpc, vnd, type ReciprocityStats } from "@/lib/cqcl";
 import type { AdminBoostOrder } from "@/lib/boost";
 import type { AdminSurveyRow } from "@/lib/admin-surveys";
@@ -278,6 +279,9 @@ async function Body() {
 
   return (
     <div className="space-y-6">
+      {/* Batch AD2: bật thông báo quản trị trên điện thoại (tự ẩn khi chưa cấu hình khóa VAPID) */}
+      <PushToggle audience="admin" />
+
       <AdminQueues
         surveys={qSurveys}
         flagged={qFlagged}

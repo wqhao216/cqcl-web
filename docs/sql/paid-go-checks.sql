@@ -45,7 +45,7 @@ pg01 as (
 -- ---------------------------------------------------------------- PG02. Cấu hình gói đúng Product Document
 pg02_cfg as (
   select k.key, k.muc_tieu, c.value
-  from (values ('boost_qr_hours', 24), ('boost_delivery_days', 7), ('boost_supply_factor', 2),
+  from (values ('boost_qr_minutes', 25), ('boost_delivery_days', 7), ('boost_supply_factor', 2),
                ('boost_system_cap', 5), ('boost_active_days', 3)) k(key, muc_tieu)
   left join public.app_config c on c.key = k.key
 ),
@@ -241,7 +241,7 @@ pg11 as (
 select ma, kiem_tra, dat, left(chi_tiet, 300) as chi_tiet
 from (
             select 'PG01' as ma, 'Đã chạy migration b1a, b1b, pg_cron_scheduled' as kiem_tra, dat, chi_tiet from pg01
-  union all select 'PG02', 'Cấu hình gói đúng Product Document: QR 24h, giao 7 ngày, cung gấp 2, trần 5 gói, hoạt động 3 ngày, 45.000đ, 30/15/10 lượt', dat, chi_tiet from pg02
+  union all select 'PG02', 'Cấu hình gói đúng Product Document: QR 25 phút (QR1), giao 7 ngày, cung gấp 2, trần 5 gói, hoạt động 3 ngày, 45.000đ, 30/15/10 lượt', dat, chi_tiet from pg02
   union all select 'PG03', 'Sổ xu cân: tổng giao dịch = tổng xu còn trong các lô, theo từng người', dat, chi_tiet from pg03
   union all select 'PG04', 'Không có số dư âm, quỹ âm hay suất Paid âm', dat, chi_tiet from pg04
   union all select 'PG05', 'Số lượt được chấp nhận không vượt mục tiêu (form Free, đơn Paid)', dat, chi_tiet from pg05

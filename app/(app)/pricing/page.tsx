@@ -10,7 +10,7 @@ import { OrderList } from "@/components/boost/order-list";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
 import { BUYABLE_STATUS, LENGTH_TIERS, PACK_PRICE, PAID_ENABLED, packTurns, rpc, vnd, type MySurvey } from "@/lib/cqcl";
-import { BOOST_LABEL, COURSE_PROJECT_NOTE, REFUND_POLICY_HREF, payeeNote, type BoostOrder } from "@/lib/boost";
+import { BOOST_LABEL, COURSE_PROJECT_NOTE, REFUND_POLICY_HREF, effectiveStatus, payeeNote, type BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Gói Tăng tốc" };
@@ -173,8 +173,8 @@ async function Body({ searchParams }: { searchParams: Search }) {
   const forms: BuyForm[] = mine
     .filter((s) => BUYABLE_STATUS.includes(s.status) && !!s.deadline && new Date(s.deadline).getTime() > now)
     .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1, deadline: s.deadline }));
-  // Link "Mở lại mã QR": mở đúng đơn đang chờ chuyển khoản của chính người mua
-  const reopen = sp.order ? (orders.find((o) => o.id === sp.order && o.status === "awaiting_payment") ?? null) : null;
+  // Link "Mở lại mã QR": mở đúng đơn đang chờ chuyển khoản của chính người mua. QR1: QR đã quá hạn thì không mở lại.
+  const reopen = sp.order ? (orders.find((o) => o.id === sp.order && effectiveStatus(o, now) === "awaiting_payment") ?? null) : null;
   // Batch TT1: người có form mua được thấy hộp mua ở đây, tức đã thấy lời chào: ghi offer_view (moment "pricing").
   // Không có form mua được thì không ghi (họ chưa mua được). Gắn form chỉ khi link mở sẵn một form của chính người đó.
   const seenFormId = sp.survey && forms.some((f) => f.id === sp.survey) ? sp.survey : null;

@@ -1,9 +1,12 @@
 "use client";
 
 // Batch B1b, bước E3 (Product Document): mã VietQR của MỘT đơn, số tiền và nội dung lấy từ đơn database trả về.
-// Mã hiệu lực 24 giờ: đếm ngược tới qr_expires_at, hết giờ thì khóa nút. Bấm "Tôi đã chuyển khoản" gọi fn_mark_order_paid;
-// bấm lại không đổi gì (database giữ nguyên đơn đang chờ xác nhận). demo = trang /dev/b1b, không gọi database.
+// Mã hiệu lực 25 phút (Batch QR1, app_config.boost_qr_minutes): đếm ngược tới qr_expires_at, hết giờ thì ẩn nút chuyển
+// khoản và hiện "Tạo đơn mới". Bấm "Tôi đã chuyển khoản" gọi fn_mark_order_paid; bấm lại không đổi gì (database giữ
+// nguyên đơn đang chờ xác nhận). QR1: "Để sau" chỉ đóng bảng, đơn vẫn còn; "Hủy đơn này" có bước xác nhận tại chỗ.
+// demo = trang /dev/b1b, không gọi database.
 import { useEffect, useState } from "react";
+import { CancelOrderButton } from "@/components/boost/cancel-order";
 import { createClient } from "@/lib/supabase/client";
 import { rpc, vnd } from "@/lib/cqcl";
 import {
@@ -60,11 +63,13 @@ export function PolicyNote() {
   );
 }
 
+/** Dưới 1 giờ: mm:ss (ví dụ 24:59). Từ 1 giờ trở lên (khi Hạo hoàn tác về 1440 phút): h:mm:ss. */
 function clock(sec: number): string {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
-  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  const mmss = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return h > 0 ? `${h}:${mmss}` : mmss;
 }
 
 export function OrderPay({
@@ -73,13 +78,26 @@ export function OrderPay({
   bank = BANK,
   demo,
   now: fixedNow,
+  existing,
+  chosenPacks,
+  onClose,
+  onNew,
 }: {
   order: BoostOrder;
+  /** Nhận đơn mới sau khi báo chuyển khoản hoặc hủy (đơn hủy có status "cancelled"). */
   onChange: (o: BoostOrder) => void;
   bank?: Bank;
   demo?: boolean;
   /** Chỉ dùng cho trang /dev/b1b: cố định đồng hồ để ảnh chụp ổn định. */
   now?: number;
+  /** Database trả lại đơn đang chờ thay vì tạo đơn mới (fn_create_boost_order, cờ existing). */
+  existing?: boolean;
+  /** Số gói người dùng vừa chọn trước khi bấm Tiếp tục (so với order.packs khi existing). */
+  chosenPacks?: number;
+  /** "Để sau": chỉ đóng bảng, không hủy đơn. Không có thì không hiện nút (trang minh họa). */
+  onClose?: () => void;
+  /** QR hết hạn: quay về bước chọn gói để tạo đơn mới. */
+  onNew?: () => void;
 }) {
   const [now, setNow] = useState<number | null>(fixedNow ?? null);
   const [busy, setBusy] = useState(false);
@@ -115,8 +133,23 @@ export function OrderPay({
     }
   }
 
+  const packsDiffer = !!existing && chosenPacks !== undefined && chosenPacks !== order.packs;
+
   return (
     <div className="space-y-4">
+      {existing && !expired && (
+        <div className="t-foot space-y-3 rounded-2xl bg-peri-soft px-4 py-3">
+          <p>Form này đang có một đơn chờ chuyển khoản, Fillback mở lại đơn đó.</p>
+          {packsDiffer && (
+            <>
+              <p>
+                Bạn chọn {chosenPacks} gói nhưng đơn đang mở là {order.packs} gói. Hủy đơn này để chọn lại số gói.
+              </p>
+              <CancelOrderButton order={order} onCancelled={onChange} label="Hủy đơn này" prominent demo={demo} />
+            </>
+          )}
+        </div>
+      )}
       <div className="space-y-1">
         <p className="t-t2">Chuyển khoản {vnd(order.amount_vnd)}</p>
         <p className="t-sub c2">
@@ -173,14 +206,42 @@ export function OrderPay({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy || expired || !qr}
-        onClick={markPaid}
-        className="press h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
-      >
-        {busy ? "Đang gửi..." : "Tôi đã chuyển khoản"}
-      </button>
+      {expired ? (
+        onNew && (
+          <button
+            type="button"
+            onClick={onNew}
+            className="press h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground"
+          >
+            Tạo đơn mới
+          </button>
+        )
+      ) : (
+        <>
+          <button
+            type="button"
+            disabled={busy || !qr}
+            onClick={markPaid}
+            className="press h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {busy ? "Đang gửi..." : "Tôi đã chuyển khoản"}
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="press h-12 w-full rounded-full border border-border bg-card text-[15px] font-semibold"
+            >
+              Để sau
+            </button>
+          )}
+          {!packsDiffer && (
+            <div className="flex justify-center">
+              <CancelOrderButton order={order} onCancelled={onChange} label="Hủy đơn này" demo={demo} className="items-center" />
+            </div>
+          )}
+        </>
+      )}
       <PolicyNote />
     </div>
   );

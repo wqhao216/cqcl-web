@@ -1,8 +1,10 @@
-// Batch B1b: đơn Gói Tăng tốc của người mua (fn_my_boost_orders). Không có nút gọi database ở đây:
-// đơn đang chờ chuyển khoản có link mở lại mã QR trên /pricing (bảng mua đọc lại đơn từ database).
-import Link from "next/link";
+// Batch B1b: đơn Gói Tăng tốc của người mua (fn_my_boost_orders). Đơn đang chờ chuyển khoản có link mở lại mã QR
+// trên /pricing (bảng mua đọc lại đơn từ database).
+// Batch QR1: nút "Hủy đơn" cho đơn chưa báo chuyển khoản (OrderActions, client); QR quá hạn hiện là hết hạn ngay
+// (effectiveStatus), không chờ tác vụ định kỳ. now chỉ dùng cho trang /dev/b1b (đồng hồ cố định).
+import { OrderActions } from "@/components/boost/cancel-order";
 import { formatDate, vnd } from "@/lib/cqcl";
-import { ORDER_STATUS, buyerNote, type BoostOrder } from "@/lib/boost";
+import { ORDER_STATUS, buyerNote, effectiveStatus, type BoostOrder } from "@/lib/boost";
 
 export function OrderProgress({ o }: { o: BoostOrder }) {
   const done = o.delivered_turns ?? o.accepted_turns;
@@ -25,14 +27,23 @@ export function OrderProgress({ o }: { o: BoostOrder }) {
 
 const SHOW_PROGRESS = ["delivering", "awaiting_settlement", "refund_due", "completed"];
 
-export function OrderList({ orders, title = "Đơn Gói Tăng tốc của bạn" }: { orders: BoostOrder[]; title?: string }) {
+export function OrderList({
+  orders,
+  title = "Đơn Gói Tăng tốc của bạn",
+  now: fixedNow,
+}: {
+  orders: BoostOrder[];
+  title?: string;
+  now?: number;
+}) {
   if (!orders.length) return null;
+  const now = fixedNow ?? Date.now();
   return (
     <section id="orders" data-tour="goi-don" className="card-soft space-y-2 p-5 sm:p-6">
       <h2 className="t-hl">{title}</h2>
       <ul className="divide-y divide-border">
         {orders.map((o) => {
-          const st = ORDER_STATUS[o.status] ?? { label: o.status, chip: "bg-muted" };
+          const st = ORDER_STATUS[effectiveStatus(o, now)] ?? { label: o.status, chip: "bg-muted" };
           return (
             <li key={o.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -47,15 +58,8 @@ export function OrderList({ orders, title = "Đơn Gói Tăng tốc của bạn"
                 <span className={`t-cap flex-none rounded-full px-2.5 py-1 ${st.chip}`}>{st.label}</span>
               </div>
               {SHOW_PROGRESS.includes(o.status) && <OrderProgress o={o} />}
-              <p className="t-foot c2">{buyerNote(o)}</p>
-              {o.status === "awaiting_payment" && (
-                <Link
-                  href={`/pricing?order=${o.id}`}
-                  className="press inline-flex h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
-                >
-                  Mở lại mã QR
-                </Link>
-              )}
+              <p className="t-foot c2">{buyerNote(o, now)}</p>
+              <OrderActions order={o} now={fixedNow} />
             </li>
           );
         })}
@@ -66,14 +70,15 @@ export function OrderList({ orders, title = "Đơn Gói Tăng tốc của bạn"
 
 /** Dải trên thẻ form của người đăng (Product Document E5: theo dõi tiến độ ở trang Bài của tôi).
  *  Hiện đơn còn mở và đơn kết thúc gần nhất; form chưa có đơn thì không hiện gì. */
-export function OrderStrip({ orders }: { orders: BoostOrder[] }) {
+export function OrderStrip({ orders, now: fixedNow }: { orders: BoostOrder[]; now?: number }) {
   if (!orders.length) return null;
-  const open = orders.filter((o) => !["supply_failed", "payment_expired", "completed"].includes(o.status));
+  const now = fixedNow ?? Date.now();
+  const open = orders.filter((o) => !["supply_failed", "payment_expired", "completed", "cancelled"].includes(effectiveStatus(o, now)));
   const list = open.length ? open : orders.slice(0, 1);
   return (
     <div className="space-y-3 rounded-2xl bg-butter-soft p-4">
       {list.map((o) => {
-        const st = ORDER_STATUS[o.status] ?? { label: o.status, chip: "bg-muted" };
+        const st = ORDER_STATUS[effectiveStatus(o, now)] ?? { label: o.status, chip: "bg-muted" };
         return (
           <div key={o.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,15 +88,8 @@ export function OrderStrip({ orders }: { orders: BoostOrder[] }) {
               <span className={`t-cap rounded-full px-2.5 py-1 ${st.chip}`}>{st.label}</span>
             </div>
             {SHOW_PROGRESS.includes(o.status) && <OrderProgress o={o} />}
-            <p className="t-foot c2">{buyerNote(o)}</p>
-            {o.status === "awaiting_payment" && (
-              <Link
-                href={`/pricing?order=${o.id}`}
-                className="press inline-flex h-9 items-center rounded-full bg-primary px-4 text-[13px] font-semibold text-primary-foreground"
-              >
-                Mở lại mã QR
-              </Link>
-            )}
+            <p className="t-foot c2">{buyerNote(o, now)}</p>
+            <OrderActions order={o} size="sm" now={fixedNow} />
           </div>
         );
       })}

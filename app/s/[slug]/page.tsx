@@ -9,6 +9,7 @@ import { Sparkle } from "@/components/brand/decor";
 import { StartTurnPanel } from "@/components/participant/start-turn-panel";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
 import { TourLauncher } from "@/components/tour/tour-launcher";
+import { InAppBrowserBox } from "@/components/pwa/install-guide";
 import { REJECT_REASON, criteriaText, formatDate, rpc, type Criteria } from "@/lib/cqcl";
 import { BOOST_LABEL } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
@@ -49,6 +50,8 @@ export default function SharePage({ params }: { params: Promise<{ slug: string }
         </div>
       </header>
       <main className="mx-auto max-w-[720px] space-y-4 px-4 pb-16 pt-5">
+        {/* Batch NT1: mở trong Zalo/Messenger thì đăng nhập Google hay lỗi, gợi ý mở bằng Chrome/Safari. */}
+        <InAppBrowserBox compact />
         <Suspense fallback={<Skeleton />}>
           <Body params={params} />
         </Suspense>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Wordmark } from "@/components/brand-logo";
 import { LoginForm } from "@/components/login-form";
+import { InAppBrowserBox } from "@/components/pwa/install-guide";
 
 export const metadata = { title: "Đăng nhập" };
 
@@ -29,6 +30,8 @@ export default function Page() {
           <Wordmark height={40} />
           <p className="t-foot c2">Có đi, có form.</p>
         </div>
+        {/* Batch NT1: Google không cho đăng nhập trong trình duyệt của Zalo, Messenger: hướng dẫn mở bằng Chrome/Safari */}
+        <InAppBrowserBox compact />
         <Suspense
           fallback={
             <div className="h-[260px] animate-pulse rounded-2xl bg-card" aria-hidden />

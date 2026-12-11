@@ -11,6 +11,7 @@ import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
 import { ExploreList } from "@/components/explore/explore-list";
 import { ReciprocityStrip } from "@/components/reciprocity-strip";
+import { InstallHintCard } from "@/components/pwa/install-hint";
 import { PAUSE_REASON, criteriaText, formatDate, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
@@ -96,6 +97,9 @@ async function Body() {
       </header>
 
       {active ? <MyFormCard s={active} /> : <PostCta available={wallet?.available ?? 0} />}
+
+      {/* Batch NT1: gợi ý ghim ra màn hình chính (chỉ điện thoại, chưa mở dạng app, "Để sau" ẩn 3 ngày) */}
+      <InstallHintCard />
 
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}

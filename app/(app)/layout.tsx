@@ -5,6 +5,7 @@ import { AdminNavLink } from "@/components/admin-nav-link";
 import { Wordmark } from "@/components/brand-logo";
 import { HeaderPoints } from "@/components/account/header-points";
 import { NotificationBell } from "@/components/notification-bell";
+import { PwaBoot } from "@/components/pwa/pwa-boot";
 import { TourLauncher } from "@/components/tour/tour-launcher";
 import { UserMenu } from "@/components/user-menu";
 
@@ -49,6 +50,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}><AppNav variant="bottom" /></Suspense>
       {/* Hướng dẫn sử dụng (Batch UX1). /s/[slug] nằm ngoài nhóm (app) nên gắn launcher riêng (Batch UX4). */}
       <Suspense fallback={null}><TourLauncher /></Suspense>
+      {/* Batch NT1: đăng ký service worker, bắt nút cài app, đếm người mở dạng app */}
+      <PwaBoot />
     </div>
   );
 }

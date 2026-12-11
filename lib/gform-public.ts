@@ -157,7 +157,10 @@ export function parseHtml(html: string, finalUrl: string): ReadResult {
   const formId = publicIdFromUrl(finalUrl) ?? str(arr(data)[14]);
   if (!formId) return { ok: false, reason: "unreadable" };
   const fbzx = html.match(/name="fbzx"\s+value="([^"]+)"/)?.[1] ?? null;
-  const askEmail = /name="emailAddress"/.test(html);
+  // Form bắt người trả lời tự nhập email: trang mới của Google không còn name="emailAddress" trong HTML (ô email chỉ có
+  // type="email"), nên đọc thêm cài đặt thu email trong dữ liệu form (data[1][10][6] === 3). Thiếu ô này thì Google từ
+  // chối câu trả lời ở bước gửi.
+  const askEmail = /name="emailAddress"/.test(html) || arr(arr(arr(data)[1])[10])[6] === 3;
   const images = imageUrlsByItem(html);
 
   const body = arr(data[1]);

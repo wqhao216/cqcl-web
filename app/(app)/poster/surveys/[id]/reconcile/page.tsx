@@ -59,7 +59,7 @@ async function Body({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <OrderStrip orders={orders.filter((o) => o.survey_id === s.id)} />
-      <BoostNudge s={s} />
+      <BoostNudge s={s} onReconcilePage />
       {relay ? (
         <section className="card-soft flex items-start gap-3 p-6">
           <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-success-soft text-success">

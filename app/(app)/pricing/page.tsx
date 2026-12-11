@@ -5,6 +5,7 @@
 // Câu hỏi thường gặp chỉ giữ cam kết có trong Product Document 1.0 (Bảng 1, mục 3.4, 3.5, Bảng 10 bước E1 đến E6, Bảng 13).
 import { Suspense } from "react";
 import { BuySheet, type BuyForm } from "@/components/boost/buy-sheet";
+import { OfferSeen } from "@/components/boost/offer-seen";
 import { OrderList } from "@/components/boost/order-list";
 import { Sparkle } from "@/components/brand/decor";
 import { Icon } from "@/components/brand/icons";
@@ -174,6 +175,9 @@ async function Body({ searchParams }: { searchParams: Search }) {
     .map((s) => ({ id: s.id, title: s.title, status: s.status, points: s.points ?? 1, deadline: s.deadline }));
   // Link "Mở lại mã QR": mở đúng đơn đang chờ chuyển khoản của chính người mua
   const reopen = sp.order ? (orders.find((o) => o.id === sp.order && o.status === "awaiting_payment") ?? null) : null;
+  // Batch TT1: người có form mua được thấy hộp mua ở đây, tức đã thấy lời chào: ghi offer_view (moment "pricing").
+  // Không có form mua được thì không ghi (họ chưa mua được). Gắn form chỉ khi link mở sẵn một form của chính người đó.
+  const seenFormId = sp.survey && forms.some((f) => f.id === sp.survey) ? sp.survey : null;
 
   return (
     <>
@@ -209,6 +213,7 @@ async function Body({ searchParams }: { searchParams: Search }) {
           </ul>
           {/* Batch UX3: neo tour "goi-tang-toc" (lib/tour.ts); BuySheet là client component nên bọc div */}
           <div data-tour="goi-mua" className="flex flex-col">
+            {forms.length > 0 && <OfferSeen surveyId={seenFormId} moment="pricing" />}
             <BuySheet
               loggedIn={loggedIn}
               forms={forms}

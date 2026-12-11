@@ -18,11 +18,12 @@ import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/co
 import { Button } from "@/components/ui/button";
 import {
   CLOSE_REASON,
-  PAUSE_REASON,
   SURVEY_STATUS,
   beforeMaxDeadline,
   formatDate,
+  pauseText,
   rpc,
+  slotHold,
   type MySurvey,
 } from "@/lib/cqcl";
 import type { BoostOrder } from "@/lib/boost";
@@ -139,7 +140,10 @@ async function List() {
             {/* Batch FD1: tránh tạo form mới cùng link (sẽ bị chặn khi gửi duyệt) */}
             {s.status === "returned" && <p className="t-sub font-semibold">Sửa form này rồi gửi duyệt lại, không cần tạo form mới.</p>}
             {s.status === "rejected" && s.review_note && <p className="t-sub rounded-2xl bg-destructive/10 px-4 py-2.5 text-destructive">Lý do: {s.review_note}</p>}
-            {s.status === "paused" && s.paused_reason && <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {PAUSE_REASON[s.paused_reason]}</p>}
+            {/* Batch TT1: form dừng vì suất đang có lượt giữ thì thẻ BoostNudge bên dưới đã nói lý do, không lặp lại ở đây */}
+            {s.status === "paused" && s.paused_reason && !slotHold(s) && (
+              <p className="t-sub rounded-2xl bg-warning-soft px-4 py-2.5">Tạm dừng vì {pauseText(s)}</p>
+            )}
             {s.status === "closed" && s.close_reason && <p className="t-foot c2">Đã đóng vì {CLOSE_REASON[s.close_reason]}</p>}
             <ExtensionNotice s={s} canExtend={canExtend} />
 

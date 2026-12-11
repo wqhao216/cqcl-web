@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { Icon } from "@/components/brand/icons";
 import { BoostComingSoon } from "@/components/poster/boost-coming-soon";
+import { OfferSeen } from "@/components/boost/offer-seen";
 import { FillModeChooser } from "@/components/poster/fill-mode-chooser";
 import { LinkModeChecklist } from "@/components/poster/link-mode-checklist";
 import { RobotConnect, type ConnectResult } from "@/components/poster/robot-connect";
@@ -1103,6 +1104,8 @@ export function SurveyForm({
             {!PAID_ENABLED && surveyId && <BoostComingSoon surveyId={surveyId} moment="a" />}
             {PAID_ENABLED && (
               <p className="t-foot c2">
+                {/* Batch TT1: link bảng giá này là lời chào thời điểm (a), ghi offer_view (cần form đã lưu) */}
+                {surveyId && <OfferSeen surveyId={surveyId} moment="a" />}
                 Cần đủ mẫu gấp?{" "}
                 <Link href="/pricing" className="font-semibold text-foreground underline underline-offset-2">
                   Xem bảng giá Gói Tăng tốc

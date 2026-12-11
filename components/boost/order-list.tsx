@@ -74,7 +74,9 @@ export function OrderStrip({ orders, now: fixedNow }: { orders: BoostOrder[]; no
   if (!orders.length) return null;
   const now = fixedNow ?? Date.now();
   const open = orders.filter((o) => !["supply_failed", "payment_expired", "completed", "cancelled"].includes(effectiveStatus(o, now)));
-  const list = open.length ? open : orders.slice(0, 1);
+  // Đơn đã hủy không hiện ở dải này (không còn gì để theo dõi); các đơn kết thúc khác vẫn hiện đơn gần nhất
+  const list = open.length ? open : orders.filter((o) => o.status !== "cancelled").slice(0, 1);
+  if (!list.length) return null;
   return (
     <div className="space-y-3 rounded-2xl bg-butter-soft p-4">
       {list.map((o) => {

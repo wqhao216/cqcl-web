@@ -49,6 +49,8 @@ const KIND_ICON: Record<string, { icon: IconName; tone: string }> = {
   admin_feedback: { icon: "chat", tone: "bg-peri-soft text-peri" },
   admin_system: { icon: "gear", tone: "bg-destructive/10 text-destructive" },
   admin_digest: { icon: "chart", tone: "bg-muted" },
+  // Batch D1: tin mời người chưa từng điền (nhóm B, C), chỉ trong app
+  filler_invite: { icon: "explore", tone: "bg-butter-soft" },
 };
 
 function notifyBell() {

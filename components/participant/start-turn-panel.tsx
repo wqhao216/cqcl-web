@@ -8,6 +8,7 @@ import { TurnRating } from "@/components/account/turn-rating";
 import { Formi } from "@/components/brand/formi";
 import { LoopArrow } from "@/components/brand/decor";
 import { RelayForm, type RelayResult } from "@/components/participant/relay-form";
+import { PushInvite } from "@/components/pwa/push-toggle";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, formatDate, rpc } from "@/lib/cqcl";
 import { requestTour } from "@/lib/tour";
@@ -208,6 +209,8 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
               Xem ví xu
             </Link>
           </div>
+          {/* Batch NT1: mời bật thông báo sau khi nộp lượt thành công */}
+          <PushInvite context="turn" />
         </div>
       );
     }
@@ -237,6 +240,8 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             Điền form khác
           </Link>
         </div>
+        {/* Batch NT1: mời bật thông báo sau khi nộp lượt thành công */}
+        <PushInvite context="turn" />
       </div>
     );
   }

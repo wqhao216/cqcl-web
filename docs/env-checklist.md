@@ -14,7 +14,7 @@ Nơi kiểm tra:
 | `NEXT_PUBLIC_SUPABASE_URL` | `lib/supabase/client.ts:5`, `lib/supabase/server.ts:13`, `lib/supabase/proxy.ts:45`, `lib/utils.ts:10`, `app/onboarding/actions.ts:26` | Công khai | **phải có** | Thiếu thì app không kết nối được DB. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `lib/supabase/client.ts:6`, `lib/supabase/server.ts:14`, `lib/supabase/proxy.ts:46`, `lib/utils.ts:11` | Công khai (khóa publishable, quyền theo RLS) | **phải có** | |
 | `SUPABASE_SECRET_KEY` | `app/onboarding/actions.ts:27` | **Bí mật** | **phải có** (dự phòng) | Xem mục 3. Không bao giờ thêm tiền tố `NEXT_PUBLIC_`. |
-| `PLUGIN_SECRET` | `app/api/form/relay/route.ts:17`, `app/api/google-form/sync/route.ts:29` | **Bí mật** | **phải có** | Phải trùng giá trị `app_secrets.plugin` trong DB (đừng mở ra xem; FG10 trong `docs/sql/free-go-checks.sql` chạy đạt nghĩa là hai bên khớp). Thiếu thì: điền ngay trong Fillback báo lỗi, route cron trả 503 và mọi mốc 60 phút/48/72/120 giờ ngừng chạy. |
+| `PLUGIN_SECRET` | `app/api/form/relay/route.ts:17`, `app/api/google-form/sync/route.ts:29`, `app/api/push/dispatch/route.ts` (Batch NT1: pg_cron gọi route gửi thông báo đẩy bằng mã này) | **Bí mật** | **phải có** | Phải trùng giá trị `app_secrets.plugin` trong DB (đừng mở ra xem; FG10 trong `docs/sql/free-go-checks.sql` chạy đạt nghĩa là hai bên khớp). Thiếu thì: điền ngay trong Fillback báo lỗi, route cron trả 503 và mọi mốc 60 phút/48/72/120 giờ ngừng chạy. |
 | `CRON_SECRET` | `app/api/google-form/sync/route.ts:32` | **Bí mật** | **phải có** | Phải trùng secret `CRON_SECRET` trên GitHub. Sai hoặc thiếu thì lần gọi cron không được tính là cron, các mốc thời gian không chạy. |
 | `GOOGLE_SA_EMAIL` | `lib/google-forms.ts:22,31`; `scripts/check-robot.mjs:36`, `scripts/robot-lib.mjs:18,26` (script chạy tay) | **Bí mật** | **phải KHÔNG có** | Robot Google Form tắt trong pilot. Có biến này cùng `GOOGLE_SA_PRIVATE_KEY` thì route sync đọc bảng phản hồi Google Form, trái với Thông báo xử lý dữ liệu mục 9. |
 | `GOOGLE_SA_PRIVATE_KEY` | `lib/google-forms.ts:22,32`; `scripts/check-robot.mjs:37`, `scripts/robot-lib.mjs:18,27` | **Bí mật** | **phải KHÔNG có** | Như trên. |
@@ -29,6 +29,9 @@ Nơi kiểm tra:
 | `VERCEL_URL` | `lib/site-url.ts` | Công khai | **để trống được** | Vercel tự đặt. Không tự thêm tay. Chỉ dùng làm dự phòng khi thiếu `NEXT_PUBLIC_SITE_URL`. |
 | `VERCEL_ENV` | `proxy.ts` | Công khai | **để trống được** | Vercel tự đặt (`production`/`preview`). Chỉ khi là `production` thì mới chuyển hướng về tên miền chính. |
 | `NODE_ENV` | `app/auth/callback/route.ts:45`, `app/dev/b1b/page.tsx:13` | Công khai | **để trống được** | Next.js/Vercel tự đặt `production`. Không tự thêm tay (trang `/dev/b1b` tự ẩn khi là production). |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | `lib/push.ts` (nút bật thông báo), `app/api/push/dispatch/route.ts` | Công khai (khóa công khai VAPID) | **phải có** từ Batch NT1 | Thiếu thì nút bật thông báo ẩn và route gửi trả 503 (tin nằm chờ, không mất). Đổi xong phải Redeploy vì gắn vào mã lúc build. |
+| `VAPID_PRIVATE_KEY` | `app/api/push/dispatch/route.ts` | **Bí mật** | **phải có** từ Batch NT1 | Cặp với khóa công khai trên (tạo cùng lúc bằng `npx web-push generate-vapid-keys`). Không bao giờ thêm tiền tố `NEXT_PUBLIC_`. Đổi cặp khóa thì mọi thiết bị đã bật phải bật lại. |
+| `VAPID_SUBJECT` | `app/api/push/dispatch/route.ts` | Công khai | **phải có** từ Batch NT1, giá trị `mailto:fillback.team@gmail.com` | Địa chỉ liên hệ gửi kèm tin đẩy để dịch vụ đẩy (Google, Apple) báo khi có sự cố. |
 
 Không có biến nào khác trong code. `.env.example` liệt kê đúng các tên trên (trừ `VERCEL_URL`, `VERCEL_ENV`, `NODE_ENV` do nền tảng tự đặt).
 

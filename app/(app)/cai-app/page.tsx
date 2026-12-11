@@ -2,6 +2,7 @@
 // Trang công khai (lib/onboarding.ts PUBLIC_BASES): người mở link trong Zalo, Messenger chưa đăng nhập được vẫn thấy
 // cách mở bằng Chrome/Safari. Nội dung theo thiết bị nằm ở components/pwa/install-guide.tsx (client).
 import { InstallGuide } from "@/components/pwa/install-guide";
+import { PushToggle } from "@/components/pwa/push-toggle";
 
 export const metadata = { title: "Cài app và bật thông báo" };
 
@@ -14,7 +15,7 @@ export default function InstallAppPage() {
           Ghim Fillback ra màn hình chính để mở nhanh như một ứng dụng và nhận thông báo khi có người điền form của bạn.
         </p>
       </div>
-      <InstallGuide />
+      <InstallGuide pushStep={<PushToggle />} />
     </div>
   );
 }

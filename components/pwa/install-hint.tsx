@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/brand/icons";
+import { pushState } from "@/lib/push";
 import { isMobile, isStandalone, snooze, snoozed } from "@/lib/pwa";
 
 const HINT_KEY = "fb:pwa-hint-until";
@@ -46,22 +47,11 @@ export function InstallHintCard() {
   );
 }
 
-/** Đã bật thông báo trên thiết bị này (quyền đã cho và có đăng ký đẩy). */
-async function pushOnHere(): Promise<boolean> {
-  try {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-    const reg = await navigator.serviceWorker?.getRegistration("/");
-    return !!(await reg?.pushManager?.getSubscription());
-  } catch {
-    return false;
-  }
-}
-
 export function InstallAppLink({ className, note = true }: { className?: string; note?: boolean }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     let alive = true;
-    if (isStandalone()) void pushOnHere().then((on) => alive && setHidden(on));
+    if (isStandalone()) void pushState().then((st) => alive && setHidden(st === "on"));
     return () => {
       alive = false;
     };

@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1 trở đi)
+-- Fillback · Theo dõi hằng ngày cho các mục tăng trưởng (Batch TT1, TT2 trở đi)
 -- =====================================================================================================
 -- CHẠY Ở ĐÂU: Supabase Dashboard → dự án production → SQL Editor → New query → dán TOÀN BỘ file → Run.
 -- AN TOÀN: file chỉ ĐỌC ("begin; set transaction read only; ... rollback;"). Không in email hay giá trị bí mật.
@@ -33,7 +33,18 @@ with
     from sv s where s.status = 'paused' and s.paused_reason = 'insufficient_fund'),
   waiting as (
     select t.submitted_at from public.turns t join sv s on s.id = t.survey_id
-    where t.status = 'pending_review' and s.status in ('open', 'paused', 'closed'))
+    where t.status = 'pending_review' and s.status in ('open', 'paused', 'closed')),
+  -- TT2: tin tóm tắt bản v2 (có phần đối soát) đã gửi cho người dùng thật, và người đăng có đối soát trong 24 giờ sau tin
+  -- (dán mã, hoặc tự chấp nhận / từ chối một lượt trên form của mình)
+  dg as (
+    select d.user_id, d.slot_at, n.read_at,
+           exists (select 1 from public.surveys s
+                    where s.poster_id = d.user_id and s.last_paste_at > d.slot_at and s.last_paste_at <= d.slot_at + interval '24 hours')
+           or exists (select 1 from public.turns t join public.surveys s on s.id = t.survey_id
+                       where s.poster_id = d.user_id and t.decided_by_user = d.user_id
+                         and t.decided_at > d.slot_at and t.decided_at <= d.slot_at + interval '24 hours') as acted
+    from public.digest_log d left join public.notifications n on n.id = d.notification_id
+    where d.variant = 'v2' and d.user_id in (select id from ru))
 select * from (values
   ('TT01', 'Người đã thấy lời chào Gói Tăng tốc (offer_view)',
      (select count(distinct user_id) from ev where name = 'offer_view'), 'Mẫu số H8 trước khi trừ người bị chặn vì cung'),
@@ -59,7 +70,15 @@ select * from (values
   ('TT10', 'Lượt chờ đối soát quá 6 giờ',
      (select count(*) from waiting where submitted_at < now() - interval '6 hours'), 'Đo trước và sau mục (b)'),
   ('TT11', 'Lượt chờ đối soát quá 24 giờ',
-     (select count(*) from waiting where submitted_at < now() - interval '24 hours'), 'Đo trước và sau mục (b)')
+     (select count(*) from waiting where submitted_at < now() - interval '24 hours'), 'Đo trước và sau mục (b)'),
+  ('TT12', 'Tin tóm tắt bản mới (v2) đã gửi',
+     (select count(*) from dg), 'Từ lúc bật digest_reconcile_v2'),
+  ('TT13', '… trong đó người nhận đã mở tin',
+     (select count(*) from dg where read_at is not null), 'Bấm vào tin hoặc "đọc hết" đều tính là mở'),
+  ('TT14', '… tin gửi quá 24 giờ trước',
+     (select count(*) from dg where slot_at < now() - interval '24 hours'), 'Mẫu số của TT15'),
+  ('TT15', '… trong đó người đăng đã đối soát trong 24 giờ sau tin',
+     (select count(*) from dg where slot_at < now() - interval '24 hours' and acted), 'Dán mã, chấp nhận hoặc từ chối lượt')
 ) as r(ma, chi_so, gia_tri, ghi_chu);
 
 rollback;

@@ -287,6 +287,8 @@ begin
   update public.app_settings set value = '' where name = 'push_dispatch_url';
   update public.app_settings set value = '' where name = 'push_quiet_hours_vn';
   update public.app_settings set value = '8,20' where name = 'digest_hours_vn';
+  -- Batch TT2: N7 kiểm bản tóm tắt v1 (NT1). Đã bật bản v2 thì tắt trong giao dịch này (chưa chạy TT2 thì không có dòng nào).
+  update public.app_settings set value = 'off' where name = 'digest_reconcile_v2';
   update public.app_settings set value = 'digest,survey_full' where name = 'push_kinds';
   update public.app_settings set value = '4' where name = 'push_daily_cap';
   v_adm := pg_temp.nt1_user('adm');

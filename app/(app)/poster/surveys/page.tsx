@@ -2,6 +2,8 @@
 // Batch CQ1: dải "Có qua có lại" trên danh sách. Batch NT1: thay bằng ReciprocityBanner ở khung app (app/(app)/layout.tsx).
 // Batch GH1: form đã đóng có nút chính "Gia hạn form", form đang mở hoặc tạm dừng có nút phụ "Thêm lượt", cùng dẫn tới
 // /poster/surveys/{id}/extend. Qua hạn chót muộn nhất của pilot thì ẩn hai nút này.
+// Batch TT3: form ở mốc chào D, E1, E2 (fn_my_boost_offers, sau công tắc boost_offer_cards) hiện OfferCard thay cho
+// BoostNudge, mỗi form tối đa 1 thẻ. Công tắc tắt thì danh sách thẻ rỗng, trang như trước.
 // Batch GH2: form đã đóng có yêu cầu gia hạn chờ duyệt: nhãn "Đang chờ duyệt gia hạn", nút "Rút yêu cầu", ẩn nút Gia hạn
 // form. Yêu cầu bị trả về: lý do và nút "Sửa yêu cầu" (components/poster/extension-notice.tsx).
 import Link from "next/link";
@@ -12,6 +14,7 @@ import { OrderStrip } from "@/components/boost/order-list";
 import { BoostNudge } from "@/components/poster/boost-nudge";
 import { CloseSurveyButton } from "@/components/poster/close-survey-button";
 import { CopyLinkButton } from "@/components/poster/copy-link-button";
+import { OfferCard } from "@/components/poster/offer-card";
 import { WithdrawSurveyButton } from "@/components/poster/withdraw-survey-button";
 import { DiscardSurveyButton } from "@/components/poster/discard-survey-button";
 import { EXTENSION_PENDING_LABEL, ExtensionNotice, extensionOutcome } from "@/components/poster/extension-notice";
@@ -26,7 +29,7 @@ import {
   slotHold,
   type MySurvey,
 } from "@/lib/cqcl";
-import type { BoostOrder } from "@/lib/boost";
+import type { BoostOffer, BoostOrder } from "@/lib/boost";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -92,9 +95,11 @@ export default function MySurveysPage() {
 async function List() {
   const supabase = await createClient();
   // Batch B1b: đơn Gói Tăng tốc theo từng form (đọc lỗi thì coi như chưa có đơn, trang vẫn chạy)
-  const [surveys, orders] = await Promise.all([
+  // Batch TT3: thẻ chào đúng lúc (đọc lỗi, ví dụ database chưa chạy migration TT3, thì coi như không có thẻ)
+  const [surveys, orders, offers] = await Promise.all([
     rpc<MySurvey[]>(supabase, "fn_my_surveys"),
     rpc<BoostOrder[]>(supabase, "fn_my_boost_orders").catch(() => [] as BoostOrder[]),
+    rpc<BoostOffer[]>(supabase, "fn_my_boost_offers").catch(() => [] as BoostOffer[]),
   ]);
 
   // Đọc giờ sau khi đã đọc dữ liệu (trang động). Batch GH1: qua hạn chót muộn nhất của pilot thì không gia hạn được nữa.
@@ -126,6 +131,7 @@ async function List() {
         const st = extPending ? STATUS_STYLE.pending_review : (STATUS_STYLE[s.status] ?? STATUS_STYLE.draft);
         const running = s.status === "open" || s.status === "paused";
         const extendClosed = canExtend && s.status === "closed" && !extPending && extensionOutcome(s)?.status !== "returned";
+        const offer = offers.find((o) => o.survey_id === s.id);
         return (
           <article key={s.id} className="card-soft flex flex-col gap-4 p-5">
             <div className="flex items-start justify-between gap-3">
@@ -167,7 +173,8 @@ async function List() {
             )}
 
             <OrderStrip orders={orders.filter((o) => o.survey_id === s.id)} />
-            <BoostNudge s={s} />
+            {/* Batch TT3: mốc E rồi D thay cho thẻ cũ (b), (c); mỗi form 1 thẻ */}
+            {offer ? <OfferCard offer={offer} /> : <BoostNudge s={s} />}
 
             <div className="flex flex-wrap gap-2">
               <span className={`t-cap inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 ${s.form_connected ? "bg-success-soft" : "bg-muted"}`}>

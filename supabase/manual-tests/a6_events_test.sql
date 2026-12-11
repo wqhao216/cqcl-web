@@ -79,7 +79,8 @@ begin
   exception when sqlstate 'FB003' then null;
   end;
   begin
-    perform public.fn_track('offer_view', v_s, '{"moment": "d"}'::jsonb);
+    -- Batch TT3: 'd' thành mốc chào hợp lệ (sắp hết suất), nên dùng 'x' làm thời điểm lạ
+    perform public.fn_track('offer_view', v_s, '{"moment": "x"}'::jsonb);
     raise exception 'K3: thời điểm lạ phải bị chặn';
   exception when sqlstate 'FB004' then null;
   end;

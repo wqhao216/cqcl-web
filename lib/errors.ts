@@ -41,6 +41,9 @@ const FB_MESSAGES: Record<string, string> = {
     "Form còn lượt đang điền hoặc chờ đối soát. Xử lý xong các lượt đó rồi mới sửa người điền, câu sàng lọc, câu kiểm tra chú ý hay lý do từ chối.",
   // Batch NT1: thông báo đẩy
   FB032: "Bạn đã gửi thử 3 lần trong 1 giờ. Đợi một lát rồi thử lại nhé.",
+  // Batch TT3: mỗi form 1 đơn Gói Tăng tốc đang hoạt động, chờ sau đơn không đạt cung (câu từ database có giờ thử lại)
+  FB033: "Form đang nhận lượt từ một đơn Gói Tăng tốc. Mỗi form 1 đơn một lúc: đợi đơn đó giao xong rồi mua thêm.",
+  FB034: "Chưa đủ người điền phù hợp cho form này. Bạn thử lại sau vài giờ.",
 };
 
 export const DEFAULT_ERROR_MESSAGE = "Có lỗi xảy ra, mời bạn thử lại.";

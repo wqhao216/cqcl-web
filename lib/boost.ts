@@ -104,7 +104,7 @@ export function buyerNote(o: BoostOrder): string {
     case "supply_check":
       return "Form có câu sàng lọc nên nhóm Fillback kiểm tra số người phù hợp trước khi cấp mã QR. Bạn chưa phải chuyển khoản.";
     case "supply_failed":
-      return `Hiện chưa đủ người điền phù hợp cho ${o.turns} lượt nên Fillback chưa bán đơn này, bạn không mất tiền. Bạn có thể thử ít gói hơn.`;
+      return `Hiện chưa đủ người điền phù hợp cho ${o.turns} lượt nên Fillback chưa bán đơn này, bạn không mất tiền. Bạn thử lại sau vài giờ, khi có thêm người dùng hoạt động.`;
     case "awaiting_payment":
       return `Quét mã QR để chuyển ${vnd(o.amount_vnd)}. Mã hiệu lực tới ${formatDate(o.qr_expires_at)}.`;
     case "payment_expired":
@@ -164,6 +164,37 @@ export function vietqrUrl(o: Pick<BoostOrder, "amount_vnd" | "transfer_code">, b
   const q = new URLSearchParams({ amount: String(o.amount_vnd), addInfo: o.transfer_code, accountName: bank.holder });
   return `https://img.vietqr.io/image/${encodeURIComponent(bank.id)}-${encodeURIComponent(bank.account)}-compact2.png?${q}`;
 }
+
+// Batch TT3: thẻ chào Gói Tăng tốc đúng lúc (fn_my_boost_offers). Mốc D sắp hết suất, E1 hết suất thật, E2 vừa đủ lượt.
+export type OfferMomentTT3 = "d" | "e1" | "e2";
+
+/** Phần mua gói của thẻ D, E1 (E2 không chào gói nên là null). */
+export type OfferPack =
+  | { status: "ok"; turns: number; price_vnd: number; upper_bound: boolean }
+  | { status: "supply"; waiting: boolean }
+  | { status: "cooldown"; retry_at: string; waiting: boolean }
+  | { status: "active_order"; order_status: OrderStatus }
+  | { status: "cap" | "too_many" | "paid_off" };
+
+/** Một thẻ như public.fn__boost_offer_for trả về. */
+export type BoostOffer = {
+  survey_id: string;
+  moment: OfferMomentTT3;
+  title: string | null;
+  points_per_turn: number;
+  accepted: number;
+  turns_needed: number | null;
+  free_slots: number | null;
+  deadline: string | null;
+  closed_at: string | null;
+  pack: OfferPack | null;
+  /** wallet: xu dùng được; k: lượt của 1 gói; need = k × xu mỗi lượt; x = max(0, need - wallet); n: số lượt cần điền (null khi không ước được). */
+  self: { wallet: number; k: number; need: number; x: number; e: number | null; e_source: "mine" | "open" | null; n: number | null };
+  extend:
+    | { ok: true; reason: null }
+    | { ok: false; reason: "one_form"; other_id: string; other_title: string; other_status: string }
+    | { ok: false; reason: "stale_pending"; stale: number; pause_hours: number };
+};
 
 /** Câu báo lỗi khi tạo đơn hoặc báo đã chuyển khoản, theo mã FBxxx của hàm database. */
 export function boostErrorText(e: unknown, action: "create" | "mark_paid"): string {

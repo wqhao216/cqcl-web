@@ -143,6 +143,10 @@ Cách điền (Batch FM1, Hạo chốt 10/12)
 - Chọn form gốc: Gửi duyệt bị chặn khi chưa có câu Mã Fillback (hoặc người đăng chưa xác nhận đã thêm, hoặc chưa xác nhận câu mã đặt tên khác) và khi chưa xác nhận tin nhắn xác nhận có link quay lại Fillback.
 - Điền ngay trên Fillback mà form có câu "Mã Fillback" (đã ẩn với người điền): server gửi kèm mã lượt vào câu đó khi gửi câu trả lời và khi đi qua các phần để lấy ảnh.
 
+Banner đối tác (Batch PTN1, Hạo chốt 12/12)
+- Quảng bá chéo, không đổi xu. Đối tác khai ở `lib/doi-tac.ts`; ảnh ở `public/partners/`. Trang Khám phá hiện đúng 1 banner (đối tác đầu tiên đang hoạt động) dưới InstallHintCard. Không carousel, không tự chuyển, không đổi thẻ "Form của bạn" hay PostCta.
+- Nút X ẩn tới hết ngày theo giờ VN (localStorage `fb:doi-tac-an:<slug>:<YYYY-MM-DD>`). Sự kiện `partner_banner_view`, `partner_banner_click`, `partner_banner_dismiss` qua bản `fn_track(p_name, p_partner_slug, p_survey_id)`; bản `fn_track(text, uuid, jsonb)` giữ nguyên. Không gọi API của đối tác.
+
 Vận hành và dữ liệu
 - Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
 - Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.

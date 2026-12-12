@@ -55,21 +55,94 @@ export type Trap = { entry: string; title: string; kind: "one" | "many"; answers
 /** Câu trả lời: mỗi entry là danh sách giá trị (chọn 1 thì 1 phần tử). */
 export type Answers = Record<string, string[]>;
 
-/** Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác. */
-export function trapCandidates(items: FormItem[]): { entry: string; title: string; kind: "one" | "many"; options: string[] }[] {
-  const out: { entry: string; title: string; kind: "one" | "many"; options: string[] }[] = [];
+/**
+ * Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác.
+ * Batch TRAP1: CHỈ câu bắt buộc. countWrong tính bỏ trống là sai; câu không bắt buộc thì người điền được phép bỏ trống,
+ * nên làm câu bẫy sẽ loại oan người điền (ca khiếu nại 12/12). Câu bắt buộc thì Fillback đã chặn gửi khi thiếu
+ * (missingRequired), nên không thể bỏ trống. Lưới: `required` của mục là true khi có ít nhất 1 hàng bắt buộc, và khi
+ * mục bắt buộc thì missingRequired đòi trả lời MỌI hàng, nên các hàng của lưới bắt buộc đều không bỏ trống được.
+ */
+export type TrapCandidate = {
+  entry: string;
+  title: string;
+  kind: "one" | "many";
+  options: string[];
+  /** Batch TRAP2: mô tả của câu (dòng chữ nhỏ dưới tiêu đề), để dò hướng dẫn chọn đáp án */
+  description: string | null;
+};
+
+export function trapCandidates(items: FormItem[]): TrapCandidate[] {
+  const out: TrapCandidate[] = [];
   for (const it of items) {
+    if (!it.required) continue;
+    const description = it.description ?? null;
     if (["radio", "dropdown", "scale", "rating"].includes(it.kind) && it.entry && it.options?.length) {
-      out.push({ entry: it.entry, title: it.title, kind: "one", options: it.options.filter((o) => !o.other).map((o) => o.label) });
+      out.push({ entry: it.entry, title: it.title, kind: "one", options: it.options.filter((o) => !o.other).map((o) => o.label), description });
     } else if (it.kind === "checkbox" && it.entry && it.options?.length) {
-      out.push({ entry: it.entry, title: it.title, kind: "many", options: it.options.filter((o) => !o.other).map((o) => o.label) });
+      out.push({ entry: it.entry, title: it.title, kind: "many", options: it.options.filter((o) => !o.other).map((o) => o.label), description });
     } else if ((it.kind === "grid_radio" || it.kind === "grid_checkbox") && it.rows?.length && it.columns?.length) {
       for (const r of it.rows) {
-        out.push({ entry: r.entry, title: `${it.title} · ${r.label}`, kind: it.kind === "grid_radio" ? "one" : "many", options: it.columns });
+        out.push({ entry: r.entry, title: `${it.title} · ${r.label}`, kind: it.kind === "grid_radio" ? "one" : "many", options: it.columns, description });
       }
     }
   }
   return out;
+}
+
+/** Chữ thường, bỏ dấu tiếng Việt (đ → d), mọi ký tự không phải chữ hoặc số thành dấu cách, tách thành từ. */
+function words(s: string): string[] {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+}
+
+// Động từ chỉ dẫn chọn đáp án (đã bỏ dấu). Không dùng "nhấn" ("nhan" trùng "nhận thức").
+const INSTRUCT_VERBS = [["chon"], ["danh", "dau"], ["tick"], ["khoanh"], ["select"], ["choose"], ["pick"], ["click"], ["mark"]];
+// Số từ đệm tối đa giữa động từ và đáp án: "mức", "đáp án là", "ô", "phương án"...
+const MAX_GAP = 4;
+
+/**
+ * Batch TRAP2: câu bẫy có câu chỉ dẫn chọn ĐÚNG đáp án người đăng đặt không, ví dụ "Ở câu này, hãy chọn Hoàn toàn
+ * không đồng ý" hoặc "vui lòng chọn mức 2". Tìm động từ (chọn, đánh dấu, tick, select...) mà ngay sau nó, cách tối đa
+ * 4 từ, là đáp án đúng. Chọn 1: chỉ cần 1 đáp án được chỉ dẫn; chọn nhiều: mọi đáp án phải được chỉ dẫn.
+ * Chỉ có "chọn" chung chung ("Vui lòng chọn một mức cho mỗi dòng") thì KHÔNG tính, vì không nói chọn mức nào.
+ * false: có thể là câu hỏi ý kiến, tuổi, thói quen... mà người điền trả lời thật vẫn bị tính sai. Đây là phỏng đoán theo
+ * từ khóa: chỉ dùng để CẢNH BÁO, không chặn.
+ */
+export function trapLooksInstructed(text: string, answers: string[], kind: "one" | "many"): boolean {
+  const w = words(text);
+  const targets = answers.map(words).filter((a) => a.length > 0);
+  if (!targets.length || (kind === "many" && targets.length < answers.length)) return false;
+  const ends: number[] = [];
+  for (let i = 0; i < w.length; i++) {
+    for (const v of INSTRUCT_VERBS) {
+      if (v.every((x, k) => w[i + k] === x)) ends.push(i + v.length);
+    }
+  }
+  const instructed = (a: string[]) =>
+    ends.some((j) => {
+      for (let k = j; k <= j + MAX_GAP && k + a.length <= w.length; k++) {
+        if (a.every((x, m) => w[k + m] === x)) return true;
+      }
+      return false;
+    });
+  return kind === "many" ? targets.every(instructed) : targets.some(instructed);
+}
+
+/**
+ * Batch TRAP1: câu bẫy đã lưu mà KHÔNG còn nằm trong danh sách ứng viên (câu không bắt buộc, hoặc câu đã bị xóa/đổi
+ * khỏi form). Người đăng phải bỏ và chọn lại câu bắt buộc. Trả mảng rỗng khi chưa đọc được form (items = null).
+ */
+export function invalidTraps(items: FormItem[] | null, traps: Trap[]): Trap[] {
+  if (!items) return [];
+  const ok = new Set(trapCandidates(items).map((c) => c.entry));
+  return traps.filter((t) => !ok.has(t.entry));
 }
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

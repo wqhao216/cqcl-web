@@ -126,6 +126,8 @@ PR là số pull request trên GitHub `wqhao216/cqcl-web`. "Chỉ giao diện" l
 | EX2 | Chỉ số gia hạn và đăng lại form trong dữ liệu xuất (8 cột form, 3 cột người dùng, KPI EXT1–EXT8, TT33–TT40) | #76 | `20261213160000_ex2_extension_repost_metrics` | không |
 | MG1 | Chữ giao diện, điều khoản, CLAUDE.md theo mốc đối soát mới (tự duyệt 24 giờ, vận hành 48 giờ); `lib/moc-doi-soat.ts` | #77 | không | không (mốc đổi bằng SQL trên `app_config`) |
 | MG2 | Tin quản trị "Lượt cần vận hành quyết" đọc số giờ từ `ops_hours` thay cho "120 giờ" | #78 | `20261213170000_mg2_ad2_push_text` | không |
+| TRAP1 | Câu bẫy chỉ chọn được câu bắt buộc (bỏ trống bị tính là sai nên câu không bắt buộc loại oan người điền) | chưa có | không | không |
+| TRAP2 | Cảnh báo câu bẫy không có chỉ dẫn chọn đáp án (câu ý kiến, tuổi…) ở chỗ chọn câu bẫy và thẻ duyệt quản trị | chưa có | không | không |
 | PTN1 | Banner đối tác Between Us ở trang Khám phá (thẻ tĩnh, nút X ẩn trong ngày); sự kiện `partner_banner_view/click/dismiss` qua `fn_track(p_name, p_partner_slug, p_survey_id)`; đối tác khai ở `lib/doi-tac.ts` | chưa có | `20261213180000_ptn1_partner_banner` | không (tắt banner: `dangHoatDong: false` rồi deploy) |
 
 ## 4. File SQL hay dùng

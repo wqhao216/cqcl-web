@@ -44,7 +44,7 @@ import {
   type FillMode,
   type MediaSummary,
 } from "@/lib/fill-mode";
-import { countWrong, isGoogleFormUrl, type Answers, type CodeQuestion, type FormItem, type Trap } from "@/lib/form-schema";
+import { countWrong, invalidTraps, isGoogleFormUrl, type Answers, type CodeQuestion, type FormItem, type Trap } from "@/lib/form-schema";
 import { MOC_VAN_HANH_GIO } from "@/lib/moc-doi-soat";
 import { requestTour } from "@/lib/tour";
 import { createClient } from "@/lib/supabase/client";
@@ -357,6 +357,9 @@ export function SurveyForm({
     if (!(t >= 1 && t <= 500)) p.push({ text: "Số lượt cần từ 1 đến 500", target: "buoc-thong-tin" });
     if (!deadline || new Date(deadline) <= new Date()) p.push({ text: "Hạn chót phải sau hiện tại", target: "buoc-thong-tin" });
     else if (deadlineTooLate) p.push({ text: `Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`, target: "buoc-thong-tin" });
+    // Batch TRAP1: câu bẫy phải là câu bắt buộc (bỏ trống bị tính là sai, câu không bắt buộc sẽ loại oan người điền)
+    if (trapsOn && invalidTraps(trapItems, traps).length > 0)
+      p.push({ text: "Có câu bẫy không bắt buộc trong Google Form. Bỏ câu đó và chọn câu bắt buộc khác ở bước 5", target: "buoc-chat-luong" });
     if (!ack) p.push({ text: `Chưa xác nhận cam kết xem lượt trong ${MOC_VAN_HANH_GIO} giờ`, target: "buoc-chat-luong" });
     return p;
   }

@@ -4,6 +4,7 @@
 // Batch CQ1: nhãn "Đã điền cho bạn" trên thẻ form của người từng điền cho bạn. Không đổi thứ tự danh sách; lỗi
 // fn_reciprocity_for_me thì ẩn nhãn. Batch NT1: dải "Có qua có lại" chuyển thành ReciprocityBanner ở khung app.
 // Batch FL1, FL1b: ô tìm và nút Lọc (sắp xếp, 4 lọc cơ bản) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
+// Batch PTN1: banner đối tác (lib/doi-tac.ts) dưới InstallHintCard. Thẻ tĩnh, không phải thẻ nổi bật thứ hai, không carousel.
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -11,6 +12,8 @@ import { ProgressRing, Sparkle } from "@/components/brand/decor";
 import { Button } from "@/components/ui/button";
 import { ExploreList } from "@/components/explore/explore-list";
 import { InstallHintCard } from "@/components/pwa/install-hint";
+import { PartnerBanner } from "@/components/partner/partner-banner";
+import { doiTacDangHien } from "@/lib/doi-tac";
 import { criteriaText, formatDate, pauseText, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
@@ -69,6 +72,7 @@ async function Body() {
   const helpedMe = new Set((recip?.available ?? []).map((r) => r.survey_id));
   const outside = await adminOutsideList(supabase);
   const active = mine.find((s) => s.status === "open" || s.status === "paused");
+  const doiTac = doiTacDangHien();
   // Lượt đang điền còn giờ giữ chỗ (fn_my_turns đã đổi lượt quá giờ thành hold_expired). Nhiều lượt: lấy lượt hết hạn sớm nhất.
   const now = Date.now();
   const filling = (turns ?? [])
@@ -99,6 +103,9 @@ async function Body() {
 
       {/* Batch NT1: gợi ý ghim ra màn hình chính (chỉ điện thoại, chưa mở dạng app, "Để sau" ẩn 3 ngày) */}
       <InstallHintCard />
+
+      {/* Batch PTN1: banner đối tác, tĩnh, không chặn màn hình, ẩn được trong ngày */}
+      {doiTac && <PartnerBanner doiTac={doiTac} />}
 
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}

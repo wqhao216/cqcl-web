@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { REJECT_REASON, criteriaText, formatDate, lengthTier, pointsFor, rpc, type Criteria, type RpcError } from "@/lib/cqcl";
 // Batch PO1: checklist 6 bước tách ra file dùng chung với phần tự kiểm tra của người đăng, chữ giữ nguyên
 import { reviewSteps } from "@/lib/review-checklist";
+import { trapLooksInstructed } from "@/lib/form-schema";
 // Batch FD1: nhãn trùng link ở đầu thẻ (dữ liệu từ fn_admin_list_surveys, trang /admin truyền vào)
 import { DuplicateBadge } from "@/components/account/duplicate-badge";
 // Batch FM1: gợi ý cách điền của Fillback so với cách người đăng chọn
@@ -168,6 +169,12 @@ export function AdminReviewCard({ s, duplicates = [] }: { s: QueueSurvey; duplic
               ? s.traps.map((q) => (
                   <span key={q.entry} className="block">
                     {q.title || `Câu ${q.entry}`} <span className="c2">→ {q.answers.join(" / ")}</span>
+                    {/* Batch TRAP2: không thấy chỉ dẫn chọn đúng đáp án trong tiêu đề (phỏng đoán theo từ khóa, chỉ để người duyệt xem kỹ) */}
+                    {!trapLooksInstructed(q.title ?? "", q.answers, q.kind === "many" ? "many" : "one") && (
+                      <span className="t-cap ml-1.5 inline-block rounded-full bg-warning-soft px-2 py-0.5">
+                        Có thể là câu ý kiến: tiêu đề không chỉ dẫn chọn đáp án này
+                      </span>
+                    )}
                   </span>
                 ))
               : s.has_attention_check

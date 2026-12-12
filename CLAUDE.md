@@ -74,6 +74,7 @@ Lượt và đối soát
   (2) không đúng tiêu chí đã hỏi ở sàng lọc hoặc có trong hồ sơ;
   (3) trượt câu kiểm tra chú ý đã công bố.
 - Câu bẫy khi điền trong Fillback: Ngắn sai 1 câu, Vừa và Dài sai từ 2 câu thì lượt bị loại tự động (đã có).
+  - Batch TRAP1 (Hạo chốt 12/12): bỏ trống tính là sai (`countWrong`), nên CHỈ câu bắt buộc mới làm câu bẫy được (`trapCandidates`, `invalidTraps` ở `lib/form-schema.ts`). Form sửa lại mà có câu bẫy không bắt buộc thì Gửi duyệt bị chặn ở giao diện. Chỉ chặn ở giao diện, database không biết form nào bắt buộc câu nào. Form đã duyệt hoặc đang mở có câu bẫy không bắt buộc từ trước KHÔNG tự đổi; từng ca khiếu nại do quản trị quyết.
 - Mốc thời gian, T0 là lúc báo đã gửi, hoặc lúc gửi thành công tới Google khi điền trong Fillback:
   - T0 + 6 giờ: báo người đăng có lượt chờ, gom theo form, mỗi form tối đa 1 lần mỗi 6 giờ.
   - 24 giờ (`auto_accept_hours`): tự chấp nhận lượt đủ 6 điều kiện:

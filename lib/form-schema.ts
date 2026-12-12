@@ -55,10 +55,17 @@ export type Trap = { entry: string; title: string; kind: "one" | "many"; answers
 /** Câu trả lời: mỗi entry là danh sách giá trị (chọn 1 thì 1 phần tử). */
 export type Answers = Record<string, string[]>;
 
-/** Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác. */
+/**
+ * Ứng viên làm câu bẫy: câu có đáp án cố định để máy chấm chính xác.
+ * Batch TRAP1: CHỈ câu bắt buộc. countWrong tính bỏ trống là sai; câu không bắt buộc thì người điền được phép bỏ trống,
+ * nên làm câu bẫy sẽ loại oan người điền (ca khiếu nại 12/12). Câu bắt buộc thì Fillback đã chặn gửi khi thiếu
+ * (missingRequired), nên không thể bỏ trống. Lưới: `required` của mục là true khi có ít nhất 1 hàng bắt buộc, và khi
+ * mục bắt buộc thì missingRequired đòi trả lời MỌI hàng, nên các hàng của lưới bắt buộc đều không bỏ trống được.
+ */
 export function trapCandidates(items: FormItem[]): { entry: string; title: string; kind: "one" | "many"; options: string[] }[] {
   const out: { entry: string; title: string; kind: "one" | "many"; options: string[] }[] = [];
   for (const it of items) {
+    if (!it.required) continue;
     if (["radio", "dropdown", "scale", "rating"].includes(it.kind) && it.entry && it.options?.length) {
       out.push({ entry: it.entry, title: it.title, kind: "one", options: it.options.filter((o) => !o.other).map((o) => o.label) });
     } else if (it.kind === "checkbox" && it.entry && it.options?.length) {
@@ -70,6 +77,16 @@ export function trapCandidates(items: FormItem[]): { entry: string; title: strin
     }
   }
   return out;
+}
+
+/**
+ * Batch TRAP1: câu bẫy đã lưu mà KHÔNG còn nằm trong danh sách ứng viên (câu không bắt buộc, hoặc câu đã bị xóa/đổi
+ * khỏi form). Người đăng phải bỏ và chọn lại câu bắt buộc. Trả mảng rỗng khi chưa đọc được form (items = null).
+ */
+export function invalidTraps(items: FormItem[] | null, traps: Trap[]): Trap[] {
+  if (!items) return [];
+  const ok = new Set(trapCandidates(items).map((c) => c.entry));
+  return traps.filter((t) => !ok.has(t.entry));
 }
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();

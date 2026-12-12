@@ -2,8 +2,9 @@
 
 // Người đăng chọn câu bẫy (câu kiểm tra sự tập trung) ngay trên câu hỏi Fillback đọc được, kèm đáp án đúng.
 // Chỉ nhận câu trắc nghiệm, hộp kiểm, danh sách, thang điểm, lưới: máy chấm chính xác 100%.
+// Batch TRAP1: và phải là câu BẮT BUỘC (bỏ trống tính là sai, nên câu không bắt buộc sẽ loại oan người điền).
 import { useMemo, useState } from "react";
-import { trapCandidates, type FormItem, type Trap } from "@/lib/form-schema";
+import { invalidTraps, trapCandidates, type FormItem, type Trap } from "@/lib/form-schema";
 import { cn } from "@/lib/utils";
 
 export const MAX_TRAPS = 3;
@@ -25,6 +26,8 @@ export function TrapPicker({
   const [answers, setAnswers] = useState<string[]>([]);
   const cand = candidates.find((c) => c.entry === entry);
   const free = candidates.filter((c) => !traps.some((t) => t.entry === c.entry));
+  const bad = useMemo(() => invalidTraps(items, traps), [items, traps]);
+  const optionalCount = items ? items.filter((it) => !it.required && trapCandidates([{ ...it, required: true }]).length > 0).length : 0;
   const limit = points <= 1 ? 1 : 2;
 
   function save() {
@@ -38,10 +41,14 @@ export function TrapPicker({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <p className="text-[15px] font-bold">Câu bẫy (không bắt buộc)</p>
+        <p className="text-[15px] font-bold">Câu bẫy (tùy chọn)</p>
         <p className="t-foot c2">
           Chọn câu trong form có đáp án đúng ghi rõ ngay trong câu, ví dụ “Ở câu này, hãy chọn <i>Hoàn toàn không đồng ý</i>”. Fillback tự chấm,
           người điền không biết câu nào là câu bẫy.
+        </p>
+        <p className="t-foot c2">
+          Chỉ chọn được câu <b>bắt buộc</b> trong Google Form (có dấu * đỏ). Câu không bắt buộc thì người điền được bỏ trống, mà bỏ trống bị tính là
+          sai, nên sẽ loại oan người điền.
         </p>
         <p className="t-foot rounded-2xl bg-peri-soft px-4 py-2.5">
           {limit === 1
@@ -58,6 +65,11 @@ export function TrapPicker({
             <p className="t-foot">
               Đáp án đúng: <b>{t.answers.join(t.kind === "many" ? " + " : " hoặc ")}</b>
             </p>
+            {bad.some((b) => b.entry === t.entry) && (
+              <p className="t-foot rounded-xl bg-warning-soft px-3 py-2">
+                Câu này không bắt buộc (hoặc không còn trong form). Bấm Bỏ rồi chọn câu bắt buộc khác, hoặc đặt câu này thành bắt buộc trong Google Form rồi kiểm tra lại link.
+              </p>
+            )}
           </div>
           <button type="button" onClick={() => onChange(traps.filter((x) => x.entry !== t.entry))} className="t-foot flex-none font-semibold text-destructive">
             Bỏ
@@ -70,7 +82,13 @@ export function TrapPicker({
       )}
 
       {!items && traps.length === 0 && <p className="t-foot c2">Kiểm tra link form ở bước 1 để chọn câu bẫy.</p>}
-      {items && candidates.length === 0 && <p className="t-foot c2">Form chưa có câu trắc nghiệm hoặc lưới nào để làm câu bẫy.</p>}
+      {items && candidates.length === 0 && (
+        <p className="t-foot c2">
+          {optionalCount > 0
+            ? "Form chưa có câu trắc nghiệm hoặc lưới BẮT BUỘC nào để làm câu bẫy. Đặt một câu trắc nghiệm thành bắt buộc trong Google Form rồi bấm Kiểm tra lại link."
+            : "Form chưa có câu trắc nghiệm hoặc lưới nào để làm câu bẫy."}
+        </p>
+      )}
 
       {items && free.length > 0 && traps.length < MAX_TRAPS && !adding && (
         <button type="button" onClick={() => setAdding(true)} className="t-sub font-semibold">

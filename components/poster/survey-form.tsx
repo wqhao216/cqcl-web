@@ -45,6 +45,7 @@ import {
   type MediaSummary,
 } from "@/lib/fill-mode";
 import { countWrong, isGoogleFormUrl, type Answers, type CodeQuestion, type FormItem, type Trap } from "@/lib/form-schema";
+import { MOC_VAN_HANH_GIO } from "@/lib/moc-doi-soat";
 import { requestTour } from "@/lib/tour";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -356,7 +357,7 @@ export function SurveyForm({
     if (!(t >= 1 && t <= 500)) p.push({ text: "Số lượt cần từ 1 đến 500", target: "buoc-thong-tin" });
     if (!deadline || new Date(deadline) <= new Date()) p.push({ text: "Hạn chót phải sau hiện tại", target: "buoc-thong-tin" });
     else if (deadlineTooLate) p.push({ text: `Hạn chót muộn nhất là ${MAX_DEADLINE_LABEL}`, target: "buoc-thong-tin" });
-    if (!ack) p.push({ text: "Chưa xác nhận cam kết xem lượt trong 72 giờ", target: "buoc-chat-luong" });
+    if (!ack) p.push({ text: `Chưa xác nhận cam kết xem lượt trong ${MOC_VAN_HANH_GIO} giờ`, target: "buoc-chat-luong" });
     return p;
   }
 
@@ -1011,9 +1012,10 @@ export function SurveyForm({
         <label data-tour="cam-ket" className="t-sub flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[hsl(var(--primary))]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           <span>
-            {/* Batch UX3: lượt có cờ KHÔNG tự duyệt ở mốc 72 giờ; quá 120 giờ nhóm vận hành quyết định (CLAUDE.md) */}
-            Tôi cam kết xem các lượt Fillback đánh dấu cần kiểm tra (ví dụ điền quá nhanh) trong vòng <b>72 giờ</b>. Fillback không tự duyệt
-            lượt có cờ; quá 120 giờ, nhóm Fillback sẽ quyết định. Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay.
+            {/* Batch UX3: lượt có cờ KHÔNG tự duyệt; quá mốc vận hành nhóm vận hành quyết định (CLAUDE.md).
+                Batch MG1: số giờ lấy từ lib/moc-doi-soat.ts. Tên trường ack_72h_rule giữ nguyên (cột database). */}
+            Tôi cam kết xem các lượt Fillback đánh dấu cần kiểm tra (ví dụ điền quá nhanh) trong vòng <b>{MOC_VAN_HANH_GIO} giờ</b>. Fillback không tự duyệt
+            lượt có cờ; quá {MOC_VAN_HANH_GIO} giờ, nhóm Fillback sẽ quyết định. Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay.
           </span>
         </label>
       </section>

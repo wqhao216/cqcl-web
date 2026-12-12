@@ -4,6 +4,8 @@
 // Dữ liệu do trang server đọc sẵn (fn_admin_queue_*), khối này chỉ chuyển tab và gọi hàm quyết định.
 // Batch GH2: tab "Form chờ duyệt" có thêm khối "Yêu cầu gia hạn" ngay dưới các form chờ duyệt (fn_admin_queue_extensions);
 // số trên tab gồm cả yêu cầu gia hạn.
+// Batch MG1: số giờ trên nhãn lấy từ lib/moc-doi-soat.ts. Hàng "có cờ" và "chưa khớp mã" lọc theo auto_accept_hours,
+// hàng vận hành theo ops_hours (fn_admin_queue_*, fn_run_deadlines).
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminDisputeActions } from "@/components/account/admin-dispute-actions";
@@ -11,6 +13,7 @@ import { AdminExtensionCard, type QueueExtension } from "@/components/account/ad
 import { AdminReviewCard, waitedText, type QueueSurvey } from "@/components/account/admin-review-card";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, REJECT_REASON, formatDate, rpc } from "@/lib/cqcl";
+import { MOC_TU_DUYET_GIO, MOC_VAN_HANH_GIO, VAN_HANH_QUYET_GIO } from "@/lib/moc-doi-soat";
 import type { AdminDuplicate } from "@/lib/admin-surveys";
 import { cn } from "@/lib/utils";
 
@@ -82,10 +85,10 @@ type Props = {
 export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, extensions = [], duplicates = {} }: Props) {
   const tabs = [
     { key: "surveys", label: "Form chờ duyệt", count: surveys.length + extensions.length },
-    { key: "ops", label: "Lượt mốc 120 giờ", count: ops.length },
+    { key: "ops", label: `Lượt mốc vận hành (${MOC_VAN_HANH_GIO} giờ)`, count: ops.length },
     { key: "disputes", label: "Khiếu nại", count: disputes.length },
-    { key: "flagged", label: "Lượt có cờ quá 72 giờ", count: flagged.length },
-    { key: "unmatched", label: "Chưa khớp mã quá 72 giờ", count: unmatched.length },
+    { key: "flagged", label: `Lượt có cờ quá ${MOC_TU_DUYET_GIO} giờ`, count: flagged.length },
+    { key: "unmatched", label: `Chưa khớp mã quá ${MOC_TU_DUYET_GIO} giờ`, count: unmatched.length },
   ] as const;
   type Key = (typeof tabs)[number]["key"];
   const [tab, setTab] = useState<Key>(() => tabs.find((t) => t.count > 0)?.key ?? "surveys");
@@ -148,11 +151,11 @@ export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, extens
           (ops.length ? (
             <TurnList
               list={ops}
-              note="Lượt chưa có quyết định sau 120 giờ. Hệ thống không tự chấp nhận, người trực quyết định trong 24 giờ."
+              note={`Lượt chưa có quyết định sau ${MOC_VAN_HANH_GIO} giờ. Hệ thống không tự chấp nhận, người trực quyết định trong ${VAN_HANH_QUYET_GIO} giờ.`}
               render={(t) => <OpsTurnActions t={t} />}
             />
           ) : (
-            <Empty text="Không có lượt nào ở mốc 120 giờ." />
+            <Empty text={`Không có lượt nào ở mốc ${MOC_VAN_HANH_GIO} giờ.`} />
           ))}
 
         {tab === "disputes" &&
@@ -191,20 +194,20 @@ export function AdminQueues({ surveys, flagged, unmatched, ops, disputes, extens
           (flagged.length ? (
             <TurnList
               list={flagged}
-              note="Lượt có cờ không tự chấp nhận. Người đăng vẫn quyết định được; tới mốc 120 giờ lượt chuyển sang hàng chờ vận hành."
+              note={`Lượt có cờ không tự chấp nhận. Người đăng vẫn quyết định được; tới mốc ${MOC_VAN_HANH_GIO} giờ lượt chuyển sang hàng chờ vận hành.`}
             />
           ) : (
-            <Empty text="Không có lượt có cờ quá 72 giờ." />
+            <Empty text={`Không có lượt có cờ quá ${MOC_TU_DUYET_GIO} giờ.`} />
           ))}
 
         {tab === "unmatched" &&
           (unmatched.length ? (
             <TurnList
               list={unmatched}
-              note="Người đăng chưa dán mã khớp với các lượt này. Nhắc người đăng dán mã; tới mốc 120 giờ lượt chuyển sang hàng chờ vận hành."
+              note={`Người đăng chưa dán mã khớp với các lượt này. Nhắc người đăng dán mã; tới mốc ${MOC_VAN_HANH_GIO} giờ lượt chuyển sang hàng chờ vận hành.`}
             />
           ) : (
-            <Empty text="Không có lượt chưa khớp mã quá 72 giờ." />
+            <Empty text={`Không có lượt chưa khớp mã quá ${MOC_TU_DUYET_GIO} giờ.`} />
           ))}
       </div>
     </section>

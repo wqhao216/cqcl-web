@@ -3,7 +3,10 @@
 // Phần chạy driver.js ở components/tour/tour-launcher.tsx.
 //
 // Chữ trong tour đã đối chiếu với code và "Quy tắc sản phẩm" (CLAUDE.md): mức xu theo thời lượng,
-// 10 xu khởi đầu hạn 30 ngày, giữ chỗ 60 phút, khiếu nại 48 giờ, 1 form một lúc, mốc 72 giờ.
+// 10 xu khởi đầu hạn 30 ngày, giữ chỗ 60 phút, khiếu nại 48 giờ, 1 form một lúc, mốc đối soát.
+// Batch MG1: số giờ của mốc đối soát lấy từ lib/moc-doi-soat.ts (tự duyệt 24 giờ, nhắc và chuyển vận hành 48 giờ).
+
+import { MOC_NHAC_TAM_DUNG_GIO, MOC_TU_DUYET_GIO, MOC_VAN_HANH_GIO } from "@/lib/moc-doi-soat";
 
 /** Đổi v1 thành v2 thì mọi người xem lại tour một lần (khóa localStorage mới). */
 export const TOUR_VERSION = "v1";
@@ -123,10 +126,10 @@ export const TOURS: Record<TourName, Tour> = {
       },
       {
         anchor: "cam-ket",
-        // Code: lượt có cờ KHÔNG được tự duyệt ở mốc 72 giờ (fn_run_deadlines, điều kiện 3 và 4),
-        // tới 120 giờ chuyển nhóm vận hành. Lượt điền trên Fillback không cờ được duyệt ngay khi gửi.
-        title: "Cam kết xem lượt trong 72 giờ",
-        body: "Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay khi gửi. Lượt có cờ (ví dụ điền quá nhanh) cần bạn xem trong 72 giờ, Fillback không tự duyệt lượt có cờ.",
+        // Code: lượt có cờ KHÔNG được tự duyệt ở mốc auto_accept_hours (fn_run_deadlines, điều kiện 3 và 4),
+        // tới ops_hours chuyển nhóm vận hành. Lượt điền trên Fillback không cờ được duyệt ngay khi gửi.
+        title: `Cam kết xem lượt trong ${MOC_VAN_HANH_GIO} giờ`,
+        body: `Lượt điền ngay trên Fillback, không có cờ, được duyệt ngay khi gửi. Lượt có cờ (ví dụ điền quá nhanh) cần bạn xem trong ${MOC_VAN_HANH_GIO} giờ, Fillback không tự duyệt lượt có cờ. Quá ${MOC_VAN_HANH_GIO} giờ, nhóm Fillback sẽ quyết định.`,
       },
       {
         anchor: "gui-duyet",
@@ -220,7 +223,7 @@ export const TOURS: Record<TourName, Tour> = {
   },
   // Batch UX4: hướng dẫn Mã Fillback cho người điền. Chạy khi thẻ "Mã lượt của bạn" hiện lần đầu
   // (components/participant/start-turn-panel.tsx gọi requestTour), không chạy ở form điền ngay trong Fillback.
-  // Đối chiếu code: giữ chỗ 60 phút (fn_start_turn), tự duyệt 72 giờ khi mã đã khớp và không cờ (fn_run_deadlines),
+  // Đối chiếu code: giữ chỗ 60 phút (fn_start_turn), tự duyệt sau auto_accept_hours khi mã đã khớp và không cờ (fn_run_deadlines),
   // khiếu nại 48 giờ (Batch A4).
   "dien-ma": {
     path: "/s/[slug]",
@@ -254,14 +257,14 @@ export const TOURS: Record<TourName, Tour> = {
       },
       {
         title: "Khi nào nhận xu",
-        body: "Người đăng có thể duyệt sớm. Lượt khớp mã và không có cờ được Fillback tự duyệt sau 72 giờ, xu vào ví. Lượt có cờ cần người đăng xem kỹ hơn. Bị từ chối thì bạn khiếu nại được trong 48 giờ.",
+        body: `Người đăng có thể duyệt sớm. Lượt khớp mã và không có cờ được Fillback tự duyệt sau ${MOC_TU_DUYET_GIO} giờ, xu vào ví. Lượt có cờ cần người đăng xem kỹ hơn; quá ${MOC_VAN_HANH_GIO} giờ chưa quyết thì nhóm Fillback quyết định. Bị từ chối thì bạn khiếu nại được trong 48 giờ.`,
       },
     ],
   },
   // Batch UX4: hướng dẫn đối soát cho người đăng ở Quản lý lượt. Form điền trong Fillback không có khối dán mã
   // (không có neo "ds-dan-ma"), nên tour không chạy và không bị đánh dấu đã xem.
   // Đối chiếu code: fn_reconcile bỏ mọi khoảng trắng và đổi sang chữ hoa; robot đọc mỗi 5 phút; nhắc và tạm dừng
-  // sau pause_hours = 48 giờ nếu chưa dán mã kể từ lúc lượt báo gửi; tự duyệt sau auto_accept_hours = 72 giờ.
+  // sau pause_hours nếu chưa dán mã kể từ lúc lượt báo gửi; tự duyệt sau auto_accept_hours; chuyển vận hành sau ops_hours.
   "doi-soat": {
     path: "/poster/surveys/[id]/reconcile",
     match: /^\/poster\/surveys\/[^/]+\/reconcile$/,
@@ -288,7 +291,7 @@ export const TOURS: Record<TourName, Tour> = {
       },
       {
         title: "Hạn xem lượt",
-        body: "Lượt chờ quá 48 giờ thì Fillback nhắc bạn; nếu từ lúc lượt đó báo gửi bạn chưa dán mã lần nào, form tạm dừng cho tới khi bạn dán. Sau 72 giờ, lượt khớp mã và không có cờ được tự duyệt.",
+        body: `Sau ${MOC_TU_DUYET_GIO} giờ, lượt khớp mã và không có cờ được tự duyệt. Lượt chờ quá ${MOC_NHAC_TAM_DUNG_GIO} giờ thì Fillback nhắc bạn; nếu từ lúc lượt đó báo gửi bạn chưa dán mã lần nào, form tạm dừng cho tới khi bạn dán. Quá ${MOC_VAN_HANH_GIO} giờ chưa có quyết định, nhóm Fillback sẽ quyết định.`,
       },
     ],
   },

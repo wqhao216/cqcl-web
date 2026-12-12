@@ -4,8 +4,12 @@
 // không chặn thao tác khác. Nút X ẩn tới hết ngày hôm đó theo giờ Việt Nam (khóa localStorage theo ngày),
 // từ 0 giờ hôm sau hiện lại. Lỗi localStorage thì coi như chưa ẩn; lỗi ghi sự kiện thì bỏ qua.
 // Sự kiện: fn_track(p_name, p_partner_slug) với partner_banner_view (1 lần mỗi lần hiện), _click, _dismiss.
+// Batch PTN1b: thêm dải chữ "Hãy trải nghiệm..." ngay dưới ảnh, vì chỉ có nhãn "Đối tác" một mình thì người dùng
+// không hiểu vì sao ảnh này xuất hiện. Dải chữ nằm trong cùng link với ảnh: bấm vào đâu trên thẻ cũng mở trang đối tác
+// (trừ nút X). Tên đối tác lấy từ lib/doi-tac.ts, không ghi cứng.
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/brand/icons";
 import { rpc } from "@/lib/cqcl";
 import type { DoiTac } from "@/lib/doi-tac";
 import { storageGet, storageSet, vnDay } from "@/lib/pwa";
@@ -50,16 +54,28 @@ export function PartnerBanner({ doiTac }: { doiTac: DoiTac }) {
 
   if (!show) return null;
   return (
-    <div className="shadow-soft relative aspect-[2056/765] w-full overflow-hidden rounded-3xl bg-muted">
+    <div className="shadow-soft relative w-full overflow-hidden rounded-3xl bg-card">
       <a
         href={doiTac.link}
         target="_blank"
         rel="noopener noreferrer"
         onClick={() => track("partner_banner_click", doiTac.slug)}
-        className="press absolute inset-0 block"
-        aria-label={`${doiTac.ten}, đối tác của Fillback (mở trang mới)`}
+        className="press block"
       >
-        <Image src={doiTac.anh} alt={doiTac.ten} fill sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" />
+        <span className="relative block aspect-[2056/765] w-full bg-muted">
+          <Image src={doiTac.anh} alt={doiTac.ten} fill sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" />
+        </span>
+        {/* Batch PTN1b: dải chữ giải thích nằm DƯỚI ảnh, trên nền thẻ trắng: chữ luôn đọc được dù ảnh sáng hay tối, và
+            không đè lên logo đối tác (đặt chồng lên ảnh thì trên điện thoại, banner chỉ cao khoảng 128px, chữ che logo). */}
+        <span className="block px-4 pb-3.5 pt-3">
+          <span className="block text-[15px] font-bold leading-snug">Hãy trải nghiệm thử {doiTac.ten}, ứng dụng đối tác của Fillback</span>
+          {/* Icon chevron vốn đã chỉ sang phải (›), không xoay */}
+          <span className="t-foot mt-0.5 inline-flex items-center gap-0.5 font-semibold text-primary">
+            Xem ngay
+            <Icon name="chevron" size={14} />
+          </span>
+          <span className="sr-only"> (mở trang mới)</span>
+        </span>
       </a>
       <span className="t-cap pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-0.5 text-white">Đối tác</span>
       <button

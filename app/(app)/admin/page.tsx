@@ -1,5 +1,5 @@
-// Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc 120 giờ, khiếu nại,
-// lượt có cờ và lượt chưa khớp mã quá 72 giờ. Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
+// Trang Quản trị (is_admin). Trên cùng là "Việc cần làm" (Batch A5): duyệt form, lượt mốc vận hành (ops_hours, 48 giờ),
+// khiếu nại, lượt có cờ và lượt chưa khớp mã quá mốc tự duyệt (auto_accept_hours, 24 giờ). Mốc đổi 12/12/2026 (Batch MG1). Tiếp theo là "Đơn Gói Tăng tốc" (Batch B1b, fn_admin_list_orders).
 // Batch AD1: ngay dưới "Việc cần làm" là "Tất cả form" (fn_admin_list_surveys, chỉ xem).
 // Bên dưới: số liệu đợt test, nhãn và điều chỉnh xu, góp ý.
 // Số liệu chính không tính tài khoản thành viên nhóm, tài khoản test, form test và form seed (seed tính riêng).

@@ -1,12 +1,14 @@
 // Batch FG: Điều khoản sử dụng, văn bản nhóm đã chốt ngày 06/12/2026 (Product Document 9.2, cổng Free GO).
 // Giữ nguyên câu chữ. Muốn sửa nội dung thì nhóm duyệt bản mới và đổi ngày cập nhật.
 // Đối chiếu với code: docs/legal-fact-check.md.
+// Batch MG1: mốc đối soát đổi ngày 12/12/2026 (tự chấp nhận 24 giờ, nhắc và chuyển vận hành 48 giờ), Hạo chốt.
+// Số trong văn bản giữ dạng chữ, phải khớp lib/moc-doi-soat.ts.
 import type { Metadata } from "next";
 import { LegalLinks } from "@/components/legal-links";
 
 export const metadata: Metadata = { title: "Điều khoản sử dụng" };
 
-const UPDATED = "06/12/2026";
+const UPDATED = "12/12/2026";
 
 const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
@@ -42,7 +44,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Đối soát, chấp nhận và từ chối lượt",
     paragraphs: [
-      "Người đăng chỉ được từ chối lượt vì một trong ba lý do: mã không có trong bảng phản hồi; không đúng tiêu chí đã hỏi ở câu sàng lọc hoặc đã có trong hồ sơ; trượt câu kiểm tra chú ý đã công bố. Với form điền ngay trong Fillback, lượt gửi thành công tới Google, không có cờ và trả lời đúng câu kiểm tra được chấp nhận ngay; trả lời sai câu kiểm tra từ mức quy định trở lên thì lượt bị loại tự động. Với form dùng Mã Fillback, sau 48 giờ người đăng được nhắc, và form bị tạm dừng nếu người đăng chưa dán mã lần nào kể từ khi lượt được báo gửi. Sau 72 giờ, lượt đã khớp mã và đủ điều kiện được tự chấp nhận. Sau 120 giờ, lượt chưa có quyết định được chuyển cho nhóm vận hành quyết định trong 24 giờ. Lượt có cờ điền nhanh bất thường, hoặc là lượt thứ 21 trở đi trong ngày của một người, không được tự chấp nhận và cũng không bị tự từ chối.",
+      "Người đăng chỉ được từ chối lượt vì một trong ba lý do: mã không có trong bảng phản hồi; không đúng tiêu chí đã hỏi ở câu sàng lọc hoặc đã có trong hồ sơ; trượt câu kiểm tra chú ý đã công bố. Với form điền ngay trong Fillback, lượt gửi thành công tới Google, không có cờ và trả lời đúng câu kiểm tra được chấp nhận ngay; trả lời sai câu kiểm tra từ mức quy định trở lên thì lượt bị loại tự động. Với form dùng Mã Fillback, sau 24 giờ, lượt đã khớp mã và đủ điều kiện được tự chấp nhận. Sau 48 giờ, người đăng được nhắc, và form bị tạm dừng nếu người đăng chưa dán mã lần nào kể từ khi lượt được báo gửi. Sau 48 giờ, lượt chưa có quyết định được chuyển cho nhóm vận hành quyết định trong 24 giờ. Lượt có cờ điền nhanh bất thường, hoặc là lượt thứ 21 trở đi trong ngày của một người, không được tự chấp nhận và cũng không bị tự từ chối. Các mốc này áp dụng từ ngày 12/12/2026.",
     ],
   },
   {

@@ -11,6 +11,7 @@ import { RelayForm, type RelayResult } from "@/components/participant/relay-form
 import { PushInvite } from "@/components/pwa/push-toggle";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, formatDate, rpc } from "@/lib/cqcl";
+import { CHAM_NHAT_NGAY, MOC_TU_DUYET_GIO } from "@/lib/moc-doi-soat";
 import { requestTour } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
@@ -222,7 +223,7 @@ export function StartTurnPanel({ surveyId, points, minutes, screeningQuestions, 
             <p className="t-hl">Đã ghi nhận lượt của bạn</p>
             <p className="t-sub c2">
               Fillback đang chờ xác nhận mã <b className="font-mono tracking-wider text-foreground">{turn?.code}</b>. Khi được duyệt,
-              bạn nhận {points} xu, chậm nhất sau 72 giờ.
+              bạn nhận {points} xu. Thường trong {MOC_TU_DUYET_GIO} giờ, chậm nhất khoảng {CHAM_NHAT_NGAY} ngày.
             </p>
           </div>
         </div>

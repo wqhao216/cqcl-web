@@ -1,17 +1,23 @@
 "use client";
 
 // Lượt đang chờ người đăng xem: duyệt hoặc từ chối (chỉ với lý do đã khai báo khi đăng form).
-// Mốc 72 giờ: chỉ lượt đã khớp mã, không cờ, đủ điều kiện mới được tự duyệt. Lượt có cờ không tự duyệt;
-// quá 120 giờ chưa có quyết định thì nhóm vận hành Fillback quyết định (CLAUDE.md, Lượt và đối soát).
+// Mốc tự duyệt (auto_accept_hours, 24 giờ): chỉ lượt đã khớp mã, không cờ, đủ điều kiện mới được tự duyệt. Lượt có cờ
+// không tự duyệt; quá mốc vận hành (ops_hours, 48 giờ) chưa có quyết định thì nhóm vận hành Fillback quyết định
+// (CLAUDE.md, Lượt và đối soát). Số giờ hiển thị lấy từ lib/moc-doi-soat.ts.
+// Batch MG1: due_at của fn_survey_pending_turns là mốc tự duyệt. Lượt có cờ không tự duyệt nên hạn hiện cho người đăng
+// là lúc gửi + mốc vận hành (fn_run_deadlines khối d cũng tính từ submitted_at).
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Formi } from "@/components/brand/formi";
 import { createClient } from "@/lib/supabase/client";
 import { FLAG_LABEL, REJECT_REASON, SKIP_REASON, formatDate, rpc } from "@/lib/cqcl";
+import { MOC_TU_DUYET_GIO, MOC_VAN_HANH_GIO } from "@/lib/moc-doi-soat";
 import { cn } from "@/lib/utils";
 
 type Pending = { turn_id: string; code: string; points: number; submitted_at: string; elapsed_seconds: number | null; flags: string[]; due_at: string };
 type Decision = { accepted?: string[]; rejected?: string[]; skipped: { turn_id: string; reason: string }[] };
+
+const opsDueAt = (submittedAt: string) => new Date(new Date(submittedAt).getTime() + MOC_VAN_HANH_GIO * 3_600_000).toISOString();
 
 export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; allowedReasons: string[] }) {
   const router = useRouter();
@@ -74,7 +80,7 @@ export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; a
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="t-hl">Lượt chờ bạn xem ({list.length})</p>
-          <p className="t-foot c2">Mở Sheet câu trả lời để xem nội dung. Sau 72 giờ, lượt đã khớp mã và không có cờ được tự duyệt. Lượt có cờ không tự duyệt: hãy xem trong 72 giờ, quá 120 giờ nhóm Fillback sẽ quyết định.</p>
+          <p className="t-foot c2">Mở Sheet câu trả lời để xem nội dung. Sau {MOC_TU_DUYET_GIO} giờ, lượt đã khớp mã và không có cờ được tự duyệt. Lượt có cờ không tự duyệt: hãy xem trong {MOC_VAN_HANH_GIO} giờ, quá {MOC_VAN_HANH_GIO} giờ nhóm Fillback sẽ quyết định.</p>
         </div>
         {list.length > 0 && (
           <button type="button" onClick={() => setSelected(selected.length === all.length ? [] : all)} className="t-foot font-semibold underline underline-offset-4">
@@ -102,9 +108,10 @@ export function PendingTurns({ surveyId, allowedReasons }: { surveyId: string; a
                     {FLAG_LABEL[f] ?? f}
                   </span>
                 ))}
-                {/* Batch UX3: lượt có cờ không bao giờ tự duyệt ở mốc 72 giờ (fn_auto_accept_due) */}
+                {/* Batch UX3: lượt có cờ không bao giờ tự duyệt ở mốc tự duyệt (fn_auto_accept_due).
+                    Batch MG1: hạn của lượt có cờ là mốc vận hành, không phải due_at (mốc tự duyệt). */}
                 <span className="t-cap c2 ml-auto">
-                  {t.flags.length > 0 ? `có cờ, cần bạn xem trước ${formatDate(t.due_at)}` : `tự duyệt từ ${formatDate(t.due_at)} nếu đủ điều kiện`}
+                  {t.flags.length > 0 ? `có cờ, cần bạn xem trước ${formatDate(opsDueAt(t.submitted_at))}` : `tự duyệt từ ${formatDate(t.due_at)} nếu đủ điều kiện`}
                 </span>
               </label>
             </li>

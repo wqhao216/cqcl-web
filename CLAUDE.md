@@ -76,16 +76,17 @@ Lượt và đối soát
 - Câu bẫy khi điền trong Fillback: Ngắn sai 1 câu, Vừa và Dài sai từ 2 câu thì lượt bị loại tự động (đã có).
 - Mốc thời gian, T0 là lúc báo đã gửi, hoặc lúc gửi thành công tới Google khi điền trong Fillback:
   - T0 + 6 giờ: báo người đăng có lượt chờ, gom theo form, mỗi form tối đa 1 lần mỗi 6 giờ.
-  - 48 giờ: nhắc người đăng. Nếu người đăng chưa dán mã lần nào kể từ T0 của lượt thì tạm dừng form. Dán mã thì form mở lại.
-  - 72 giờ: tự chấp nhận lượt đủ 6 điều kiện:
+  - 24 giờ (`auto_accept_hours`): tự chấp nhận lượt đủ 6 điều kiện:
     (1) chưa được chấp nhận hay từ chối;
     (2) mã đã khớp;
     (3) không có cờ tốc độ;
     (4) không phải lượt thứ 21 trở đi trong ngày;
     (5) không có tranh chấp đang mở với lượt hoặc form;
     (6) tài khoản người điền không bị hạn chế (`profiles.restricted`).
-  - 120 giờ: lượt chưa có quyết định chuyển sang `ops_review` cho nhóm vận hành quyết định trong 24 giờ. Hệ thống KHÔNG tự chấp nhận ở mốc này.
-- Quy tắc vận hành ở mốc 120 giờ:
+  - 48 giờ (`pause_hours`): nhắc người đăng. Nếu người đăng chưa dán mã lần nào kể từ T0 của lượt thì tạm dừng form. Dán mã thì form mở lại.
+  - 48 giờ (`ops_hours`): lượt chưa có quyết định chuyển sang `ops_review` cho nhóm vận hành quyết định trong 24 giờ. Hệ thống KHÔNG tự chấp nhận ở mốc này. Người điền có kết quả chậm nhất khoảng 3 ngày sau T0.
+  - Mốc đổi ngày 12/12/2026 bằng SQL trên app_config (Hạo chốt); hằng số giao diện ở lib/moc-doi-soat.ts.
+- Quy tắc vận hành ở mốc vận hành (48 giờ):
   - Người đăng đã dán mã mà không có mã của lượt: từ chối theo lý do 1.
   - Người đăng chưa dán mã lần nào dù đã được nhắc: chấp nhận lượt không cờ và thỏa điều kiện 4 đến 6.
   - Lượt có cờ: quyết định theo nhật ký.

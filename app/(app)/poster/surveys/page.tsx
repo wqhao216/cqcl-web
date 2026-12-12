@@ -30,6 +30,7 @@ import {
   type MySurvey,
 } from "@/lib/cqcl";
 import type { BoostOffer, BoostOrder } from "@/lib/boost";
+import { MOC_VAN_HANH_GIO } from "@/lib/moc-doi-soat";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Form của tôi" };
@@ -59,7 +60,7 @@ function hint(s: MySurvey, canExtend: boolean): string {
       if (s.pending > 0)
         return s.form_connected
           ? `Có ${s.pending} lượt robot đánh dấu cần bạn xem (ví dụ điền quá nhanh). Bấm Quản lý lượt để duyệt.`
-          : `Có ${s.pending} lượt chờ đối soát. Bấm Quản lý lượt, dán cột Mã Fillback từ Sheet. Hạn 72 giờ.`;
+          : `Có ${s.pending} lượt chờ đối soát. Bấm Quản lý lượt, dán cột Mã Fillback từ Sheet. Sau ${MOC_VAN_HANH_GIO} giờ chưa quyết, nhóm Fillback sẽ quyết định thay bạn.`;
       if (s.accepted === 0) return "Chưa có ai điền. Bấm Sao chép link rồi gửi vào nhóm lớp, Zalo, Facebook.";
       return s.form_connected ? "Robot đang tự đối soát. Tiếp tục chia sẻ link để đủ lượt." : "Chưa có lượt mới. Kết nối robot để không phải đối soát tay.";
     case "closed":

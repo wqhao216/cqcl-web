@@ -7,6 +7,7 @@ import { APPEAL_EMAIL, AppealButton } from "@/components/participant/appeal-butt
 import { ReportButton } from "@/components/participant/report-button";
 import { Button } from "@/components/ui/button";
 import { REJECT_REASON, TURN_STATUS, formatDate, rpc } from "@/lib/cqcl";
+import { CHAM_NHAT_NGAY, MOC_TU_DUYET_GIO } from "@/lib/moc-doi-soat";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Lượt đã điền" };
@@ -49,7 +50,7 @@ function hint(t: MyTurn): string {
     case "hold_expired":
       return "Hết giờ giữ chỗ. Nếu bạn đã gửi form, cứ bấm “Tôi đã gửi form”, còn lượt thì vẫn được ghi nhận.";
     case "pending_review":
-      return "Đang chờ xác nhận mã, chậm nhất 72 giờ.";
+      return `Đang chờ duyệt. Thường trong ${MOC_TU_DUYET_GIO} giờ, chậm nhất khoảng ${CHAM_NHAT_NGAY} ngày.`;
     case "accepted":
       return t.dispute_status === "accepted"
         ? `Khiếu nại được chấp nhận, +${t.points} xu vào ví.${t.dispute_note ? ` Nhóm Fillback: ${t.dispute_note}` : ""}`

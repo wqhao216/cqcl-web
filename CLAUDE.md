@@ -86,6 +86,8 @@ Lượt và đối soát
   - 48 giờ (`pause_hours`): nhắc người đăng. Nếu người đăng chưa dán mã lần nào kể từ T0 của lượt thì tạm dừng form. Dán mã thì form mở lại.
   - 48 giờ (`ops_hours`): lượt chưa có quyết định chuyển sang `ops_review` cho nhóm vận hành quyết định trong 24 giờ. Hệ thống KHÔNG tự chấp nhận ở mốc này. Người điền có kết quả chậm nhất khoảng 3 ngày sau T0.
   - Mốc đổi ngày 12/12/2026 bằng SQL trên app_config (Hạo chốt); hằng số giao diện ở lib/moc-doi-soat.ts.
+  - Tin quản trị "Lượt cần vận hành quyết" (`tg_notify_admin_ops`) đọc số giờ từ `ops_hours` (Batch MG2). Câu "quyết trong 24 giờ" vẫn ghi cứng.
+  - `docs/` còn mốc cũ (72 giờ, 120 giờ), cập nhật sau pilot. Khi đọc docs, mốc đúng là mục này và `app_config`.
 - Quy tắc vận hành ở mốc vận hành (48 giờ):
   - Người đăng đã dán mã mà không có mã của lượt: từ chối theo lý do 1.
   - Người đăng chưa dán mã lần nào dù đã được nhắc: chấp nhận lượt không cờ và thỏa điều kiện 4 đến 6.

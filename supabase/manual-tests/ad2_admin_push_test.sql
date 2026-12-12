@@ -170,7 +170,8 @@ begin
   update public.turns set status = 'ops_review', ops_reasons = array['unmatched'] where id in (v_t2, v_t3);
   assert pg_temp.ad2_count(v_adm, 'admin_ops_review') = 1, 'A3: gom theo form, 1 tin mỗi giờ';
   select * into v_n from public.notifications where user_id = v_adm and kind = 'admin_ops_review';
-  assert v_n.body like '%"AD2 form của P"%120 giờ%24 giờ%', format('A3: nội dung sai: %s', v_n.body);
+  -- Batch MG2: số giờ đọc từ app_config.ops_hours (48 từ 12/12/2026), không còn ghi cứng 120
+  assert v_n.body like '%"AD2 form của P"%quá ' || public.fn__config('ops_hours') || ' giờ%24 giờ%', format('A3: nội dung sai: %s', v_n.body);
 
   -- A4. Góp ý: chung thì báo; chấm 4 sao, NPS 8, NPS 3 không lời nhắn thì không; chấm 1 sao, NPS 3 có lời nhắn thì báo
   insert into public.feedback (user_id, kind, message, page) values (v_u, 'general', 'Nút gửi form bị lỗi', '/surveys');

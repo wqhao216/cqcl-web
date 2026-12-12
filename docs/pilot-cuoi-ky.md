@@ -48,6 +48,7 @@ Số cấu hình đi kèm (mặc định khi tạo, đổi trong `app_settings`)
 - TT2: `digest_reconcile_min_hours` 6, `digest_reconcile_max_forms` 2.
 - TT3: `boost_offer_low_slots` 2, `boost_offer_min_hours` 24, `boost_offer_after_close_hours` 48, `boost_retry_cooldown_hours` 3.
 - QR1 (`app_config`, không phải `app_settings`): `boost_qr_minutes` 25 (mã QR đơn gói hiệu lực 25 phút). Hoàn tác về 24 giờ: `update public.app_config set value = 1440 where key = 'boost_qr_minutes';`
+- Mốc đối soát (`app_config`, Hạo đổi bằng SQL ngày 12/12/2026): `auto_accept_hours` 24 (cũ 72), `ops_hours` 48 (cũ 120), `pause_hours` 48. Đổi lại thì sửa luôn `lib/moc-doi-soat.ts`. Hoàn tác: `update public.app_config set value = 72 where key = 'auto_accept_hours'; update public.app_config set value = 120 where key = 'ops_hours';`
 - D1: `recip_near_full_missing` 3, `filler_invite_hour_vn` 19, `filler_invite_retry_hours` 48, `filler_invite_max` 2, `invite_quiet_hours_vn` 22-7.
 - NT1, AD2 (thông báo đẩy): `push_kinds` digest,survey_full; `push_daily_cap` 4; `push_quiet_hours_vn` 22-7; `digest_hours_vn` 8,20; `admin_digest_hours_vn` 8,20.
 
@@ -122,7 +123,9 @@ PR là số pull request trên GitHub `wqhao216/cqcl-web`. "Chỉ giao diện" l
 | NT1b (dọn PT003) + D1b | Bỏ code chết PT003 trong `fn__push_check_secret`; chữ tin "sắp đủ lượt" 2 câu, tên form rút còn khoảng 40 ký tự | #72 | `20261213140000_nt1b_d1b_cleanup` | không |
 | Sửa ô Email | Điền trên Fillback hiện ô Email khi form bắt người trả lời nhập email | #73 | chỉ giao diện | không |
 | QR1 | Mã QR 25 phút; người mua và quản trị hủy đơn chưa báo chuyển khoản; nút X, "Để sau" ở màn QR | #74, #75 | `20261213150000_qr1_cancel_order_qr_minutes` | `boost_qr_minutes` (cấu hình) |
-| EX2 | Chỉ số gia hạn và đăng lại form trong dữ liệu xuất (8 cột form, 3 cột người dùng, KPI EXT1–EXT8, TT33–TT40) | chưa có | `20261213160000_ex2_extension_repost_metrics` | không |
+| EX2 | Chỉ số gia hạn và đăng lại form trong dữ liệu xuất (8 cột form, 3 cột người dùng, KPI EXT1–EXT8, TT33–TT40) | #76 | `20261213160000_ex2_extension_repost_metrics` | không |
+| MG1 | Chữ giao diện, điều khoản, CLAUDE.md theo mốc đối soát mới (tự duyệt 24 giờ, vận hành 48 giờ); `lib/moc-doi-soat.ts` | #77 | không | không (mốc đổi bằng SQL trên `app_config`) |
+| MG2 | Tin quản trị "Lượt cần vận hành quyết" đọc số giờ từ `ops_hours` thay cho "120 giờ" | chưa có | `20261213170000_mg2_ad2_push_text` | không |
 
 ## 4. File SQL hay dùng
 

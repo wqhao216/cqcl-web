@@ -121,11 +121,12 @@ PR là số pull request trên GitHub `wqhao216/cqcl-web`. "Chỉ giao diện" l
 | D1 | Tin "sắp đủ lượt", tin mời nhóm B, C | #71 | `20261213130000_d1_filler_invites` | `recip_near_full`, `filler_invites` |
 | NT1b (dọn PT003) + D1b | Bỏ code chết PT003 trong `fn__push_check_secret`; chữ tin "sắp đủ lượt" 2 câu, tên form rút còn khoảng 40 ký tự | #72 | `20261213140000_nt1b_d1b_cleanup` | không |
 | Sửa ô Email | Điền trên Fillback hiện ô Email khi form bắt người trả lời nhập email | #73 | chỉ giao diện | không |
-| QR1 | Mã QR 25 phút; người mua và quản trị hủy đơn chưa báo chuyển khoản; nút X, "Để sau" ở màn QR | chưa có | `20261213150000_qr1_cancel_order_qr_minutes` | `boost_qr_minutes` (cấu hình) |
+| QR1 | Mã QR 25 phút; người mua và quản trị hủy đơn chưa báo chuyển khoản; nút X, "Để sau" ở màn QR | #74, #75 | `20261213150000_qr1_cancel_order_qr_minutes` | `boost_qr_minutes` (cấu hình) |
+| EX2 | Chỉ số gia hạn và đăng lại form trong dữ liệu xuất (8 cột form, 3 cột người dùng, KPI EXT1–EXT8, TT33–TT40) | chưa có | `20261213160000_ex2_extension_repost_metrics` | không |
 
 ## 4. File SQL hay dùng
 
-- `docs/sql/tt-theo-doi.sql`: số theo dõi hằng ngày TT01–TT32, chỉ đọc.
+- `docs/sql/tt-theo-doi.sql`: số theo dõi hằng ngày TT01–TT40 (TT33–TT40: gia hạn và đăng lại form, Batch EX2), chỉ đọc.
 - `docs/sql/tt2-chay-thu.sql`: chạy thử tin tóm tắt.
 - `docs/sql/d1-chay-thu.sql`: chạy thử tin mời D1, kèm các câu bật, tắt.
 - `docs/sql/paid-go-switch.sql`: công tắc thu tiền (chỉ Hạo dùng).

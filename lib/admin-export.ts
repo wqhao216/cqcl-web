@@ -1,6 +1,7 @@
 // Batch EX1: danh sách loại dữ liệu xuất ở trang Quản trị, dùng chung cho menu, route /api/admin/export và file ZIP.
 // Tên cột trong `columns` khớp từng chữ, đúng thứ tự với cột hàm public.fn_admin_export trả về
-// (supabase/migrations/20261210130000_ex1_admin_export.sql).
+// (supabase/migrations/20261210130000_ex1_admin_export.sql; Batch EX2 thêm cột cuối của form, nguoi_dung trong
+// 20261213160000_ex2_extension_repost_metrics.sql).
 import { toCsv } from "@/lib/csv";
 
 export const EXPORT_KINDS = [
@@ -43,8 +44,8 @@ export const EXPORT_DEFS: Record<ExportKind, ExportDef> = {
     file: "so_lieu_tong",
     order: "01",
     columns: {
-      nhom: "Khối: KPI, Số liệu nền, Có qua có lại, Chẩn đoán nguồn cung, Theo ngày",
-      ma: "Mã chỉ số (AC1, H5…), tên cột của câu Q12 (c02…c37) hoặc tên số đếm theo ngày",
+      nhom: "Khối: KPI, Số liệu nền, Gia hạn và đăng lại, Có qua có lại, Chẩn đoán nguồn cung, Theo ngày, Theo ngày (gia hạn)",
+      ma: "Mã chỉ số (AC1, H5…, EXT1…EXT8 của khối Gia hạn và đăng lại), tên cột của câu Q12 (c02…c37) hoặc tên số đếm theo ngày",
       ten: "Tên chỉ số",
       ngay: "Ngày (chỉ khối Theo ngày), YYYY-MM-DD giờ Việt Nam",
       gia_tri: "Giá trị. Tỷ lệ tính theo %, 1 chữ số thập phân. Trống nếu không có số hoặc nhập tay",
@@ -95,6 +96,11 @@ export const EXPORT_DEFS: Record<ExportKind, ExportDef> = {
       xu_admin_dieu_chinh: "Xu quản trị cộng hoặc trừ (admin_adjust)",
       xu_het_han: "Xu hết hạn (expire), số âm; hiện chưa nơi nào ghi nên bằng 0",
       lech_so_xu: "Số dư trừ xu còn trong các lô, phải bằng 0",
+      // Batch EX2. Có từ 11/12/2026.
+      so_form_da_gia_han: "Số form khác nhau của người này có ít nhất 1 lần gia hạn có hiệu lực, 0 nếu chưa",
+      so_lan_gia_han: "Tổng số lần gia hạn có hiệu lực trên các form của người này, 0 nếu chưa",
+      so_lan_dang_lai_cung_ma:
+        "Số lần đăng lại cùng link: với mỗi link có từ 2 form, đếm số form trừ form đầu tiên (kể cả form đã bỏ), 0 nếu chưa",
     },
   },
   form: {
@@ -143,6 +149,16 @@ export const EXPORT_DEFS: Record<ExportKind, ExportDef> = {
       dat_10_trong_72h: "Định nghĩa H9: đủ 10 lượt được chấp nhận trong 72 giờ; trống nếu form chưa đủ điều kiện",
       suat_free_con: "Số suất Free còn trong quỹ (0 nếu form không mở)",
       suat_goi_con: "Số suất Gói Tăng tốc còn giao",
+      // Batch EX2. Gia hạn có hiệu lực = gia hạn ngay hoặc yêu cầu gia hạn kèm sửa đã được duyệt. Có từ 11/12/2026.
+      so_lan_gia_han: "Số lần gia hạn có hiệu lực (gia hạn ngay, hoặc yêu cầu kèm sửa đã duyệt), 0 nếu chưa",
+      so_lan_gia_han_dong: "Trong so_lan_gia_han: số lần gia hạn lúc form đang Đã đóng",
+      luot_them_gia_han: "Tổng số lượt thêm qua các lần gia hạn có hiệu lực",
+      gia_han_dau_luc: `Lúc lần gia hạn có hiệu lực đầu tiên (yêu cầu kèm sửa tính lúc duyệt), trống nếu chưa gia hạn. ${LUC}`,
+      so_yeu_cau_gia_han_sua: "Số yêu cầu gia hạn kèm sửa đã gửi cho form này, mọi kết quả (chờ, duyệt, trả về, từ chối, đã rút)",
+      luot_duyet_sau_gia_han: "Số lượt được chấp nhận (theo lúc quyết định) sau lần gia hạn đầu tiên, trống nếu chưa gia hạn",
+      so_lan_rut_ve_nhap: "Số lần người đăng rút form về Nháp (có từ 09/12/2026)",
+      so_form_cung_ma:
+        "Số form của cùng người đăng có cùng link (mã form), kể cả form đã bỏ và chính form này, trong phạm vi đang xuất. 1 là không đăng lại, từ 2 là đăng lại; trống nếu form chưa có link",
     },
   },
   luot_dien: {

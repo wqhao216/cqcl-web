@@ -143,4 +143,5 @@ Cách điền (Batch FM1, Hạo chốt 10/12)
 Vận hành và dữ liệu
 - Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
 - Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.
+- Xuất dữ liệu quản trị (`fn_admin_export`, Batch EX1): chỉ thêm cột vào cuối, không đổi tên hay thứ tự cột cũ. EX2 thêm 8 cột form, 3 cột người dùng, KPI EXT1 đến EXT8 (không ngưỡng; tiền tố EXT thay GH vì GH1, GH2 là tên batch), TT33 đến TT40.
 - Không lưu câu trả lời của người điền.

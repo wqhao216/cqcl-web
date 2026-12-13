@@ -66,19 +66,21 @@ export function PartnerBanner({ doiTac }: { doiTac: DoiTac }) {
           <Image src={doiTac.anh} alt={doiTac.ten} fill sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" />
           {/* Batch PTN1c: dải chữ đè lên đáy ảnh, chữ nhỏ (text-xs) để đỡ chiếm chiều cao của banner. */}
           <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-2 pt-6">
-            <span className="block text-xs font-bold leading-snug text-white">
-              Hãy trải nghiệm thử {doiTac.ten}, ứng dụng đối tác của Fillback
-            </span>
-            {/* Không dùng lớp t-foot ở đây: .t-foot (13px) khai báo sau Tailwind nên sẽ đè text-[11px] */}
-            <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold leading-normal text-white/90">
+            {/* Batch PTN1d: câu giới thiệu ngắn của đối tác (lib/doi-tac.ts, trường moTa), có bóng chữ cho nổi trên ảnh */}
+            <span className="block text-xs font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.7)]">{doiTac.moTa}</span>
+            {/* Không dùng lớp t-foot ở đây: .t-foot (13px) khai báo sau Tailwind nên sẽ đè text-[11px].
+                Chữ trắng đặc (không mờ) kèm bóng chữ, sát dòng trên. */}
+            <span className="mt-px inline-flex items-center gap-0.5 text-[11px] font-bold leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.8)]">
               Xem ngay
-              <Icon name="chevron" size={12} />
+              <Icon name="chevron" size={12} className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]" />
             </span>
           </span>
         </span>
         <span className="sr-only"> (mở trang mới)</span>
       </a>
-      <span className="t-cap pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-0.5 text-white">Đối tác</span>
+      <span className="t-cap pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-0.5 text-white">
+        Fillback x {doiTac.ten}
+      </span>
       <button
         type="button"
         aria-label={`Ẩn banner ${doiTac.ten} hôm nay`}

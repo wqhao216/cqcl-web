@@ -4,9 +4,9 @@
 // không chặn thao tác khác. Nút X ẩn tới hết ngày hôm đó theo giờ Việt Nam (khóa localStorage theo ngày),
 // từ 0 giờ hôm sau hiện lại. Lỗi localStorage thì coi như chưa ẩn; lỗi ghi sự kiện thì bỏ qua.
 // Sự kiện: fn_track(p_name, p_partner_slug) với partner_banner_view (1 lần mỗi lần hiện), _click, _dismiss.
-// Batch PTN1b: thêm dải chữ "Hãy trải nghiệm..." ngay dưới ảnh, vì chỉ có nhãn "Đối tác" một mình thì người dùng
-// không hiểu vì sao ảnh này xuất hiện. Dải chữ nằm trong cùng link với ảnh: bấm vào đâu trên thẻ cũng mở trang đối tác
-// (trừ nút X). Tên đối tác lấy từ lib/doi-tac.ts, không ghi cứng.
+// Batch PTN1c: đổi dải chữ "Hãy trải nghiệm..." từ khối nền trắng dưới ảnh sang đè thẳng lên đáy ảnh (dải mờ dần
+// bg-gradient-to-t), chữ nhỏ lại để đỡ chiếm chiều cao. Người đăng đã xem và chấp nhận đánh đổi: trên điện thoại
+// dải chữ có thể che một phần logo đối tác ở đáy ảnh.
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/brand/icons";
@@ -62,20 +62,21 @@ export function PartnerBanner({ doiTac }: { doiTac: DoiTac }) {
         onClick={() => track("partner_banner_click", doiTac.slug)}
         className="press block"
       >
-        <span className="relative block aspect-[2056/765] w-full bg-muted">
+        <span className="relative block aspect-[2056/765] w-full overflow-hidden bg-muted">
           <Image src={doiTac.anh} alt={doiTac.ten} fill sizes="(min-width: 1024px) 768px, 100vw" className="object-cover" />
-        </span>
-        {/* Batch PTN1b: dải chữ giải thích nằm DƯỚI ảnh, trên nền thẻ trắng: chữ luôn đọc được dù ảnh sáng hay tối, và
-            không đè lên logo đối tác (đặt chồng lên ảnh thì trên điện thoại, banner chỉ cao khoảng 128px, chữ che logo). */}
-        <span className="block px-4 pb-3.5 pt-3">
-          <span className="block text-[15px] font-bold leading-snug">Hãy trải nghiệm thử {doiTac.ten}, ứng dụng đối tác của Fillback</span>
-          {/* Icon chevron vốn đã chỉ sang phải (›), không xoay */}
-          <span className="t-foot mt-0.5 inline-flex items-center gap-0.5 font-semibold text-primary">
-            Xem ngay
-            <Icon name="chevron" size={14} />
+          {/* Batch PTN1c: dải chữ đè lên đáy ảnh, chữ nhỏ (text-xs) để đỡ chiếm chiều cao của banner. */}
+          <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 pb-2 pt-6">
+            <span className="block text-xs font-bold leading-snug text-white">
+              Hãy trải nghiệm thử {doiTac.ten}, ứng dụng đối tác của Fillback
+            </span>
+            {/* Không dùng lớp t-foot ở đây: .t-foot (13px) khai báo sau Tailwind nên sẽ đè text-[11px] */}
+            <span className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold leading-normal text-white/90">
+              Xem ngay
+              <Icon name="chevron" size={12} />
+            </span>
           </span>
-          <span className="sr-only"> (mở trang mới)</span>
         </span>
+        <span className="sr-only"> (mở trang mới)</span>
       </a>
       <span className="t-cap pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2.5 py-0.5 text-white">Đối tác</span>
       <button

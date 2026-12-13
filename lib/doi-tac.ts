@@ -3,7 +3,8 @@
 
 export type DoiTac = {
   slug: string; // dùng làm mã sự kiện (fn_track p_partner_slug) và khóa localStorage, chỉ chữ thường, số, gạch ngang
-  ten: string; // tên hiển thị, dùng trong alt ảnh và nhãn nút
+  ten: string; // tên hiển thị, dùng trong alt ảnh, nhãn "Fillback x <ten>" và nhãn nút
+  moTa: string; // Batch PTN1d: 1 câu giới thiệu ngắn về ứng dụng đối tác, hiện trên đáy banner
   anh: string; // đường dẫn ảnh banner trong /public
   link: string; // URL ngoài, mở tab mới
   dangHoatDong: boolean;
@@ -13,7 +14,8 @@ export type DoiTac = {
 export const DANH_SACH_DOI_TAC: DoiTac[] = [
   {
     slug: "between-us",
-    ten: "Between Us",
+    ten: "BetweenUs",
+    moTa: "Ứng dụng web cho các cặp đôi: kết nối, chia sẻ cảm xúc và lưu giữ khoảnh khắc cùng nhau.",
     anh: "/partners/between-us.png",
     link: "https://betweenus-mvp-8a77d.web.app",
     dangHoatDong: true,

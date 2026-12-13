@@ -381,7 +381,10 @@ function FilterMenu({
   );
 }
 
-/** Thẻ form (chuyển từ app/(app)/surveys/page.tsx, giữ giao diện cũ). FL1 thêm "còn thiếu N lượt", nhãn Gấp, nhãn chủ đề. */
+/** Thẻ form (chuyển từ app/(app)/surveys/page.tsx, giữ giao diện cũ). FL1 thêm "còn thiếu N lượt", nhãn Gấp, nhãn chủ đề.
+ *  Batch BT1: form Gói Tăng tốc có dải nhãn "Tăng tốc" riêng ở đầu thẻ (không còn nằm chung cột với "+N xu" nữa,
+ *  vì tiêu đề dài nhiều dòng sẽ đẩy nhãn đó trôi xuống giữa thẻ, trông tách rời). Viền vàng quanh thẻ để nhận ra
+ *  ngay cả khi lướt nhanh. */
 function SurveyRow({ row, i, now }: { row: Row; i: number; now: number }) {
   const s = row.src;
   const u = urgencyOf(row, now);
@@ -389,41 +392,49 @@ function SurveyRow({ row, i, now }: { row: Row; i: number; now: number }) {
     <Link
       href={`/s/${s.share_slug}`}
       data-tour={i === 0 ? "form-dau-tien" : undefined}
-      className="press shadow-soft group flex items-center gap-3.5 rounded-3xl bg-card p-3.5 pr-4 transition-shadow hover:shadow-md"
+      className={`press shadow-soft group flex flex-col gap-2 rounded-3xl bg-card p-3.5 pr-4 transition-shadow hover:shadow-md ${
+        s.boosted ? "ring-2 ring-butter" : ""
+      }`}
     >
-      <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${TINTS[i % 3]}`}>
-        <Icon name={ICONS[i % 3]} size={22} />
-      </span>
-      <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="line-clamp-2 block text-[15px] font-bold leading-snug">{s.title}</span>
-        <span className="t-foot c2 block truncate">
-          Form {lengthTier(s.minutes).name.toLowerCase()} · {s.minutes} phút · {criteriaText(s.target_criteria)}
+      {s.boosted && (
+        <span className="t-cap inline-flex w-fit items-center gap-1 rounded-full bg-foreground px-2.5 py-1 font-bold text-white">
+          ⚡ {BOOST_LABEL}
         </span>
-        <span className="t-foot c2 block">
-          Hạn {formatDate(s.deadline)}
-          {/* Batch FM1: ghi rõ cách điền */}
-          {s.fill_mode === "relay" ? <span className="font-semibold text-success"> · điền ngay trong app</span> : " · mở form gốc"}
-          {u.missing != null && u.missing > 0 && <> · còn thiếu {u.missing} lượt</>}
+      )}
+      <span className="flex items-center gap-3.5">
+        <span className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${TINTS[i % 3]}`}>
+          <Icon name={ICONS[i % 3]} size={22} />
         </span>
-        <span className="flex flex-wrap gap-1.5 pt-1">
-          {u.urgent && (
-            <span className="t-cap inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
-              Gấp
-            </span>
-          )}
-          <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">{TOPIC_LABEL[topicOf(row)]}</span>
-          {row.helpedMe && <span className="t-cap rounded-full bg-peach-soft px-2.5 py-0.5">Đã điền cho bạn</span>}
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="line-clamp-2 block text-[15px] font-bold leading-snug">{s.title}</span>
+          <span className="t-foot c2 block truncate">
+            Form {lengthTier(s.minutes).name.toLowerCase()} · {s.minutes} phút · {criteriaText(s.target_criteria)}
+          </span>
+          <span className="t-foot c2 block">
+            Hạn {formatDate(s.deadline)}
+            {/* Batch FM1: ghi rõ cách điền */}
+            {s.fill_mode === "relay" ? <span className="font-semibold text-success"> · điền ngay trong app</span> : " · mở form gốc"}
+            {u.missing != null && u.missing > 0 && <> · còn thiếu {u.missing} lượt</>}
+          </span>
+          <span className="flex flex-wrap gap-1.5 pt-1">
+            {u.urgent && (
+              <span className="t-cap inline-flex items-center gap-1 rounded-full bg-warning-soft px-2.5 py-0.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
+                Gấp
+              </span>
+            )}
+            <span className="t-cap rounded-full bg-muted px-2.5 py-0.5">{TOPIC_LABEL[topicOf(row)]}</span>
+            {row.helpedMe && <span className="t-cap rounded-full bg-peach-soft px-2.5 py-0.5">Đã điền cho bạn</span>}
+          </span>
         </span>
-      </span>
-      <span className="flex flex-none flex-col items-end gap-2">
-        <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>
-          +{row.xu} xu
+        <span className="flex flex-none flex-col items-end gap-2">
+          <span className={`rounded-full px-2.5 py-1 text-[13px] font-extrabold ${s.boosted ? "bg-butter" : "bg-butter-soft"}`}>
+            +{row.xu} xu
+          </span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
+            <path d="M7 17L17 7M9 7h8v8" />
+          </svg>
         </span>
-        {s.boosted && <span className="t-cap whitespace-nowrap rounded-full bg-foreground px-2 py-0.5 text-white">⚡ {BOOST_LABEL}</span>}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden>
-          <path d="M7 17L17 7M9 7h8v8" />
-        </svg>
       </span>
     </Link>
   );

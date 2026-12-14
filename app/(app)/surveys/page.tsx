@@ -5,6 +5,8 @@
 // fn_reciprocity_for_me thì ẩn nhãn. Batch NT1: dải "Có qua có lại" chuyển thành ReciprocityBanner ở khung app.
 // Batch FL1, FL1b: ô tìm và nút Lọc (sắp xếp, 4 lọc cơ bản) ở components/explore/explore-list.tsx. Không đổi dữ liệu máy chủ trả.
 // Batch PTN1: banner đối tác (lib/doi-tac.ts) dưới InstallHintCard. Thẻ tĩnh, không phải thẻ nổi bật thứ hai, không carousel.
+// Batch GY1: form được ghim (lib/ghim-form.ts) chiếm chỗ banner đối tác khi người xem điền được form đó; form ghim
+// bỏ khỏi danh sách bên dưới để không hiện 2 lần. Người xem không điền được thì chỗ này hiện banner đối tác (nếu có).
 import Link from "next/link";
 import { Suspense } from "react";
 import { Formi } from "@/components/brand/formi";
@@ -13,7 +15,9 @@ import { Button } from "@/components/ui/button";
 import { ExploreList } from "@/components/explore/explore-list";
 import { InstallHintCard } from "@/components/pwa/install-hint";
 import { PartnerBanner } from "@/components/partner/partner-banner";
+import { PinnedFormCard } from "@/components/explore/pinned-form-card";
 import { doiTacDangHien } from "@/lib/doi-tac";
+import { FORM_GHIM } from "@/lib/ghim-form";
 import { criteriaText, formatDate, pauseText, rpc, type Criteria, type MySurvey, type Reciprocity } from "@/lib/cqcl";
 import { MISMATCH_LABEL, type AdminSurveyRow } from "@/lib/admin-surveys";
 import { createClient } from "@/lib/supabase/server";
@@ -73,6 +77,8 @@ async function Body() {
   const outside = await adminOutsideList(supabase);
   const active = mine.find((s) => s.status === "open" || s.status === "paused");
   const doiTac = doiTacDangHien();
+  const pinned = FORM_GHIM.dangHoatDong ? items.find((i) => i.share_slug === FORM_GHIM.shareSlug) : undefined;
+  const listItems = pinned ? items.filter((i) => i.id !== pinned.id) : items;
   // Lượt đang điền còn giờ giữ chỗ (fn_my_turns đã đổi lượt quá giờ thành hold_expired). Nhiều lượt: lấy lượt hết hạn sớm nhất.
   const now = Date.now();
   const filling = (turns ?? [])
@@ -104,13 +110,23 @@ async function Body() {
       {/* Batch NT1: gợi ý ghim ra màn hình chính (chỉ điện thoại, chưa mở dạng app, "Để sau" ẩn 3 ngày) */}
       <InstallHintCard />
 
-      {/* Batch PTN1: banner đối tác, tĩnh, không chặn màn hình, ẩn được trong ngày */}
-      {doiTac && <PartnerBanner doiTac={doiTac} />}
+      {/* Batch GY1: form được ghim đứng ở chỗ banner đối tác. Batch PTN1: banner đối tác, tĩnh, ẩn được trong ngày */}
+      {pinned ? (
+        <PinnedFormCard
+          ghim={FORM_GHIM}
+          surveyId={pinned.id}
+          title={pinned.title}
+          minutes={pinned.minutes}
+          points={pinned.points}
+        />
+      ) : (
+        doiTac && <PartnerBanner doiTac={doiTac} />
+      )}
 
       <section className="space-y-3" data-tour="danh-sach">
         {filling && <FillingReminder t={filling} />}
-        {items.length ? (
-          <ExploreList items={items} helpedMeIds={Array.from(helpedMe)} serverNow={now} />
+        {listItems.length ? (
+          <ExploreList items={listItems} helpedMeIds={Array.from(helpedMe)} serverNow={now} />
         ) : (
           <>
             <h2 className="t-t2">Hợp với bạn</h2>

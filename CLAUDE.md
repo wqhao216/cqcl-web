@@ -149,6 +149,11 @@ Banner đối tác (Batch PTN1, Hạo chốt 12/12)
 - Quảng bá chéo, không đổi xu. Đối tác khai ở `lib/doi-tac.ts`; ảnh ở `public/partners/`. Trang Khám phá hiện đúng 1 banner (đối tác đầu tiên đang hoạt động) dưới InstallHintCard. Không carousel, không tự chuyển, không đổi thẻ "Form của bạn" hay PostCta.
 - Nút X ẩn tới hết ngày theo giờ VN (localStorage `fb:doi-tac-an:<slug>:<YYYY-MM-DD>`). Sự kiện `partner_banner_view`, `partner_banner_click`, `partner_banner_dismiss` qua bản `fn_track(p_name, p_partner_slug, p_survey_id)`; bản `fn_track(text, uuid, jsonb)` giữ nguyên. Không gọi API của đối tác.
 
+Form ghim (Batch GY1, Hạo chốt 14/12)
+- Form góp ý của tài khoản nhóm (`lib/ghim-form.ts`, slug `fj5d6s44`) đứng ở chỗ banner đối tác trên Khám phá, chỉ khi form có trong `fn_list_surveys_for_me` của người xem; form ghim bỏ khỏi danh sách bên dưới. Banner Between Us tắt (`dangHoatDong: false`).
+- Thẻ ghi tổng 4 xu = xu của lượt + xu thưởng. Xu thưởng không do code cộng: Hạo chạy SQL `fn_admin_adjust` cho lượt đã chấp nhận (request id `md5('feedback-bonus:' || turn_id)::uuid`, chạy lại không cộng trùng). Ngoại lệ có chủ đích với mức xu 1, 2, 3 ở mục Form.
+- Sự kiện dùng lại `partner_banner_view`, `partner_banner_click` với `p_partner_slug = 'fillback-gop-y'` và `p_survey_id`; không có migration.
+
 Vận hành và dữ liệu
 - Quản trị đánh dấu bằng `profiles.is_admin`. Người quản trị không xử lý giao dịch, lượt hay tranh chấp liên quan đến chính mình. Mọi thao tác quản trị ghi `audit_log` (người làm, thời điểm, lý do).
 - Tài khoản thành viên nhóm (`is_team_member`), tài khoản test, form seed và form test phải gắn nhãn và bị loại khỏi số liệu.

@@ -18,7 +18,8 @@ export const DANH_SACH_DOI_TAC: DoiTac[] = [
     moTa: "Ứng dụng web cho các cặp đôi: kết nối, chia sẻ cảm xúc và lưu giữ khoảnh khắc cùng nhau.",
     anh: "/partners/between-us.png",
     link: "https://betweenus-mvp-8a77d.web.app",
-    dangHoatDong: true,
+    // Batch GY1 (14/12): gỡ banner theo yêu cầu của Hạo, nhường chỗ cho form góp ý được ghim. Bật lại: đổi thành true.
+    dangHoatDong: false,
   },
 ];
 

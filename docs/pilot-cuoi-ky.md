@@ -137,6 +137,7 @@ PR là số pull request trên GitHub `wqhao216/cqcl-web`. "Chỉ giao diện" l
 | Batch | Nội dung | PR | Migration | Công tắc |
 |---|---|---|---|---|
 | PX1 | Nới hạn chót muộn nhất lên 23:59 ngày 25/12/2026 cho giảng viên và nhà đầu tư dùng thử; ghi mốc `pilot_end` 15/12; không gắn nhãn test cho tài khoản mới | chưa có | `20261215210000_px1_post_pilot_window` | `max_deadline`, `pilot_end` (giá trị) |
+| PX2 | Sửa mốc hoàn tiền trên trang Chính sách thanh toán vì vẫn thu tiền tới 25/12 | chưa có | Không | không |
 
 ## 4. File SQL hay dùng
 

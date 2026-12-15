@@ -236,11 +236,11 @@ Bật lại chỉ khi nhóm đã xử lý xong nguyên nhân: Hạo chạy lại
 
 ## 11. Mốc cuối
 
-- **23:59 ngày 15/12/2026**: hạn chót muộn nhất của mọi form. Sau mốc này không còn form mở để mua gói, các đơn đang giao đều đóng giao.
-  - Nhóm chốt ngày Hạo chạy Khối C và đặt `NEXT_PUBLIC_PAID_ENABLED=false`.
-- Lượt cuối cùng có thể báo gửi lúc 23:59 ngày 15/12. Lượt đó còn đi qua các mốc 72 giờ, 120 giờ và khiếu nại, nên đơn cuối cùng được **quyết toán khoảng ngày 25/12/2026**.
+- **23:59 ngày 25/12/2026**: hạn chót muộn nhất của mọi form (Batch PX1 nới từ 15/12). Sau mốc này không còn form mở để mua gói, các đơn đang giao đều đóng giao.
+  - Nhóm chốt ngày Hạo chạy Khối C và đặt `NEXT_PUBLIC_PAID_ENABLED=false`. Hạo chốt ngày 15/12: vẫn thu tiền sau 15/12, nên Khối C chỉ chạy sau mốc 25/12.
+- Lượt cuối cùng có thể báo gửi lúc 23:59 ngày 25/12. Lượt đó còn đi qua các mốc 72 giờ, 120 giờ và khiếu nại, nên đơn cuối cùng được **quyết toán khoảng ngày 04/01/2027**.
   - Người trực vẫn xem tab **Cần hoàn tiền** mỗi ngày tới khi hết đơn.
-- **Hoàn tiền chậm nhất ngày 01/01/2027**, theo chính sách đã công bố. Sau ngày này, tab **Cần hoàn tiền** phải là 0.
+- **Hoàn tiền chậm nhất ngày 11/01/2027**, theo chính sách đã công bố. Sau ngày này, tab **Cần hoàn tiền** phải là 0.
 - Kết thúc:
   - Mọi đơn ở **Đã xong**.
   - Tab **Đối chiếu ngày** đủ từng ngày.

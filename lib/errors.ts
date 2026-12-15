@@ -24,7 +24,7 @@ const FB_MESSAGES: Record<string, string> = {
   FB018: "Hồ sơ của bạn chưa khớp tiêu chí đối tượng của bài.",
   FB019: "Lỗi kỹ thuật: mở bài phải qua hàm duyệt.",
   FB020: "Lỗi kỹ thuật: sổ xu không cho sửa.",
-  FB021: "Hạn chót muộn hơn mốc cho phép của đợt thử nghiệm.",
+  FB021: "Hạn chót muộn hơn mốc cho phép (23:59 ngày 25/12/2026).",
   FB022: "Lượt này đã khiếu nại, mỗi lượt chỉ khiếu nại 1 lần.",
   FB023: "Hệ thống đang giao đủ số gói Tăng tốc cho phép, chưa nhận thêm đơn. Bạn thử lại sau nhé.",
   FB024: "Bạn đã rút lại form này 5 lần trong 24 giờ. Vui lòng chờ nhóm Fillback duyệt hoặc trả về.",

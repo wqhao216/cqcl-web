@@ -3,7 +3,7 @@
 -- Không đạt: SQL Editor báo lỗi kèm mã M0 đến M4.
 -- Tự bọc begin/rollback: tài khoản, form, lượt, thông báo test và mọi thay đổi app_config, app_settings đều không được lưu.
 -- KHÔNG gửi tin đẩy thật: push_dispatch_url đặt '' nên không gọi mạng.
--- Cần chạy trước mốc max_deadline (15/12) để form test mở được.
+-- Cần chạy trước mốc max_deadline (25/12) để form test mở được.
 begin;
 
 create function pg_temp.mg2_as(p_user uuid) returns void language plpgsql as $$

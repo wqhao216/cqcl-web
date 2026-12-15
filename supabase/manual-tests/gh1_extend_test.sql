@@ -4,7 +4,7 @@
 -- Không đạt: SQL Editor báo lỗi kèm mã G0 đến G9.
 -- Tự bọc begin/rollback: tài khoản, form, lượt, xu, thông báo, audit_log test không được lưu lại.
 -- Link form có đuôi ngẫu nhiên nên không trùng form thật đang có trên database.
--- Phải chạy trước mốc app_settings.max_deadline (pilot: 23:59 ngày 15/12/2026) ít nhất 3 giờ: sau mốc đó không còn
+-- Phải chạy trước mốc app_settings.max_deadline (Batch PX1: 23:59 ngày 25/12/2026) ít nhất 3 giờ: sau mốc đó không còn
 -- hạn chót hợp lệ để gửi duyệt hay gia hạn.
 begin;
 

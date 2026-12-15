@@ -97,7 +97,7 @@ begin
   perform pg_temp.tt3_set('paid_enabled', 'true');
   perform pg_temp.tt3_set('boost_offer_cards', 'off');
   perform pg_temp.tt3_set('boost_offer_low_slots', '2');
-  perform pg_temp.tt3_set('boost_offer_min_hours', '2');   -- form test lấy hạn chót muộn nhất; 2 giờ để test chạy được tới 15/12
+  perform pg_temp.tt3_set('boost_offer_min_hours', '2');   -- form test lấy hạn chót muộn nhất; 2 giờ để test chạy được tới 25/12
   perform pg_temp.tt3_set('boost_offer_after_close_hours', '48');
   perform pg_temp.tt3_set('boost_retry_cooldown_hours', '3');
   update public.app_config set value = 1000 where key = 'boost_system_cap';

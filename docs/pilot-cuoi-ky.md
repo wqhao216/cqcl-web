@@ -1,6 +1,6 @@
 # Fillback · Pilot cuối kỳ: batch, công tắc, tắt khẩn cấp
 
-Cập nhật 12/12/2026. Pilot chạy tới 23:59 ngày 15/12/2026 (giờ Việt Nam).
+Cập nhật 15/12/2026. Pilot chạy tới 23:59 ngày 15/12/2026 (giờ Việt Nam). Từ 16/12 đến 25/12 mở cho người chấm (Batch PX1).
 
 ## 1. Công tắc nhanh
 
@@ -42,6 +42,8 @@ Giá trị "hiện tại" là theo Hạo báo ngày 12/12. Muốn chắc chắn,
 | `boost_offer_notify` | `off` | `off` | TT3 | Thông báo chào gói (phần 2 đã bỏ, không có code dùng). |
 | `recip_near_full` | `on` | `off` | D1 | Tin "người từng giúp bạn sắp đủ lượt". |
 | `filler_invites` | `on` | `off` | D1 | Tin mời nhóm B, C lúc 19:00 hằng ngày (lần đầu 19:05 ngày 12/12). |
+| `pilot_end` | `2026-12-15 23:59:59+07` | `2026-12-15 23:59:59+07` | PX1 | Mốc kết thúc pilot thật, chỉ để ghi nhớ và lọc số liệu. Không công tắc, hàm hay trigger nào đọc giá trị này. |
+| `max_deadline` | `2026-12-25 23:59:59+07` (sau khi chạy PX1) | `2026-12-15 23:59:59+07` (A1) | A1, PX1 | Hạn chót muộn nhất của form, đọc qua `fn__max_deadline()`. PX1 nới lên 25/12 cho người chấm. Đổi thì sửa luôn `MAX_DEADLINE` trong `lib/cqcl.ts`. Hoàn tác: `update public.app_settings set value = '2026-12-15 23:59:59+07' where name = 'max_deadline';` |
 
 Số cấu hình đi kèm (mặc định khi tạo, đổi trong `app_settings`):
 
@@ -129,6 +131,12 @@ PR là số pull request trên GitHub `wqhao216/cqcl-web`. "Chỉ giao diện" l
 | TRAP1 | Câu bẫy chỉ chọn được câu bắt buộc (bỏ trống bị tính là sai nên câu không bắt buộc loại oan người điền) | chưa có | không | không |
 | TRAP2 | Cảnh báo câu bẫy không có chỉ dẫn chọn đáp án (câu ý kiến, tuổi…) ở chỗ chọn câu bẫy và thẻ duyệt quản trị | chưa có | không | không |
 | PTN1 | Banner đối tác Between Us ở trang Khám phá (thẻ tĩnh, nút X ẩn trong ngày); sự kiện `partner_banner_view/click/dismiss` qua `fn_track(p_name, p_partner_slug, p_survey_id)`; đối tác khai ở `lib/doi-tac.ts` | chưa có | `20261213180000_ptn1_partner_banner` | không (tắt banner: `dangHoatDong: false` rồi deploy) |
+
+### Sau pilot (16/12 – 25/12)
+
+| Batch | Nội dung | PR | Migration | Công tắc |
+|---|---|---|---|---|
+| PX1 | Nới hạn chót muộn nhất lên 23:59 ngày 25/12/2026 cho giảng viên và nhà đầu tư dùng thử; ghi mốc `pilot_end` 15/12; không gắn nhãn test cho tài khoản mới | chưa có | `20261215210000_px1_post_pilot_window` | `max_deadline`, `pilot_end` (giá trị) |
 
 ## 4. File SQL hay dùng
 

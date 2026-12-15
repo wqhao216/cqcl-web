@@ -14,7 +14,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Fillback là gì",
     paragraphs: [
-      "Fillback là website giúp sinh viên tìm người trả lời khảo sát bằng cách trao đổi xu. Bạn điền form của người khác để nhận xu, rồi dùng xu để tuyển lượt trả lời cho form của mình. Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử từ ngày 06/12 đến ngày 15/12/2026. Fillback giúp bạn có thêm lượt trả lời đúng đối tượng, nhưng không cam kết mẫu khảo sát đại diện về mặt thống kê.",
+      "Fillback là website giúp sinh viên tìm người trả lời khảo sát bằng cách trao đổi xu. Bạn điền form của người khác để nhận xu, rồi dùng xu để tuyển lượt trả lời cho form của mình. Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử từ ngày 06/12 đến ngày 25/12/2026. Fillback giúp bạn có thêm lượt trả lời đúng đối tượng, nhưng không cam kết mẫu khảo sát đại diện về mặt thống kê.",
     ],
   },
   {
@@ -32,7 +32,7 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
   {
     title: "Khi bạn đăng form",
     paragraphs: [
-      "Mỗi tài khoản chỉ có một form ở trạng thái chờ duyệt, đang mở hoặc tạm dừng. Hạn chót của form không muộn hơn 23:59 ngày 15/12/2026. Nhóm vận hành duyệt mọi form trước khi mở, chạy thử để chốt thời lượng và mức xu, và có thể trả về hoặc từ chối form kèm lý do. Form phải dành cho sinh viên, có nội dung hợp pháp và không hỏi thông tin nhạy cảm. Khi form được duyệt, số xu bằng số lượt nhân với mức xu được giữ trước trong quỹ của form. Bạn chịu trách nhiệm về nội dung form và dữ liệu thu được trong Google Form của mình.",
+      "Mỗi tài khoản chỉ có một form ở trạng thái chờ duyệt, đang mở hoặc tạm dừng. Hạn chót của form không muộn hơn 23:59 ngày 25/12/2026. Nhóm vận hành duyệt mọi form trước khi mở, chạy thử để chốt thời lượng và mức xu, và có thể trả về hoặc từ chối form kèm lý do. Form phải dành cho sinh viên, có nội dung hợp pháp và không hỏi thông tin nhạy cảm. Khi form được duyệt, số xu bằng số lượt nhân với mức xu được giữ trước trong quỹ của form. Bạn chịu trách nhiệm về nội dung form và dữ liệu thu được trong Google Form của mình.",
     ],
   },
   {

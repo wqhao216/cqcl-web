@@ -5,7 +5,7 @@
 -- Không đạt: SQL Editor báo lỗi kèm mã R0 đến R11.
 -- Tự bọc begin/rollback: tài khoản, form, lượt, thông báo, cấu hình test không được lưu lại. Email test miền example.test.
 -- KHÔNG gửi tin đẩy thật: push_dispatch_url đặt '' trong giao dịch nên fn__push_kick không gọi mạng.
--- Chạy trước mốc max_deadline (15/12) ít nhất 2 ngày thì form test mở được.
+-- Chạy trước mốc max_deadline (25/12) ít nhất 2 ngày thì form test mở được.
 begin;
 
 create function pg_temp.tt2_as(p_user uuid) returns void language plpgsql as $$

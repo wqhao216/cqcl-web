@@ -1,7 +1,7 @@
 # Fillback (repo cqcl-web) · Bối cảnh cho Claude Code
 
 ## Dự án
-Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12; Paid GO cũng mở 06/12 theo quyết định của nhóm, sớm hơn kế hoạch 09/12). Người dùng thật, xu thật, sau này có tiền thật.
+Fillback là website giúp sinh viên tuyển người trả lời khảo sát Google Forms bằng cách trao đổi "xu": điền form của người khác để kiếm xu, dùng xu tuyển lượt cho form của mình. Sau này có thêm Gói Tăng tốc trả phí. Đây là MVP cho đợt pilot thật 06/12 đến 15/12/2026 (Free GO 06/12; Paid GO cũng mở 06/12 theo quyết định của nhóm, sớm hơn kế hoạch 09/12). Người dùng thật, xu thật, sau này có tiền thật. Sau pilot, Batch PX1 mở thêm tới 23:59 ngày 25/12/2026 cho người chấm; tài khoản mới sau 15/12 không có nhãn đặc biệt.
 
 Stack: Next.js (App Router) + Supabase (Postgres, RLS, hàm security definer) + Vercel. Tên miền chính thức: https://fillback.io.vn; cqcl-web.vercel.app chỉ còn chuyển hướng (308) về tên miền này (Batch DM1, `lib/site-url.ts`, `proxy.ts`). Tác vụ định kỳ: pg_cron trong Supabase, job `fillback-deadlines` mỗi 5 phút gọi `public.fn__run_scheduled()` (Batch CRON). GitHub Actions `.github/workflows/fillback-sync.yml` chỉ còn chạy tay dự phòng (workflow_dispatch) qua `/api/google-form/sync`.
 
@@ -41,7 +41,7 @@ Tài khoản và hồ sơ
 Form
 - Mức xu: Ngắn 3 đến 5 phút được 1 xu; Vừa 6 đến 10 phút được 2 xu; Dài 11 đến 15 phút được 3 xu. Dưới 3 hoặc trên 15 phút thì trả về (đã có).
 - Mỗi tài khoản chỉ 1 form ở trạng thái Chờ duyệt, Chờ tài trợ, Đang mở hoặc Tạm dừng. Gói Tăng tốc KHÔNG tăng giới hạn này.
-- Hạn chót form không muộn hơn 23:59 ngày 15/12/2026 (giờ VN).
+- Hạn chót form không muộn hơn 23:59 ngày 25/12/2026 (giờ VN). Pilot thật kết thúc 23:59 ngày 15/12/2026 (app_settings.pilot_end); từ 16/12 đến 25/12 mở cho giảng viên và nhà đầu tư dùng thử (Batch PX1).
 - Người duyệt chốt t (phút) sau khi chạy thử. Checklist duyệt 6 bước:
   (1) link mở được không cần đăng nhập;
   (2) form ngoài Google có câu Mã Fillback dạng trả lời ngắn bắt buộc, còn form điền trong Fillback thì nút Kiểm tra đọc được form;
@@ -51,7 +51,7 @@ Form
   (6) tiêu chí đúng phân khúc sinh viên, câu sàng lọc, lý do từ chối và câu bẫy rõ ràng.
 
 Gia hạn form (Batch GH1, Hạo chốt 10/12)
-- Form Đang mở, Tạm dừng hoặc Đã đóng: người đăng thêm lượt, lùi hạn chót (trong giới hạn 15/12), sửa mô tả mà không cần duyệt lại.
+- Form Đang mở, Tạm dừng hoặc Đã đóng: người đăng thêm lượt, lùi hạn chót (trong giới hạn max_deadline, hiện là 25/12), sửa mô tả mà không cần duyệt lại.
 - Form Đã đóng mở lại ngay khi gia hạn; tính vào luật 1 form; không mở lại khi còn lượt chờ quá 48 giờ chưa đối soát.
 - Mục tiêu mới của form đã đóng = lượt đã duyệt + lượt đang giữ suất + lượt thêm. Giữ trước đúng (lượt thêm × xu mỗi lượt).
 - Link form và cách điền không đổi khi gia hạn. Gói Tăng tốc của đợt trước không sống lại.

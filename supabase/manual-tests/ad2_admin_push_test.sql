@@ -3,7 +3,7 @@
 -- Không đạt: SQL Editor báo lỗi kèm mã A0 đến A8.
 -- Tự bọc begin/rollback: tài khoản, form, lượt, đơn, khiếu nại, góp ý, thông báo test không được lưu lại.
 -- KHÔNG gửi tin đẩy thật: push_dispatch_url đặt '' nên fn__push_kick trả 'no_url', không gọi mạng.
--- Cần chạy trước mốc max_deadline (15/12) để form test mở được.
+-- Cần chạy trước mốc max_deadline (25/12) để form test mở được.
 begin;
 
 create function pg_temp.ad2_as(p_user uuid) returns void language plpgsql as $$

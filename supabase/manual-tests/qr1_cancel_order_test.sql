@@ -82,7 +82,7 @@ declare
 begin
   update public.profiles set is_admin = true where id in (v_admin, v_admin2);
   perform pg_temp.qr1_set('boost_offer_cards', 'on');     -- 2 luật mua TT3 áp cho người dùng thật
-  perform pg_temp.qr1_set('boost_offer_min_hours', '2');  -- form test lấy hạn chót muộn nhất; 2 giờ để chạy được tới 15/12
+  perform pg_temp.qr1_set('boost_offer_min_hours', '2');  -- form test lấy hạn chót muộn nhất; 2 giờ để chạy được tới 25/12
   perform pg_temp.qr1_set('boost_offer_low_slots', '2');
   update public.app_config set value = 1000 where key = 'boost_system_cap';
   update public.app_config set value = 25 where key = 'boost_qr_minutes';

@@ -10,7 +10,7 @@ Cập nhật ngày 06/12/2026
 
 ### 1. Fillback là gì
 
-Fillback là website giúp sinh viên tìm người trả lời khảo sát bằng cách trao đổi xu. Bạn điền form của người khác để nhận xu, rồi dùng xu để tuyển lượt trả lời cho form của mình. Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử từ ngày 06/12 đến ngày 15/12/2026. Fillback giúp bạn có thêm lượt trả lời đúng đối tượng, nhưng không cam kết mẫu khảo sát đại diện về mặt thống kê.
+Fillback là website giúp sinh viên tìm người trả lời khảo sát bằng cách trao đổi xu. Bạn điền form của người khác để nhận xu, rồi dùng xu để tuyển lượt trả lời cho form của mình. Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử từ ngày 06/12 đến ngày 25/12/2026. Fillback giúp bạn có thêm lượt trả lời đúng đối tượng, nhưng không cam kết mẫu khảo sát đại diện về mặt thống kê.
 
 ### 2. Ai được sử dụng
 
@@ -22,7 +22,7 @@ Xu là đơn vị trao đổi nội bộ của Fillback. Xu không mua được 
 
 ### 4. Khi bạn đăng form
 
-**Mỗi tài khoản chỉ có một form ở trạng thái chờ duyệt, đang mở hoặc tạm dừng.** Hạn chót của form không muộn hơn 23:59 ngày 15/12/2026. Nhóm vận hành duyệt mọi form trước khi mở, chạy thử để chốt thời lượng và mức xu, và có thể trả về hoặc từ chối form kèm lý do. Form phải dành cho sinh viên, có nội dung hợp pháp và không hỏi thông tin nhạy cảm. Khi form được duyệt, số xu bằng số lượt nhân với mức xu được giữ trước trong quỹ của form. Bạn chịu trách nhiệm về nội dung form và dữ liệu thu được trong Google Form của mình.
+**Mỗi tài khoản chỉ có một form ở trạng thái chờ duyệt, đang mở hoặc tạm dừng.** Hạn chót của form không muộn hơn 23:59 ngày 25/12/2026. Nhóm vận hành duyệt mọi form trước khi mở, chạy thử để chốt thời lượng và mức xu, và có thể trả về hoặc từ chối form kèm lý do. Form phải dành cho sinh viên, có nội dung hợp pháp và không hỏi thông tin nhạy cảm. Khi form được duyệt, số xu bằng số lượt nhân với mức xu được giữ trước trong quỹ của form. Bạn chịu trách nhiệm về nội dung form và dữ liệu thu được trong Google Form của mình.
 
 ### 5. Khi bạn điền form
 
@@ -122,7 +122,7 @@ Nguồn: `app/legal/refund/page.tsx`. Chỉ chép mục mới; mục 1 đến 6 
 
 > Thêm 06/12, chờ nhóm duyệt (Batch PG). Nguồn: Product Document 1.0, Bảng 13 vai trò Thanh toán; Bảng 16 điều kiện giảng viên.
 
-Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử đến ngày 15/12/2026. Tiền chuyển vào tài khoản cá nhân của `{NEXT_PUBLIC_BANK_HOLDER}` (`{NEXT_PUBLIC_BANK_NAME}`), thành viên nhóm phụ trách thanh toán và hoàn tiền. Fillback chỉ nhận tiền qua mã QR trong ứng dụng, vào đúng tài khoản này. Fillback không nhắn tin hay gọi điện yêu cầu chuyển khoản. Mọi khoản thanh toán đều đi qua mã QR trong ứng dụng, mỗi đơn có một nội dung chuyển khoản riêng. Người phụ trách thanh toán cũng là người chuyển tiền hoàn, vào đúng tài khoản bạn đã dùng để thanh toán.
+Fillback là dự án của một nhóm sinh viên trong một môn học về khởi nghiệp, đang chạy thử đến ngày 25/12/2026. Tiền chuyển vào tài khoản cá nhân của `{NEXT_PUBLIC_BANK_HOLDER}` (`{NEXT_PUBLIC_BANK_NAME}`), thành viên nhóm phụ trách thanh toán và hoàn tiền. Fillback chỉ nhận tiền qua mã QR trong ứng dụng, vào đúng tài khoản này. Fillback không nhắn tin hay gọi điện yêu cầu chuyển khoản. Mọi khoản thanh toán đều đi qua mã QR trong ứng dụng, mỗi đơn có một nội dung chuyển khoản riêng. Người phụ trách thanh toán cũng là người chuyển tiền hoàn, vào đúng tài khoản bạn đã dùng để thanh toán.
 
 Ghi chú cho nhóm:
 - Tên chủ tài khoản và tên ngân hàng trên trang thật lấy từ biến môi trường trên Vercel, không ghi cứng trong code hay tài liệu.

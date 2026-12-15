@@ -1,5 +1,5 @@
 -- Kiểm thử Batch A1: hạn chót muộn nhất, giới hạn 1 form (kể cả khi có gói), duyệt form Dài, quyền hàm mới.
--- Tự bọc begin/rollback nên không để lại dữ liệu. Chạy được tới trước mốc hạn chót (23:59 15/12/2026).
+-- Tự bọc begin/rollback nên không để lại dữ liệu. Chạy được tới trước mốc hạn chót (23:59 25/12/2026, Batch PX1).
 -- Đạt: "Success. No rows returned". Không đạt: SQL Editor báo lỗi kèm mã A1 đến A13.
 begin;
 
@@ -29,49 +29,49 @@ begin
     'declared_minutes', 4, 'turns_needed', 3, 'deadline', v_ok::text,
     'screening_questions', '[]'::jsonb, 'ack_72h_rule', true);
 
-  -- A1. Mốc mặc định lấy từ app_settings: 23:59:59 ngày 15/12/2026 giờ VN
-  assert public.fn__max_deadline() = '2026-12-15 23:59:59+07'::timestamptz,
-    'A1: app_settings.max_deadline phải là 2026-12-15 23:59:59+07';
+  -- A1. Mốc lấy từ app_settings: 23:59:59 ngày 25/12/2026 giờ VN (Batch PX1 nới từ 15/12)
+  assert public.fn__max_deadline() = '2026-12-25 23:59:59+07'::timestamptz,
+    'A1: app_settings.max_deadline phải là 2026-12-25 23:59:59+07 (đã chạy migration PX1 chưa?)';
 
-  -- A2. Lưu nháp hạn 16/12 bị chặn FB021, câu báo ghi rõ mốc
+  -- A2. Lưu nháp hạn 26/12 bị chặn FB021, câu báo ghi rõ mốc
   begin
-    perform public.fn_save_survey_draft(null, v_fields || jsonb_build_object('deadline', '2026-12-16T00:00:00+07:00'));
-    raise exception 'A2: lưu nháp hạn 16/12 phải báo FB021';
+    perform public.fn_save_survey_draft(null, v_fields || jsonb_build_object('deadline', '2026-12-26T00:00:00+07:00'));
+    raise exception 'A2: lưu nháp hạn 26/12 phải báo FB021';
   exception when sqlstate 'FB021' then
     get stacked diagnostics v_msg = message_text;
-    assert position('23:59 ngày 15/12/2026' in v_msg) > 0, 'A2: câu báo phải ghi rõ mốc, nhận: ' || v_msg;
+    assert position('23:59 ngày 25/12/2026' in v_msg) > 0, 'A2: câu báo phải ghi rõ mốc, nhận: ' || v_msg;
   end;
 
-  -- A3. Đúng mốc 23:59:59 15/12 thì lưu được
+  -- A3. Đúng mốc 23:59:59 25/12 thì lưu được
   v_s3 := public.fn_save_survey_draft(null, v_fields || jsonb_build_object(
-    'title', 'A1 form 3', 'form_url', 'https://forms.office.com/r/A1Form3', 'deadline', '2026-12-15T23:59:59+07:00'));
-  assert (select deadline from public.surveys where id = v_s3) = '2026-12-15 23:59:59+07'::timestamptz,
+    'title', 'A1 form 3', 'form_url', 'https://forms.office.com/r/A1Form3', 'deadline', '2026-12-25T23:59:59+07:00'));
+  assert (select deadline from public.surveys where id = v_s3) = '2026-12-25 23:59:59+07'::timestamptz,
     'A3: hạn đúng mốc phải lưu được';
 
   -- A4. Ghi thẳng vào bảng (như client có quyền cột deadline) cũng bị trigger chặn
   begin
-    insert into public.surveys (poster_id, title, deadline) values (v_po, 'ghi thẳng', '2026-12-16T00:00:00+07:00');
-    raise exception 'A4: insert hạn 16/12 phải báo FB021';
+    insert into public.surveys (poster_id, title, deadline) values (v_po, 'ghi thẳng', '2026-12-26T00:00:00+07:00');
+    raise exception 'A4: insert hạn 26/12 phải báo FB021';
   exception when sqlstate 'FB021' then null;
   end;
   begin
-    update public.surveys set deadline = '2026-12-16T00:00:00+07:00' where id = v_s3;
-    raise exception 'A4: update hạn 16/12 phải báo FB021';
+    update public.surveys set deadline = '2026-12-26T00:00:00+07:00' where id = v_s3;
+    raise exception 'A4: update hạn 26/12 phải báo FB021';
   exception when sqlstate 'FB021' then null;
   end;
 
   -- A5. Đổi mốc trong app_settings thì giới hạn đổi theo (mốc chỉ đặt ở 1 chỗ)
   select value into v_old from public.app_settings where name = 'max_deadline';
   update public.app_settings set value = '2026-12-31 23:59:59+07' where name = 'max_deadline';
-  update public.surveys set deadline = '2026-12-16T12:00:00+07:00' where id = v_s3;
+  update public.surveys set deadline = '2026-12-26T12:00:00+07:00' where id = v_s3;
   update public.app_settings set value = v_old where name = 'max_deadline';
-  assert (select deadline from public.surveys where id = v_s3) = '2026-12-16 12:00:00+07'::timestamptz,
-    'A5: nới mốc thì phải lưu được hạn 16/12';
+  assert (select deadline from public.surveys where id = v_s3) = '2026-12-26 12:00:00+07'::timestamptz,
+    'A5: nới mốc thì phải lưu được hạn 26/12';
 
   -- A6. Form 3 giờ mang hạn quá mốc như dữ liệu cũ: gửi duyệt và duyệt đều bị chặn FB021
   begin
     perform public.fn_submit_survey(v_s3);
-    raise exception 'A6: gửi duyệt hạn 16/12 phải báo FB021';
+    raise exception 'A6: gửi duyệt hạn 26/12 phải báo FB021';
   exception when sqlstate 'FB021' then null;
   end;
   update public.surveys set status = 'pending_review' where id = v_s3;
@@ -79,7 +79,7 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
   begin
     perform public.fn_review_survey(v_s3, 'approve', 4, null);
-    raise exception 'A6: duyệt hạn 16/12 phải báo FB021';
+    raise exception 'A6: duyệt hạn 26/12 phải báo FB021';
   exception when sqlstate 'FB021' then null;
   end;
   -- Đổi trạng thái không ghi cột deadline nên không vướng trigger

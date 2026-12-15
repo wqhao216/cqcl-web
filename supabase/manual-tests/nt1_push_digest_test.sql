@@ -2,7 +2,7 @@
 -- tin gộp 08:00/20:00, tin form đủ lượt, banner điền lại.
 -- Chạy SAU migration 20261212110000_nt1_push_digest.sql, ở tab khác của SQL Editor. Đạt: "Success. No rows returned".
 -- Không đạt: SQL Editor báo lỗi kèm mã N0 đến N9.
--- Chạy trước mốc max_deadline (15/12) ít nhất 2 ngày thì form test mở được; sau mốc đó N7 đến N9 cần sửa ngày.
+-- Chạy trước mốc max_deadline (25/12) ít nhất 2 ngày thì form test mở được; sau mốc đó N7 đến N9 cần sửa ngày.
 -- Tự bọc begin/rollback: tài khoản, thiết bị, hàng đợi, cấu hình test không được lưu lại.
 -- KHÔNG gửi tin đẩy thật: push_dispatch_url đặt '' nên fn__push_kick trả 'no_url', không gọi mạng.
 begin;

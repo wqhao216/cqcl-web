@@ -190,10 +190,12 @@ export function vnLocalInput(iso: string): string {
   return new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 16);
 }
 
-/** Hạn chót muộn nhất của form trong pilot. Khớp app_settings.max_deadline trong database: sau pilot đổi cả hai. */
-export const MAX_DEADLINE = "2026-12-15T23:59:59+07:00";
+/** Hạn chót muộn nhất của form. Khớp app_settings.max_deadline trong database: đổi mốc thì đổi cả hai.
+ *  Batch PX1 nới từ 15/12 lên 25/12/2026 cho giảng viên và nhà đầu tư dùng thử; pilot thật kết thúc ở
+ *  app_settings.pilot_end (23:59:59 ngày 15/12/2026). */
+export const MAX_DEADLINE = "2026-12-25T23:59:59+07:00";
 export const MAX_DEADLINE_INPUT = vnLocalInput(MAX_DEADLINE);
-/** "23:59 ngày 15/12/2026" */
+/** "23:59 ngày 25/12/2026" */
 export const MAX_DEADLINE_LABEL = (() => {
   const [date, time] = MAX_DEADLINE_INPUT.split("T");
   const [y, m, d] = date.split("-");

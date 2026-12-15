@@ -930,7 +930,7 @@ export function SurveyForm({
             />
             {deadlineTooLate ? (
               <span role="alert" className="t-cap block text-destructive">
-                Đợt thử nghiệm kết thúc lúc {MAX_DEADLINE_LABEL}, nên hạn chót không được muộn hơn mốc này. Vui lòng chọn ngày sớm hơn.
+                Fillback nhận form có hạn chót muộn nhất {MAX_DEADLINE_LABEL}. Vui lòng chọn ngày sớm hơn.
               </span>
             ) : (
               <span className="t-cap c2 block">Muộn nhất {MAX_DEADLINE_LABEL} (giờ Việt Nam).</span>

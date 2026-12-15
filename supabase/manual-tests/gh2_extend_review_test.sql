@@ -5,7 +5,7 @@
 -- Sau file này, chạy lại supabase/manual-tests/gh1_extend_test.sql: phải vẫn qua (fn_extend_survey đổi sang dùng
 -- fn__reopen_closed_survey, hành vi không đổi).
 -- Tự bọc begin/rollback: tài khoản, form, lượt, xu, thông báo, audit_log test không được lưu lại.
--- Phải chạy trước mốc app_settings.max_deadline (pilot: 23:59 ngày 15/12/2026) ít nhất 3 giờ.
+-- Phải chạy trước mốc app_settings.max_deadline (Batch PX1: 23:59 ngày 25/12/2026) ít nhất 3 giờ.
 begin;
 
 create function pg_temp.gh2_as(p_user uuid) returns void language plpgsql as $$
